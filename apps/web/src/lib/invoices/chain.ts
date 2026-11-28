@@ -152,7 +152,8 @@ export function cursorLedger(cursor: unknown): number | null {
  *
  * A short or empty page does not end the scan (Codex invoices R3 #3): an RPC may answer one while its cursor is
  * still below the newest ledger. The scan pages on until the cursor reaches the ledger read first (the payment, read
- * as paid before it, is at or below it), stops moving, or the page and time bounds are spent. Events are kept unless
+ * as paid before it, is at or below it) and that ledger is done (a page that reached it came back short, or the cursor
+ * is past it), stops moving, or the page and time bounds are spent. Events are kept unless
  * marked as from a failed call: newer RPCs return only successful calls' events and no longer set
  * inSuccessfulContractCall.
  */
@@ -174,7 +175,10 @@ export async function findPaymentTx(server: EventReader, split: string, ref: str
       }
       const cursor = typeof page.cursor === "string" && page.cursor !== "" ? page.cursor : null;
       const at = cursorLedger(cursor);
-      if (cursor === null || cursor === asked || (at !== null && at >= tip) || Date.now() > until) return null;
+      // At the tip ledger, a full page may end inside it with the payment later in it (Codex invoices R5 #2): the scan
+      // stops there only once the cursor is past it, or a page that reached it came back short.
+      const tipDone = at !== null && (at > tip || (at === tip && page.events.length < 200));
+      if (cursor === null || cursor === asked || tipDone || Date.now() > until) return null;
       asked = cursor;
       page = await bounded(server.getEvents({ cursor, filters, limit: 200 }), "The Stellar network");
     }

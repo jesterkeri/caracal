@@ -11,6 +11,7 @@ import { NETWORK } from "@/lib/stellar/config";
 import { credentialInKitError, walletAddressFor, walletStatus, type LedgerReader } from "@/lib/stellar/wallet-lookup";
 import { formatUsdc, parseUsdc } from "@/lib/invoices/amount";
 import { attemptIn, beginAttempt, cancelSlot, endAttempt, refusedText } from "@/lib/invoices/attempt";
+import { confirmedOf, updateConfirmed, type Confirmed } from "@/lib/invoices/confirmed";
 import { OPENING_LEDGERS, bounded, cancelInvoice, createInvoice, isCaracalSplit, latestLedger, readConfig, readInvoiceAt, type WriteOutcome } from "@/lib/invoices/chain";
 import { checkDetails, deleteDetails, listDetails, saveDetails, type Db } from "@/lib/invoices/details";
 import { newInvoiceRef, payPath } from "@/lib/invoices/ref";
@@ -68,52 +69,6 @@ function forgetOpening(ref: string) {
 }
 
 /**
- * Invoices whose opening or cancelling this browser saw confirmed ({ ref: "opened" | "cancelled" }, JSON).
- * A read right after (an RPC node a ledger behind) can still show the invoice missing or open; the row then
- * says what was confirmed and offers neither "Remove this entry" (on a live invoice) nor its pay link and
- * Cancel (on a cancelled one). An entry is dropped once a read agrees. Kept until then: a confirmed
- * transaction is on the ledger, so a read catches up.
- */
-const CONFIRMED_KEY = "caracal.invoiceConfirmed";
-type Confirmed = "opened" | "cancelled";
-const confirmedHere = new Map<string, Confirmed | null>();
-
-function readConfirmed(): Record<string, unknown> {
-  try {
-    const v = JSON.parse(window.localStorage.getItem(CONFIRMED_KEY) ?? "{}") as unknown;
-    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
-/** Records what was confirmed; true when storage now keeps it (read back), so a reload still knows. */
-function setConfirmed(ref: string, what: Confirmed | null): boolean {
-  confirmedHere.set(ref, what);
-  try {
-    const saved = readConfirmed();
-    if (what === null) delete saved[ref];
-    else saved[ref] = what;
-    window.localStorage.setItem(CONFIRMED_KEY, JSON.stringify(saved));
-    return (readConfirmed()[ref] ?? null) === what;
-  } catch {
-    // storage blocked: this tab still remembers it
-    return false;
-  }
-}
-
-/**
- * The stored record first, which another tab may have written since this tab dropped its own (adversary i19: a tab
- * that had seen the invoice caught up kept null in memory and ignored another tab's confirmed cancellation), then
- * this tab's own copy, for a browser whose storage refused it.
- */
-function confirmedOf(ref: string): Confirmed | null {
-  const v = readConfirmed()[ref];
-  if (v === "opened" || v === "cancelled") return v;
-  return confirmedHere.get(ref) ?? null;
-}
-
-/**
  * Cancellations whose answer was lost: the last ledger each can land at, in localStorage (src/lib/invoices/attempt.ts
  * cancelSlot: caracal.invoiceCancelPending, { ref: cancelBy }, with each attempt's own id beside it), so a reload
  * keeps it. Until the invoice reads cancelled or paid, or open at a ledger past that one, its row says the
@@ -158,10 +113,10 @@ function shown(r: Row): ShownRow {
   const chain = typeof r.chain === "object" && r.chain !== null ? r.chain : null;
   if (done === "opened") {
     if (r.chain === null) return { ...r, ahead: "opened" };
-    if (chain) setConfirmed(r.invoice_ref, null);
+    if (chain) void updateConfirmed(r.invoice_ref, null, "opened");
   } else if (done === "cancelled") {
     if (chain?.status === "open") return { ...r, ahead: "cancelled" };
-    if (chain) setConfirmed(r.invoice_ref, null);
+    if (chain) void updateConfirmed(r.invoice_ref, null, "cancelled");
   }
   if (r.chain !== null) return r;
   if (mayStillOpen(r.invoice_ref)) return { ...r, stillOpening: true };
@@ -438,7 +393,7 @@ export default function InvoicesPage() {
     if (outcome.kind === "unknown") rememberUnknownOpening(ref);
     else forgetOpening(ref);
     // Confirmed on chain: a read that has not caught up must not call it unopened (shown()).
-    if (outcome.kind === "done") setConfirmed(ref, "opened");
+    if (outcome.kind === "done") await updateConfirmed(ref, "opened");
     let said: string;
     if (outcome.kind !== "done") said = outcomeText(outcome, "Opening the invoice");
     else {
@@ -494,7 +449,7 @@ export default function InvoicesPage() {
     // cancellation's own record goes, and that record stays when storage refuses it, so a reload that reads a node a
     // ledger behind still holds the row (adversary i23); it then says the cancellation may still go through until
     // a read settles it, while this tab, which remembers the confirmation, says it was cancelled.
-    const confirmedKept = outcome.kind === "done" && setConfirmed(ref, "cancelled");
+    const confirmedKept = outcome.kind === "done" && (await updateConfirmed(ref, "cancelled"));
     // Only this attempt's own record is removed, never one another tab recorded (R4 #1).
     if (outcome.kind === "not-sent" || outcome.kind === "failed" || confirmedKept) await endAttempt(slot, begun.attempt.id);
     setBusy(null);

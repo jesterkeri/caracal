@@ -1,0 +1,81 @@
+// What this browser saw confirmed on chain for an invoice (Codex invoices R3 #2, adversary i11, i17, i19, i23,
+// Codex invoices R5 #1). Read by the invoices page while drawing; changed only under the map's own Web Lock.
+
+import { browserLocks } from "@/lib/auth/creation-lock";
+
+/**
+ * Invoices whose opening or cancelling this browser saw confirmed ({ ref: "opened" | "cancelled" }, JSON).
+ * A read right after (an RPC node a ledger behind) can still show the invoice missing or open; the row then
+ * says what was confirmed and offers neither "Remove this entry" (on a live invoice) nor its pay link and
+ * Cancel (on a cancelled one). An entry is dropped once a read agrees. Kept until then: a confirmed
+ * transaction is on the ledger, so a read catches up.
+ */
+export const CONFIRMED_KEY = "caracal.invoiceConfirmed";
+export type Confirmed = "opened" | "cancelled";
+const confirmedHere = new Map<string, Confirmed | null>();
+
+function readConfirmed(): Record<string, unknown> {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(CONFIRMED_KEY) ?? "{}") as unknown;
+    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Records what was confirmed (`what`), or drops the record once a read agrees (`what` null, `settled` the record that
+ * read settled). Every tab of this browser shares the one map, so it is read and written under its own Web Lock
+ * (tried for about a second if another tab holds it): two tabs confirming different invoices could otherwise each
+ * rewrite the map from a copy without the other's entry (Codex invoices R5 #1). A drop removes only the record that
+ * read settled, never one written since (a newer cancellation stays when an "opened" settles), and "opened" never
+ * replaces "cancelled". Resolves true when storage now keeps the change (read back), so a reload still knows; false
+ * when storage refused it or the lock could not be had, and this tab then still remembers it.
+ */
+export async function updateConfirmed(ref: string, what: Confirmed | null, settled?: Confirmed): Promise<boolean> {
+  if (what !== null) confirmedHere.set(ref, what);
+  else if (confirmedHere.get(ref) === settled) confirmedHere.set(ref, null);
+  const write = () => {
+    const saved = readConfirmed();
+    if (what === null) {
+      if (saved[ref] !== settled) return true; // a record written since stays
+      delete saved[ref];
+    } else if (!(what === "opened" && saved[ref] === "cancelled")) saved[ref] = what;
+    window.localStorage.setItem(CONFIRMED_KEY, JSON.stringify(saved));
+    const now = readConfirmed()[ref];
+    return what === null ? now !== settled : now === what || (what === "opened" && now === "cancelled");
+  };
+  const locks = browserLocks();
+  if (!locks || typeof locks.request !== "function") return false;
+  for (let i = 0; i < 40; i++) {
+    let entered = false;
+    let kept = false;
+    try {
+      await locks.request(CONFIRMED_KEY, { ifAvailable: true }, async (lock) => {
+        if (!lock) return;
+        entered = true;
+        try {
+          kept = write();
+        } catch {
+          // storage blocked: this tab still remembers it
+        }
+      });
+    } catch {
+      return false;
+    }
+    if (entered) return kept;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return false;
+}
+
+/**
+ * The stored record first, which another tab may have written since this tab dropped its own (adversary i19: a tab
+ * that had seen the invoice caught up kept null in memory and ignored another tab's confirmed cancellation), then
+ * this tab's own copy, for a browser whose storage refused it.
+ */
+export function confirmedOf(ref: string): Confirmed | null {
+  const v = readConfirmed()[ref];
+  if (v === "opened" || v === "cancelled") return v;
+  return confirmedHere.get(ref) ?? null;
+}
