@@ -3,7 +3,7 @@
 // sent to a passkey prompt for something that cannot work, then goes through
 // sendSplitCall (the wallet's passkey and Caracal's fee relay).
 
-import { SPLIT, TOKENS } from "../stellar/config";
+import { SPLIT_CALLABLE_WASM, TOKENS } from "../stellar/config";
 import { splitAddressFor } from "../stellar/split-address";
 import { formatUsdc, splitProblem } from "./amounts";
 import { readConfigAt, readPotsAt, splitStatus, type Pots, type SimulatingRpc, type SplitConfig } from "./chain";
@@ -59,7 +59,9 @@ export async function loadSplit(server: (LedgerReader & SimulatingRpc) | undefin
   // The lookup above found the entry, so an answer with none now is a lagging or inconsistent node, not proof of
   // other code (adversary s11): it could not be checked.
   if (code.kind === "unchecked" || code.kind === "absent") return { kind: "error", split, message: "Caracal could not check which code your split contract runs, so it will not show or use it yet. Check your connection and try again." };
-  if (code.kind !== "wasm" || code.hash !== SPLIT.wasmHash) return { kind: "error", split, message: "The contract at your split address does not run Caracal's split code, so Caracal will not show its balances or use it." };
+  // Any split wasm the relay sponsors calls on (SPLIT_CALLABLE_WASM): a split deployed from an earlier one keeps
+  // working, so its USDC is never stranded (Codex tax R5, applied at the tax and split merge).
+  if (code.kind !== "wasm" || !SPLIT_CALLABLE_WASM.includes(code.hash)) return { kind: "error", split, message: "The contract at your split address does not run Caracal's split code, so Caracal will not show its balances or use it." };
   try {
     const [read, { config, ledger: configLedger }] = await Promise.all([readPotsAt(server, split), readConfigAt(server, split)]);
     const pots = read.pots;
