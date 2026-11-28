@@ -76,6 +76,10 @@ export type Payment = {
   occurredAt: string;
   /** USDC in its smallest unit (7 decimals). */
   units: bigint;
+  /** The part of it the contract put in the Goal pot, as the event recorded it (the Money page's "Added to your goal"). */
+  goalUnits: bigint;
+  /** The part it put in the Tax pot. Spend got the rest. */
+  taxUnits: bigint;
   invoiceRef: string;
   from: string;
 };
@@ -201,7 +205,7 @@ export function decodeSplitEvent(e: RawEvent, want: SplitExpectation): Payment |
   if (owner !== want.owner) return fail("belongs to a different owner than this wallet");
   if (!(invoice_ref instanceof Uint8Array)) return fail("has no invoice reference");
   if (!ISO_Z.test(e.ledgerClosedAt)) return fail("has a time Caracal cannot read");
-  return { eventId: e.id, txHash: e.txHash, ledger: e.ledger, occurredAt: e.ledgerClosedAt, units: a!, invoiceRef: refText(invoice_ref), from };
+  return { eventId: e.id, txHash: e.txHash, ledger: e.ledger, occurredAt: e.ledgerClosedAt, units: a!, goalUnits: g!, taxUnits: t!, invoiceRef: refText(invoice_ref), from };
 }
 
 /** True for the contract's `reconciled` event, whatever its version or content. */

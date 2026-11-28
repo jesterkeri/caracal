@@ -1,0 +1,110 @@
+// What the pages show, worked out from the payments the split contract recorded (lib/money/earnings.ts) and the
+// person's labels. Months and days are Lagos calendar ones, as the tax estimate uses.
+
+import type { EarningPayment } from "./earnings";
+import { unitsToKobo } from "./math";
+import { unitsOf } from "./format";
+import type { Kind, Source } from "./plans";
+
+const LAGOS_OFFSET_MS = 3_600_000;
+/** Today's Lagos calendar day, YYYY-MM-DD. */
+export const lagosToday = (now = new Date()) => new Date(now.getTime() + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
+
+export type Pay = EarningPayment & { units: bigint; goalUnits: bigint; taxUnits: bigint; /** null when no CBN rate could be read for it */ kobo: bigint | null };
+
+export function paysOf(list: EarningPayment[]): Pay[] {
+  return list
+    .map((p) => {
+      const units = unitsOf(p.amount) ?? BigInt(0);
+      return { ...p, units, goalUnits: unitsOf(p.goal) ?? BigInt(0), taxUnits: unitsOf(p.tax) ?? BigInt(0), kobo: p.rate ? unitsToKobo(units, p.rate.rate) : null };
+    })
+    .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : a.occurredAt > b.occurredAt ? -1 : 0));
+}
+
+const ZERO = BigInt(0);
+const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, ZERO);
+/** "YYYY-MM" of a day. */
+export const monthKey = (day: string) => day.slice(0, 7);
+/** The month `k` months before the month of `day`, as "YYYY-MM". */
+export function monthBack(day: string, k: number): string {
+  const y = Number(day.slice(0, 4));
+  const m = Number(day.slice(5, 7)) - 1 - k;
+  const yy = y + Math.floor(m / 12);
+  const mm = ((m % 12) + 12) % 12;
+  return `${yy}-${String(mm + 1).padStart(2, "0")}`;
+}
+
+export type Month = { key: string; units: bigint; payments: number };
+
+/** Every month of `today`'s year up to this month, with what arrived in each. */
+export function yearMonths(pays: Pay[], today: string): Month[] {
+  const n = Number(today.slice(5, 7));
+  return Array.from({ length: n }, (_, i) => {
+    const key = `${today.slice(0, 4)}-${String(i + 1).padStart(2, "0")}`;
+    const ps = pays.filter((p) => monthKey(p.date) === key);
+    return { key, units: sum(ps.map((p) => p.units)), payments: ps.length };
+  });
+}
+
+/** The last `n` months up to this one. */
+export function lastMonths(pays: Pay[], today: string, n: number): Month[] {
+  return Array.from({ length: n }, (_, i) => {
+    const key = monthBack(today, n - 1 - i);
+    const ps = pays.filter((p) => monthKey(p.date) === key);
+    return { key, units: sum(ps.map((p) => p.units)), payments: ps.length };
+  });
+}
+
+export type Payer = {
+  from: string;
+  kind: Kind;
+  ended: boolean;
+  /** Smallest units received in `today`'s year. */
+  yearUnits: bigint;
+  /** By "YYYY-MM". */
+  byMonth: Map<string, bigint>;
+  /** Average of the months it paid in among the last 4. */
+  typical: bigint;
+  /** The Lagos day of the month it usually pays by (its latest payment's day). */
+  day: number;
+  lastMonth: string | null;
+};
+
+/** Payments grouped by who sent them. A payer with no label yet is counted as a project (one-off), never as regular income. */
+export function payersOf(pays: Pay[], sources: Record<string, Source>, today: string): Payer[] {
+  const last4 = [0, 1, 2, 3].map((k) => monthBack(today, k));
+  const by = new Map<string, Pay[]>();
+  for (const p of pays) by.set(p.from, [...(by.get(p.from) ?? []), p]);
+  return [...by.entries()].map(([from, ps]) => {
+    const byMonth = new Map<string, bigint>();
+    for (const p of ps) byMonth.set(monthKey(p.date), (byMonth.get(monthKey(p.date)) ?? ZERO) + p.units);
+    const paid4 = last4.map((k) => byMonth.get(k) ?? ZERO).filter((v) => v > ZERO);
+    const typical = paid4.length ? sum(paid4) / BigInt(paid4.length) : ZERO;
+    const latest = ps[0]!;
+    return {
+      from,
+      kind: sources[from]?.kind ?? "project",
+      ended: !!sources[from]?.ended,
+      yearUnits: sum(ps.filter((p) => p.date.startsWith(today.slice(0, 4))).map((p) => p.units)),
+      byMonth,
+      typical,
+      day: Number(latest.date.slice(8, 10)),
+      lastMonth: monthKey(latest.date),
+    };
+  });
+}
+
+/** Regular income a month: the typical month of every regular payer not marked as ended, leaving one out if asked. */
+export const regularMonthly = (payers: Payer[], skip?: string) => sum(payers.filter((p) => p.kind === "regular" && !p.ended && p.from !== skip).map((p) => p.typical));
+
+/** The Goal pot's arrivals in `today`'s month. */
+export const goalThisMonth = (pays: Pay[], today: string) => sum(pays.filter((p) => monthKey(p.date) === monthKey(today)).map((p) => p.goalUnits));
+
+/** Naira for the year, each payment at its CBN rate, and how many could not be valued. */
+export function yearKobo(pays: Pay[], today: string): { kobo: bigint; unvalued: number } {
+  const ps = pays.filter((p) => p.date.startsWith(today.slice(0, 4)));
+  return { kobo: sum(ps.map((p) => p.kobo ?? ZERO)), unvalued: ps.filter((p) => p.kobo === null).length };
+}
+
+/** Two letters for a payer's icon from its address: the first two after the type letter. */
+export const payerInitials = (from: string) => from.slice(1, 3);

@@ -7,6 +7,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
 import type { Classification, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline";
 import { ResultView, group } from "./result-view";
+import { scaled } from "@/lib/money/math";
+import { writeTaxSeen } from "@/lib/money/plans";
 
 type Who = { kind: "checking" } | { kind: "error"; message: string } | { kind: "no-wallet" } | { kind: "ready"; wallet: string };
 type Run = { kind: "idle" } | { kind: "running" } | { kind: "failed"; message: string } | { kind: "done"; outcome: TaxOutcome };
@@ -110,6 +112,12 @@ export default function TaxPage() {
         const ids = new Set(body.payments.map((p) => p.id));
         setListed(body.payments);
         setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([id]) => ids.has(id))));
+      }
+      // Kept for the Money page, which holds back tax still owed beyond the Tax pot. If this browser will not keep it,
+      // Money says it has no estimate rather than showing a Safe to spend without the tax.
+      if (body.status === "ok") {
+        const totalKobo = scaled(body.estimate.totalTaxNgn, 2);
+        if (totalKobo !== null) writeTaxSeen(browserStore, who.wallet, { totalKobo, asOf: body.context.asOf });
       }
       setRun({ kind: "done", outcome: body });
     } catch {

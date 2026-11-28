@@ -1,0 +1,120 @@
+// What the Money page's Earnings shows, read on the server: every payment the wallet's split contract recorded
+// in the RPC's history window, each valued in naira at a CBN official rate, and the latest CBN rate for today.
+//
+// This is display, not the tax estimate. A payment made on a day CBN published no rate (a weekend or holiday) is
+// valued at the latest rate CBN published before it, and the rate's own day is returned beside it, so the page
+// always says which day's rate it used. The tax estimate never does this: it refuses such a day (lib/tax/pipeline.ts).
+
+import { SPLIT, TOKENS } from "@/lib/stellar/config";
+import { splitAddressFor } from "@/lib/stellar/split-address";
+import { ChainReadError, isContractId, readSplitPayments, type ChainReader, type Coverage } from "@/lib/tax/chain-payments";
+import { RateSourceError, type RateTable } from "@/lib/tax/cbn-rates";
+import { lagosDate, unitsToDecimal } from "@/lib/tax/pipeline";
+
+/** A CBN rate and the Lagos day CBN published it for. */
+export type DayRate = { rate: string; day: string };
+
+export type EarningPayment = {
+  id: string;
+  txHash: string;
+  /** Lagos calendar day, YYYY-MM-DD. */
+  date: string;
+  occurredAt: string;
+  /** USDC, exact decimal text with 7 decimals. */
+  amount: string;
+  /** The part the contract put in the Goal pot, USDC decimal text. */
+  goal: string;
+  /** The part it put in the Tax pot, USDC decimal text. Spend got the rest. */
+  tax: string;
+  from: string;
+  invoiceRef: string;
+  /** The CBN rate it is valued at, or null when CBN published none on or before its day in the list read. */
+  rate: DayRate | null;
+};
+
+export type EarningsOutcome =
+  | {
+      status: "ok";
+      splitContract: string;
+      payments: EarningPayment[];
+      /** The latest rate CBN published on or before today (Lagos), or null when none could be read. */
+      today: DayRate | null;
+      coverage: Coverage;
+      /** True when the contract's creation is in the window, so every payment it ever recorded is in `payments`. */
+      complete: boolean;
+    }
+  | { status: "no-contract"; splitContract: string; message: string }
+  | { status: "unavailable"; message: string };
+
+export type EarningsDeps = {
+  chain: ChainReader;
+  rateTable: () => Promise<RateTable>;
+  now: () => Date;
+};
+
+/** The latest single readable CBN rate on or before `day`, looking back at most `maxDays` days. */
+export function rateOnOrBefore(table: RateTable, day: string, maxDays = 10): DayRate | null {
+  const t = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(t)) return null;
+  for (let k = 0; k <= maxDays; k++) {
+    const d = new Date(t - k * 86_400_000).toISOString().slice(0, 10);
+    if (table.conflicting.has(d)) continue;
+    const rate = table.byDate.get(d);
+    if (rate !== undefined) return { rate, day: d };
+  }
+  return null;
+}
+
+export function parseEarningsRequest(body: unknown): { ok: true; wallet: string } | { ok: false; message: string } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, message: "The request was not an object." };
+  const b = body as Record<string, unknown>;
+  if (Object.keys(b).some((k) => k !== "wallet")) return { ok: false, message: "The request has fields Caracal does not know." };
+  if (!isContractId(b.wallet)) return { ok: false, message: "The wallet must be a Stellar contract address (it starts with C)." };
+  return { ok: true, wallet: b.wallet };
+}
+
+export async function readEarnings(wallet: string, deps: EarningsDeps, networkPassphrase?: string): Promise<EarningsOutcome> {
+  const splitContract = splitAddressFor(wallet, networkPassphrase);
+  let read;
+  try {
+    read = await readSplitPayments(deps.chain, { contract: splitContract, owner: wallet, token: TOKENS.usdc, wasmHash: SPLIT.wasmHash, earlierWasmHashes: SPLIT.earlierWasmHashes });
+  } catch (e) {
+    if (e instanceof ChainReadError) return { status: "unavailable", message: e.message };
+    throw e;
+  }
+  if (read.kind === "no-contract") {
+    return { status: "no-contract", splitContract, message: "Caracal found no split contract for this wallet on Stellar testnet, so there are no payments to show." };
+  }
+  // The owner's own transfers into the split are not earnings.
+  const theirs = read.payments.filter((p) => p.from !== wallet);
+  let table: RateTable | null = null;
+  try {
+    table = await deps.rateTable();
+  } catch (e) {
+    if (!(e instanceof RateSourceError)) throw e;
+    // Without CBN's list, no payment is valued; the page says so and shows USDC only.
+  }
+  const today = lagosDate(deps.now().toISOString());
+  return {
+    status: "ok",
+    splitContract,
+    payments: theirs.map((p) => {
+      const date = lagosDate(p.occurredAt);
+      return {
+        id: p.eventId,
+        txHash: p.txHash,
+        date,
+        occurredAt: p.occurredAt,
+        amount: unitsToDecimal(p.units),
+        goal: unitsToDecimal(p.goalUnits),
+        tax: unitsToDecimal(p.taxUnits),
+        from: p.from,
+        invoiceRef: p.invoiceRef,
+        rate: table ? rateOnOrBefore(table, date) : null,
+      };
+    }),
+    today: table ? rateOnOrBefore(table, today) : null,
+    coverage: read.coverage,
+    complete: read.created !== null,
+  };
+}

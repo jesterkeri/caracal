@@ -1,0 +1,131 @@
+// The Money page's arithmetic. Safe to spend drives a real decision (how much of the Spend pot to use), so it is
+// worked out in exact integers: USDC in its smallest unit (7 decimals) and naira in kobo, with a CBN rate given as
+// CBN wrote it (up to 6 decimals). Each conversion rounds half up to the kobo, once.
+
+export const UNITS_PER_USDC = BigInt(10_000_000);
+const ZERO = BigInt(0);
+const RATE_DP = 6;
+const RATE_SCALE = BigInt(10) ** BigInt(RATE_DP);
+
+/** A plain decimal (digits, at most `dp` after a point) as an integer scaled by 10^dp, or null. */
+export function scaled(text: string, dp: number): bigint | null {
+  const t = text.trim();
+  const m = new RegExp(`^(\\d{1,15})(?:\\.(\\d{1,${dp}}))?$`).exec(t);
+  if (!m) return null;
+  return BigInt(m[1]!) * BigInt(10) ** BigInt(dp) + BigInt((m[2] ?? "").padEnd(dp, "0") || "0");
+}
+
+const divRound = (n: bigint, d: bigint): bigint => (n >= ZERO ? (n * BigInt(2) + d) / (d * BigInt(2)) : -((-n * BigInt(2) + d) / (d * BigInt(2))));
+const max0 = (n: bigint) => (n > ZERO ? n : ZERO);
+
+/** USDC smallest units to kobo at a CBN rate (naira per US dollar, as text). Null when the rate cannot be read. */
+export function unitsToKobo(units: bigint, rate: string): bigint | null {
+  const r = scaled(rate, RATE_DP);
+  if (r === null || r === ZERO) return null;
+  // units / 1e7 USDC * r / 1e6 naira * 100 kobo
+  return divRound(units * r * BigInt(100), UNITS_PER_USDC * RATE_SCALE);
+}
+
+/** Kobo to USDC smallest units at a rate, for showing a naira amount in USDC. */
+export function koboToUnits(kobo: bigint, rate: string): bigint | null {
+  const r = scaled(rate, RATE_DP);
+  if (r === null || r === ZERO) return null;
+  return divRound(kobo * UNITS_PER_USDC * RATE_SCALE, r * BigInt(100));
+}
+
+export type Every = "month" | "quarter" | "year";
+export const EVERY_MONTHS: Record<Every, number> = { month: 1, quarter: 3, year: 12 };
+
+export type Bill = { id: string; name: string; /** naira, kobo */ kobo: bigint; every: Every; /** YYYY-MM-DD */ due: string };
+export type Sub = { id: string; name: string; cur: "usd" | "ngn"; /** kobo for naira, smallest USDC units for dollars */ amount: bigint; every: "month" | "year"; renew: string };
+export type Goal = { id: string; name: string; /** USDC smallest units */ target: bigint; /** YYYY-MM-DD */ by: string; /** percent of the Goal pot, 1 to 100 */ share: number };
+
+/** A bill's share of one month, in kobo. */
+export const billMonthly = (b: Bill): bigint => divRound(b.kobo, BigInt(EVERY_MONTHS[b.every]));
+
+/** A subscription's share of one month in kobo, a dollar one at `rate`. Null when the rate cannot be read. */
+export function subMonthlyKobo(s: Sub, rate: string): bigint | null {
+  const per = BigInt(s.every === "year" ? 12 : 1);
+  if (s.cur === "ngn") return divRound(s.amount, per);
+  const k = unitsToKobo(s.amount, rate);
+  return k === null ? null : divRound(k, per);
+}
+
+/** Whole months from the Lagos day `today` to the month of `by`, at least 1 (a goal due this month needs it all now). */
+export function monthsLeft(today: string, by: string): number {
+  const [ty, tm] = today.split("-").map(Number) as [number, number];
+  const [by_, bm] = by.split("-").map(Number) as [number, number];
+  return Math.max(1, (by_ - ty) * 12 + (bm - tm));
+}
+
+/** A goal's part of an amount in the Goal pot, by its share. */
+export const shareOf = (units: bigint, share: number): bigint => divRound(units * BigInt(Math.round(share)), BigInt(100));
+
+/** What a goal still needs each month: what is left to its target, over the months left. */
+export function goalQuota(g: Goal, goalPotUnits: bigint, today: string): bigint {
+  return max0(divRound(max0(g.target - shareOf(goalPotUnits, g.share)), BigInt(monthsLeft(today, g.by))));
+}
+
+export type SafeInput = {
+  spendUnits: bigint;
+  goalPotUnits: bigint;
+  taxPotUnits: bigint;
+  /** The goal pot's arrivals this Lagos month, smallest units. */
+  goalThisMonthUnits: bigint;
+  goals: Goal[];
+  bills: Bill[];
+  subs: Sub[];
+  /** The last tax estimate's total for the year, in kobo. */
+  taxEstimateKobo: bigint;
+  rate: string;
+  today: string;
+};
+
+export type SafeResult = {
+  spendKobo: bigint;
+  billsKobo: bigint;
+  subsKobo: bigint;
+  /** Smallest USDC units the goals still need this month. */
+  goalGapUnits: bigint;
+  goalGapKobo: bigint;
+  taxPotKobo: bigint;
+  taxGapKobo: bigint;
+  heldKobo: bigint;
+  safeKobo: bigint;
+};
+
+/** Safe to spend: the Spend pot, less this month's share of bills and subscriptions, what goals still need this month, and tax still owed beyond the Tax pot. Null when the rate cannot be read. */
+export function safeToSpend(x: SafeInput): SafeResult | null {
+  const spendKobo = unitsToKobo(x.spendUnits, x.rate);
+  const taxPotKobo = unitsToKobo(x.taxPotUnits, x.rate);
+  if (spendKobo === null || taxPotKobo === null) return null;
+  const billsKobo = x.bills.reduce((a, b) => a + billMonthly(b), ZERO);
+  let subsKobo = ZERO;
+  for (const s of x.subs) {
+    const k = subMonthlyKobo(s, x.rate);
+    if (k === null) return null;
+    subsKobo += k;
+  }
+  const goalGapUnits = x.goals.reduce((a, g) => a + max0(goalQuota(g, x.goalPotUnits, x.today) - shareOf(x.goalThisMonthUnits, g.share)), ZERO);
+  const goalGapKobo = unitsToKobo(goalGapUnits, x.rate)!;
+  const taxGapKobo = max0(x.taxEstimateKobo - taxPotKobo);
+  const heldKobo = billsKobo + subsKobo + goalGapKobo + taxGapKobo;
+  return { spendKobo, billsKobo, subsKobo, goalGapUnits, goalGapKobo, taxPotKobo, taxGapKobo, heldKobo, safeKobo: max0(spendKobo - heldKobo) };
+}
+
+/** Days from the Lagos day `today` to `day` (both YYYY-MM-DD). */
+export const daysBetween = (today: string, day: string): number => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+
+/** The next date on or after `today` that a bill or subscription falls due, stepping its date forward by its period. */
+export function nextDue(today: string, first: string, months: number): string {
+  let [y, m, d] = first.split("-").map(Number) as [number, number, number];
+  for (let k = 0; k < 600 && `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` < today; k++) {
+    m += months;
+    while (m > 12) {
+      m -= 12;
+      y += 1;
+    }
+  }
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}

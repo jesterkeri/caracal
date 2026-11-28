@@ -1,0 +1,169 @@
+// The Money page's plans: goals, bills, subscriptions, what kind of income each payer is, and the last tax estimate.
+// They are the person's own notes, never signed and never on chain, kept in this browser for this wallet. Nothing
+// here moves money. A record that cannot be read is reported, never guessed at or silently replaced.
+
+import type { Bill, Every, Goal, Sub } from "./math";
+
+export type Kind = "regular" | "project" | "prize";
+/** `okd`: the month ("YYYY-MM") the person said a late payment is on its way, so the alert stays quiet until the next month. */
+export type Source = { kind: Kind; ended?: boolean; okd?: string };
+
+/** The last tax estimate the Tax page made for this wallet. */
+export type TaxSeen = { totalKobo: bigint; asOf: string };
+
+export type Plans = {
+  goals: Goal[];
+  /** The goal shown. */
+  gi: number;
+  bills: Bill[];
+  subs: Sub[];
+  /** Keyed by the payer's address. */
+  sources: Record<string, Source>;
+};
+
+export const EMPTY_PLANS: Plans = { goals: [], gi: 0, bills: [], subs: [], sources: {} };
+export const MAX_GOALS = 3;
+
+const key = (wallet: string) => `caracal-money-v1:${wallet}`;
+const taxKey = (wallet: string) => `caracal-tax-seen-v1:${wallet}`;
+
+type Store = Pick<Storage, "getItem" | "setItem">;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const INT = /^\d{1,20}$/;
+const str = (v: unknown, max = 80): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
+const day = (v: unknown): v is string => typeof v === "string" && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+const big = (v: unknown): bigint | null => (typeof v === "string" && INT.test(v) ? BigInt(v) : null);
+const EVERY = new Set<Every>(["month", "quarter", "year"]);
+const KINDS = new Set<Kind>(["regular", "project", "prize"]);
+
+function goalOf(v: unknown): Goal | null {
+  if (typeof v !== "object" || v === null) return null;
+  const g = v as Record<string, unknown>;
+  const target = big(g.target);
+  if (!str(g.id) || !str(g.name) || target === null || target <= BigInt(0) || !day(g.by)) return null;
+  if (typeof g.share !== "number" || !Number.isInteger(g.share) || g.share < 1 || g.share > 100) return null;
+  return { id: g.id, name: g.name, target, by: g.by, share: g.share };
+}
+function billOf(v: unknown): Bill | null {
+  if (typeof v !== "object" || v === null) return null;
+  const b = v as Record<string, unknown>;
+  const kobo = big(b.kobo);
+  if (!str(b.id) || !str(b.name) || kobo === null || kobo <= BigInt(0) || !EVERY.has(b.every as Every) || !day(b.due)) return null;
+  return { id: b.id, name: b.name, kobo, every: b.every as Every, due: b.due };
+}
+function subOf(v: unknown): Sub | null {
+  if (typeof v !== "object" || v === null) return null;
+  const s = v as Record<string, unknown>;
+  const amount = big(s.amount);
+  if (!str(s.id) || !str(s.name) || amount === null || amount <= BigInt(0) || (s.cur !== "usd" && s.cur !== "ngn") || (s.every !== "month" && s.every !== "year") || !day(s.renew)) return null;
+  return { id: s.id, name: s.name, cur: s.cur, amount, every: s.every, renew: s.renew };
+}
+
+/** Every item must read, or the whole record is refused: a plan half read would put a wrong Safe to spend on screen. */
+function all<T>(v: unknown, of: (x: unknown) => T | null, max: number): T[] | null {
+  if (!Array.isArray(v) || v.length > max) return null;
+  const out: T[] = [];
+  for (const x of v) {
+    const t = of(x);
+    if (t === null) return null;
+    out.push(t);
+  }
+  return out;
+}
+
+export type PlansRead = { ok: true; plans: Plans } | { ok: false; reason: "unreadable" | "blocked" };
+
+export function readPlans(store: Store, wallet: string): PlansRead {
+  let raw: string | null;
+  try {
+    raw = store.getItem(key(wallet));
+  } catch {
+    return { ok: false, reason: "blocked" };
+  }
+  if (raw === null) return { ok: true, plans: EMPTY_PLANS };
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: "unreadable" };
+  }
+  if (typeof v !== "object" || v === null) return { ok: false, reason: "unreadable" };
+  const p = v as Record<string, unknown>;
+  const goals = all(p.goals, goalOf, MAX_GOALS);
+  const bills = all(p.bills, billOf, 50);
+  const subs = all(p.subs, subOf, 50);
+  if (!goals || !bills || !subs || typeof p.gi !== "number" || typeof p.sources !== "object" || p.sources === null || Array.isArray(p.sources)) return { ok: false, reason: "unreadable" };
+  const sources: Record<string, Source> = {};
+  for (const [k, s] of Object.entries(p.sources as Record<string, unknown>)) {
+    const o = s as Record<string, unknown> | null;
+    if (typeof o !== "object" || o === null || !KINDS.has(o.kind as Kind) || (o.ended !== undefined && typeof o.ended !== "boolean") || (o.okd !== undefined && !(typeof o.okd === "string" && /^\d{4}-\d{2}$/.test(o.okd))))
+      return { ok: false, reason: "unreadable" };
+    sources[k] = { kind: o.kind as Kind, ...(o.ended ? { ended: true } : {}), ...(typeof o.okd === "string" ? { okd: o.okd } : {}) };
+  }
+  // Shares of more than one goal must add up to 100; one goal always has all of it.
+  if (goals.length === 1 && goals[0]!.share !== 100) return { ok: false, reason: "unreadable" };
+  if (goals.length > 1 && goals.reduce((a, g) => a + g.share, 0) !== 100) return { ok: false, reason: "unreadable" };
+  const gi = Number.isInteger(p.gi) && p.gi >= 0 && p.gi < Math.max(1, goals.length) ? p.gi : 0;
+  return { ok: true, plans: { goals, gi, bills, subs, sources } };
+}
+
+const toJson = (p: Plans) =>
+  JSON.stringify({
+    goals: p.goals.map((g) => ({ ...g, target: g.target.toString() })),
+    gi: p.gi,
+    bills: p.bills.map((b) => ({ ...b, kobo: b.kobo.toString() })),
+    subs: p.subs.map((s) => ({ ...s, amount: s.amount.toString() })),
+    sources: p.sources,
+  });
+
+/** Saves the plans and reads them back. False when this browser did not keep them exactly. */
+export function writePlans(store: Store, wallet: string, plans: Plans): boolean {
+  const text = toJson(plans);
+  try {
+    store.setItem(key(wallet), text);
+    return store.getItem(key(wallet)) === text;
+  } catch {
+    return false;
+  }
+}
+
+export function readTaxSeen(store: Store, wallet: string): TaxSeen | null {
+  try {
+    const raw = store.getItem(taxKey(wallet));
+    if (raw === null) return null;
+    const v = JSON.parse(raw) as Record<string, unknown>;
+    const k = big(v.totalKobo);
+    if (k === null || typeof v.asOf !== "string" || Number.isNaN(Date.parse(v.asOf))) return null;
+    return { totalKobo: k, asOf: v.asOf };
+  } catch {
+    return null;
+  }
+}
+
+/** Kept by the Tax page after an estimate, so Money can hold back tax still owed. False when it was not kept. */
+export function writeTaxSeen(store: Store, wallet: string, seen: TaxSeen): boolean {
+  const text = JSON.stringify({ totalKobo: seen.totalKobo.toString(), asOf: seen.asOf });
+  try {
+    store.setItem(taxKey(wallet), text);
+    return store.getItem(taxKey(wallet)) === text;
+  } catch {
+    return false;
+  }
+}
+
+/** Shares for the goals once goal `i` has `s` percent: the others keep their proportions, rounded, and the last takes what rounding leaves. */
+export function reshare(goals: Goal[], i: number, s: number): Goal[] {
+  if (goals.length === 1) return [{ ...goals[0]!, share: 100 }];
+  const others = goals.map((g, k) => ({ g, k })).filter((x) => x.k !== i);
+  const sum = others.reduce((a, x) => a + x.g.share, 0);
+  let left = 100 - s;
+  const next = goals.map((g) => ({ ...g }));
+  next[i]!.share = s;
+  others.forEach((x, n) => {
+    const v = n === others.length - 1 ? left : Math.max(1, Math.round((100 - s) * (sum ? x.g.share / sum : 1 / others.length)));
+    next[x.k]!.share = v;
+    left -= v;
+  });
+  return next;
+}
