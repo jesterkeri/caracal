@@ -2,8 +2,8 @@
 
 // Money > Spending (design/site/money.html spending()): Safe to spend, how it is worked out, and the bills and
 // subscriptions it holds back for. Bills and subscriptions are the person's own notes, kept in this browser; nothing
-// here pays them or moves money. Left out until cash-out is merged: the "Cashed out" card and its stat, which need
-// the cash-out history, and the "Cash out to naira" button (it would open a page this branch does not have).
+// here pays them or moves money. "Cash out to naira" opens /cashout (merged from main), where the passkey pays the
+// anchor. Left out: the "Cashed out" card and its stat, which need a cash-out history Caracal does not keep yet.
 
 import { useState } from "react";
 import { Icon } from "@/components/icons";
@@ -108,6 +108,10 @@ export function SpendingTab(x: SpendingProps) {
             <Icon id="i-plus" className="ic-sm" />
             Add bill
           </button>
+          <a className="btn btn-sm mo-ghost" href="/cashout">
+            <Icon id="i-cashout" className="ic-sm" />
+            Cash out to naira
+          </a>
         </div>
       </section>
     );

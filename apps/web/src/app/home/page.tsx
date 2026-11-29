@@ -2,8 +2,8 @@
 
 // Home (design/site/home.html): Safe to spend and how it adds up, the three pots, money in over the last six months,
 // the latest payments and the wallet. All of it read live, as the Money page reads it (lib/money/use-money.ts).
-// Left out until those pages are merged: New invoice, Cash out and the Unpaid invoices tab (each needs a page this
-// branch does not have). Left out until after submission (Joshua, 28 Nov): Money arrived.
+// Cash out links to /cashout (merged from main). Left out until invoices are merged: New invoice and the Unpaid
+// invoices tab (each needs a page this branch does not have). Left out until after submission (Joshua, 28 Nov): Money arrived.
 
 import { useMemo, useState } from "react";
 import "../money/money.css";
@@ -162,6 +162,10 @@ export default function HomePage() {
                 <Icon id="i-sum" className="ic-sm" />
                 How it adds up
               </button>
+              <a className="btn btn-sm mo-ghost" href="/cashout">
+                <Icon id="i-cashout" className="ic-sm" />
+                Cash out
+              </a>
             </div>
           </>
         ) : (

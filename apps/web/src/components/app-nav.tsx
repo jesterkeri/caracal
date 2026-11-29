@@ -10,10 +10,11 @@ import { supabaseEnvOrNull } from "@/lib/supabase/env";
 // The app's frame, as in the design: on phones a top bar (brand, avatar) and a floating tab bar; on laptops a left
 // rail (brand, links, testnet chip, account). The public client pages (/pay, /receipt) and /signin get none.
 // Only routes this build has are linked: Invoices lives on its feature branch and is added here when it is merged, so
-// the frame never links to a page that answers 404 (Codex Day 1 R8 #4).
+// the frame never links to a page that answers 404 (Codex Day 1 R8 #4). Cash out (merged from main) is reached from
+// Money's Spending tab, so Money is the link shown as current on /cashout.
 const LINKS: { href: string; label: string; icon: IconId; also?: string[] }[] = [
   { href: "/home", label: "Home", icon: "i-home" },
-  { href: "/money", label: "Money", icon: "i-money", also: ["/split"] },
+  { href: "/money", label: "Money", icon: "i-money", also: ["/split", "/cashout"] },
   { href: "/tax", label: "Tax", icon: "i-tax" },
   { href: "/profile", label: "Profile", icon: "i-profile", also: ["/wallet"] },
 ];
