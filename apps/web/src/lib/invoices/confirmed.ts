@@ -7,8 +7,10 @@ import { browserLocks } from "@/lib/auth/creation-lock";
  * Invoices whose opening or cancelling this browser saw confirmed ({ ref: "opened" | "cancelled" }, JSON).
  * A read right after (an RPC node a ledger behind) can still show the invoice missing or open; the row then
  * says what was confirmed and offers neither "Remove this entry" (on a live invoice) nor its pay link and
- * Cancel (on a cancelled one). An entry is dropped once a read agrees. Kept until then: a confirmed
- * transaction is on the ledger, so a read catches up.
+ * Cancel (on a cancelled one). An "opened" is dropped once a read agrees (a lagging read after that is held by the
+ * opening's last ledger, opens_by_ledger). A "cancelled" is kept for good: a cancellation is final on chain (the
+ * contract never reopens, pays or recreates a cancelled invoice), and a read that agreed proves nothing about the next
+ * one, which may come from a node still behind and show the invoice open (Codex invoices R6).
  */
 export const CONFIRMED_KEY = "caracal.invoiceConfirmed";
 export type Confirmed = "opened" | "cancelled";
@@ -32,7 +34,7 @@ function readConfirmed(): Record<string, unknown> {
  * replaces "cancelled". Resolves true when storage now keeps the change (read back), so a reload still knows; false
  * when storage refused it or the lock could not be had, and this tab then still remembers it.
  */
-export async function updateConfirmed(ref: string, what: Confirmed | null, settled?: Confirmed): Promise<boolean> {
+export async function updateConfirmed(ref: string, what: Confirmed | null, settled?: "opened"): Promise<boolean> {
   if (what !== null) confirmedHere.set(ref, what);
   else if (confirmedHere.get(ref) === settled) confirmedHere.set(ref, null);
   const write = () => {

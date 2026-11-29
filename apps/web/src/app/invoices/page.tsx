@@ -115,8 +115,8 @@ function shown(r: Row): ShownRow {
     if (r.chain === null) return { ...r, ahead: "opened" };
     if (chain) void updateConfirmed(r.invoice_ref, null, "opened");
   } else if (done === "cancelled") {
+    // Never dropped: the next read may come from a node still behind (Codex invoices R6, confirmed.ts).
     if (chain?.status === "open") return { ...r, ahead: "cancelled" };
-    if (chain) void updateConfirmed(r.invoice_ref, null, "cancelled");
   }
   if (r.chain !== null) return r;
   if (mayStillOpen(r.invoice_ref)) return { ...r, stillOpening: true };
