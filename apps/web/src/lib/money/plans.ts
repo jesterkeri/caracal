@@ -152,18 +152,32 @@ export function writeTaxSeen(store: Store, wallet: string, seen: TaxSeen): boole
   }
 }
 
-/** Shares for the goals once goal `i` has `s` percent: the others keep their proportions, rounded, and the last takes what rounding leaves. */
+/**
+ * Shares for the goals once goal `i` has `s` percent. Every goal keeps at least 1% and they add up to 100 (what
+ * readPlans requires, so a saved record always reads back; adversary d1): `s` is held to leave 1% for each other
+ * goal, and the others share the rest in their old proportions, rounded by largest remainder.
+ */
 export function reshare(goals: Goal[], i: number, s: number): Goal[] {
   if (goals.length === 1) return [{ ...goals[0]!, share: 100 }];
   const others = goals.map((g, k) => ({ g, k })).filter((x) => x.k !== i);
-  const sum = others.reduce((a, x) => a + x.g.share, 0);
-  let left = 100 - s;
+  const mine = Math.min(Math.max(1, Math.round(s)), 100 - others.length);
+  const extra = 100 - mine - others.length; // after each other goal's 1%
+  const weights = others.map((x) => Math.max(0, x.g.share));
+  const total = weights.reduce((a, w) => a + w, 0);
+  const raw = weights.map((w) => (total > 0 ? (extra * w) / total : extra / others.length));
+  const got = raw.map(Math.floor);
+  let left = extra - got.reduce((a, v) => a + v, 0);
+  raw
+    .map((v, n) => ({ n, r: v - Math.floor(v) }))
+    .sort((x, y) => y.r - x.r || x.n - y.n)
+    .forEach(({ n }) => {
+      if (left > 0) {
+        got[n]! += 1;
+        left -= 1;
+      }
+    });
   const next = goals.map((g) => ({ ...g }));
-  next[i]!.share = s;
-  others.forEach((x, n) => {
-    const v = n === others.length - 1 ? left : Math.max(1, Math.round((100 - s) * (sum ? x.g.share / sum : 1 / others.length)));
-    next[x.k]!.share = v;
-    left -= v;
-  });
+  next[i]!.share = mine;
+  others.forEach((x, n) => (next[x.k]!.share = 1 + got[n]!));
   return next;
 }

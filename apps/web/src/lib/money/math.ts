@@ -119,17 +119,19 @@ export const daysBetween = (today: string, day: string): number => Math.round((D
 /** The next date on or after `today` that a bill or subscription falls due, stepping its date forward by its period. */
 export function nextDue(today: string, first: string, months: number): string {
   const [y0, m0, d] = first.split("-").map(Number) as [number, number, number];
-  let y = y0;
-  let m = m0;
-  for (let k = 0; k < 600 && `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` < today; k++) {
-    m += months;
-    while (m > 12) {
-      m -= 12;
-      y += 1;
-    }
-  }
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+  const [ty, tm] = today.split("-").map(Number) as [number, number];
+  const at = (k: number) => {
+    const mm = m0 - 1 + k * months;
+    const y = y0 + Math.floor(mm / 12);
+    const m = (mm % 12) + 1;
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+  };
+  // Worked out, not stepped, so a first date long ago is still right (adversary d1): the last step in or before
+  // today's month, or the one after it when that day has passed.
+  const k = Math.max(0, Math.floor(((ty - y0) * 12 + (tm - m0)) / months));
+  const due = at(k);
+  return due < today ? at(k + 1) : due;
 }
 
 /** "Reach it by" choices: the next three half-year ends at least three months away (the design's 30 Jun / 31 Dec). */

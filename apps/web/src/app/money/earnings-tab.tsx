@@ -163,6 +163,15 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const prevT = x.pays.filter((p) => monthKey(p.date) === prevK).reduce((a, p) => a + p.units, ZERO);
   const ch = nowT - prevT;
   const pct = prevT > ZERO ? Number((ch * BigInt(100)) / prevT) : 0;
+  // Said from the amounts, not the rounded percent: a first payment after an empty month is not "the same" (adversary d1).
+  const monthChange =
+    prevT === ZERO
+      ? nowT === ZERO
+        ? "nothing yet"
+        : `up from nothing in ${monthName((Number(x.today.slice(5, 7)) + 10) % 12)}`
+      : ch === ZERO
+        ? "same as last month"
+        : `${pct === 0 ? "under 1" : Math.abs(pct)}% ${ch < ZERO ? "down" : "up"}`;
   const nMonths = BigInt(Math.max(1, Number(x.today.slice(5, 7))));
   const avg = yu / nMonths;
   const NOW = Number(x.today.slice(5, 7)) - 1;
@@ -183,6 +192,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
 
   const need = rate ? x.plans.bills.reduce((a, b) => a + billMonthly(b), ZERO) + x.plans.subs.reduce((a, s) => a + (subMonthlyKobo(s, rate) ?? ZERO), ZERO) : null;
   const potsK = rate && x.spendUnits !== null ? kobo(x.spendUnits + (runGoal && x.goalUnits !== null ? x.goalUnits : ZERO), rate) : null;
+  const noNeed = need !== null && need === ZERO;
   const monthsLeftOf = need && potsK !== null && need > ZERO ? Number((potsK * BigInt(10)) / need) / 10 : 0;
   const regs = x.payers.filter((p) => p.kind === "regular" && !p.ended);
   const left = regularMonthly(x.payers, whatIf || undefined);
@@ -232,7 +242,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         open={open}
         onToggle={toggle}
         icon="i-chart"
-        name={`${monthName(NOW)}, ${pct === 0 ? "same as last month" : `${Math.abs(pct)}% ${pct < 0 ? "down" : "up"}`}`}
+        name={`${monthName(NOW)}, ${monthChange}`}
         sub={lead}
         amt={
           <>
@@ -328,15 +338,21 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         onToggle={toggle}
         icon="i-wallet"
         name="If income stopped"
-        sub={need !== null && potsK !== null ? `About ${monthsLeftOf.toFixed(1)} months of bills` : "Needs your pots and today's CBN rate"}
+        sub={noNeed ? "No bills or subscriptions to cover yet" : need !== null && potsK !== null ? `About ${monthsLeftOf.toFixed(1)} months of bills` : "Needs your pots and today's CBN rate"}
         amt={
-          <>
-            <span className="ms-big">{monthsLeftOf.toFixed(1)}</span>
-            <small>months</small>
-          </>
+          noNeed ? (
+            <small>No bills yet</small>
+          ) : (
+            <>
+              <span className="ms-big">{monthsLeftOf.toFixed(1)}</span>
+              <small>months</small>
+            </>
+          )
         }
       >
-        {need !== null && potsK !== null && rate ? (
+        {noNeed ? (
+          <p className="mo-note">Add your bills and subscriptions in Spending, and Caracal shows how long your Spend pot would cover them if income stopped.</p>
+        ) : need !== null && potsK !== null && rate ? (
           <>
             <div className="mo-rcpt num" role="table" aria-label="How long your money lasts">
               <div className="mo-rr" role="row">

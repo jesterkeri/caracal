@@ -116,7 +116,12 @@ export default function HomePage() {
     const r = rate?.rate ?? null;
     const empty = pots.tax + pots.goal + pots.spend === ZERO;
     const kept = safe ? safe.heldKobo : null;
-    const forWhat = safe ? ["bills", safe.taxGapKobo > ZERO ? "tax" : "", safe.goalGapKobo > ZERO ? "savings" : ""].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1") : "";
+    const forWhat = safe
+      ? [safe.billsKobo > ZERO ? "bills" : "", safe.subsKobo > ZERO ? "subscriptions" : "", safe.taxGapKobo > ZERO ? "tax" : "", safe.goalGapKobo > ZERO ? "savings" : ""]
+          .filter(Boolean)
+          .join(", ")
+          .replace(/, ([^,]*)$/, " and $1")
+      : "";
     const hero = (
       <section className="mo-hero mo-hero-spend" aria-labelledby="sts">
         <span className="flex items-center justify-between gap-2">
@@ -133,8 +138,8 @@ export default function HomePage() {
             <span className="mo-sub num">
               at <N kobo={unitsToKobo(UNITS_PER_USDC, r) ?? ZERO} />, CBN {shortDay(rate!.day)}
             </span>
-            {empty ? (
-              <p className="mo-sub">Your first payment will start covering your bills. Nothing has arrived in your split yet.</p>
+            {empty || !forWhat ? (
+              <p className="mo-sub">{empty ? "Nothing has arrived in your split yet. Your first payment starts your pots." : "Nothing is set aside: add your bills, subscriptions and goals in Money and Safe to spend holds them back."}</p>
             ) : (
               <span className="mo-row">
                 <span className="mo-stat">

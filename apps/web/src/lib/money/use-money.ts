@@ -15,6 +15,7 @@ import type { SimulatingRpc } from "@/lib/split/chain";
 import { loadSplit, type Loaded } from "@/lib/split/actions";
 import { restoreWallet, type Account } from "@/lib/split/restore";
 import type { EarningsOutcome } from "./earnings";
+import { lagosToday } from "./derive";
 import { readPlans, readTaxSeen, writePlans, type Plans, type PlansRead, type TaxSeen } from "./plans";
 
 export const WALLET_UNCHECKED = "Caracal could not load your wallet. Check your connection and reload the page.";
@@ -25,6 +26,9 @@ export type Earnings = { kind: "loading" } | { kind: "failed"; message: string }
 export type SplitRead = { kind: "loading" } | { kind: "read"; loaded: Loaded };
 
 const EARNINGS_TIMEOUT_MS = 120_000;
+
+/** Only this Lagos year's estimate counts: last year's tax is not held back from this year's Spend pot (adversary d1). */
+const thisYears = (seen: TaxSeen | null): TaxSeen | null => (seen && lagosToday(new Date(seen.asOf)).slice(0, 4) === lagosToday().slice(0, 4) ? seen : null);
 
 async function fetchEarnings(wallet: string, signal: AbortSignal): Promise<Earnings> {
   try {
@@ -81,7 +85,7 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
       const wallet = r.wallet;
       setWho({ kind: "ready", account: r.account, wallet });
       setPlansState(readPlans(browserStore, wallet));
-      setTaxSeen(readTaxSeen(browserStore, wallet));
+      setTaxSeen(thisYears(readTaxSeen(browserStore, wallet)));
       const kit = await getKit();
       const [loaded, earned] = await Promise.all([
         loadSplit(kit.rpc as unknown as LedgerReader & SimulatingRpc, wallet).catch(
@@ -111,7 +115,7 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
     const f = (e: StorageEvent) => {
       if (e.key && !e.key.endsWith(wallet)) return;
       setPlansState(readPlans(browserStore, wallet));
-      setTaxSeen(readTaxSeen(browserStore, wallet));
+      setTaxSeen(thisYears(readTaxSeen(browserStore, wallet)));
     };
     window.addEventListener("storage", f);
     return () => window.removeEventListener("storage", f);

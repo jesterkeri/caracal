@@ -304,12 +304,16 @@ export function SavingsTab(x: SavingsProps) {
  * passkey write (lib/split/actions changeSplit, guarded by write-guard.ts), opened with the new numbers filled in.
  */
 function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
-  const saved = { tax: Math.round(taxBps / 100), goal: Math.round(goalBps / 100) };
+  // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
+  const saved = { tax: taxBps, goal: goalBps };
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState(saved);
-  const sp = 100 - cur.tax - cur.goal;
+  const sp = 10_000 - cur.tax - cur.goal;
   const changed = cur.tax !== saved.tax || cur.goal !== saved.goal;
-  const u = (p: number) => `${((500 * p) / 100).toFixed(2)} USDC`;
+  const u = (bps: number) => `${((500 * bps) / 10_000).toFixed(2)} USDC`;
+  const pct = (bps: number) => `${bpsText(bps)}%`;
+  /** A slider's value (percent) to basis points. */
+  const fromRange = (v: string) => Math.round(Number(v) * 100);
   return (
     <section className={`mo-split ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
       <button className="mo-li" type="button" aria-expanded={open} aria-controls="split-body" onClick={() => setOpen(!open)}>
@@ -319,7 +323,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
         <span className="mo-lt">
           <b id="split-h">Your split</b>
           <span>
-            Tax {saved.tax}%, Goal {saved.goal}%, Spend {100 - saved.tax - saved.goal}% of each payment
+            Tax {pct(saved.tax)}, Goal {pct(saved.goal)}, Spend {pct(10_000 - saved.tax - saved.goal)} of each payment
           </span>
         </span>
         <Icon id="i-chev" className="ic-sm chev-down" />
@@ -329,42 +333,42 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
           <p className="small muted">Drag the first handle to set Tax (up to 30%) and the second for your goal (up to 50%). Spend gets the rest. Money already in your pots stays where it is.</p>
           <div className="sp-bar" aria-hidden="true">
             <span className="sp-seg sp-tax" style={{ flexGrow: cur.tax }}>
-              {cur.tax >= 6 ? `${cur.tax}%` : ""}
+              {cur.tax >= 600 ? pct(cur.tax) : ""}
             </span>
             <span className="sp-seg sp-goal" style={{ flexGrow: cur.goal }}>
-              {cur.goal >= 6 ? `${cur.goal}%` : ""}
+              {cur.goal >= 600 ? pct(cur.goal) : ""}
             </span>
             <span className="sp-seg sp-spend" style={{ flexGrow: sp }}>
-              {sp}%
+              {pct(sp)}
             </span>
           </div>
           <label className="field">
             <span className="sr-only">Tax share</span>
-            <input className="sp-range" type="range" min={0} max={MAXS.tax} value={cur.tax} aria-label="Tax share" aria-valuetext={`Tax ${cur.tax}%, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setCur({ ...cur, tax: Number(e.target.value) })} />
+            <input className="sp-range" type="range" min={0} max={MAXS.tax} step={0.5} value={cur.tax / 100} aria-label="Tax share" aria-valuetext={`Tax ${pct(cur.tax)}, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setCur({ ...cur, tax: fromRange(e.target.value) })} />
           </label>
           <label className="field">
             <span className="sr-only">Goal share</span>
-            <input className="sp-range" type="range" min={0} max={MAXS.goal} value={cur.goal} aria-label="Goal share" aria-valuetext={`Goal ${cur.goal}%, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setCur({ ...cur, goal: Number(e.target.value) })} />
+            <input className="sp-range" type="range" min={0} max={MAXS.goal} step={0.5} value={cur.goal / 100} aria-label="Goal share" aria-valuetext={`Goal ${pct(cur.goal)}, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setCur({ ...cur, goal: fromRange(e.target.value) })} />
           </label>
           <dl className="sp-legend num">
             <div>
               <dt>Tax</dt>
               <dd>
-                <b>{cur.tax}%</b>
+                <b>{pct(cur.tax)}</b>
                 <span>{u(cur.tax)}</span>
               </dd>
             </div>
             <div>
               <dt>Goal</dt>
               <dd>
-                <b>{cur.goal}%</b>
+                <b>{pct(cur.goal)}</b>
                 <span>{u(cur.goal)}</span>
               </dd>
             </div>
             <div>
               <dt>Spend</dt>
               <dd>
-                <b>{sp}%</b>
+                <b>{pct(sp)}</b>
                 <span>{u(sp)}</span>
               </dd>
             </div>
@@ -376,7 +380,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
                 <button className="btn btn-text" type="button" onClick={() => setCur(saved)}>
                   Reset
                 </button>
-                <a className="btn btn-green" href={splitChangeHref(String(cur.tax), String(cur.goal))}>
+                <a className="btn btn-green" href={splitChangeHref(bpsText(cur.tax), bpsText(cur.goal))}>
                   Save split
                 </a>
               </div>

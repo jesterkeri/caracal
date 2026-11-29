@@ -40,3 +40,15 @@ export const shortDay = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[N
 /** "2027-06-30" as "30 Jun 2027". */
 export const longDay = (day: string) => `${shortDay(day)} ${day.slice(0, 4)}`;
 export const ordinal = (n: number) => n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
+
+/**
+ * Smallest USDC units as exact plain decimal text, every digit kept and no grouping: "12.3456789", "12.5", "100".
+ * For what is typed or handed over (an input's value, the /split link), never rounded (adversary d1).
+ */
+export function unitsPlain(units: bigint): string {
+  const neg = units < BigInt(0);
+  const a = neg ? -units : units;
+  const whole = (a / UNITS_PER_USDC).toString();
+  const frac = (a % UNITS_PER_USDC).toString().padStart(7, "0").replace(/0+$/, "");
+  return `${neg ? "-" : ""}${whole}${frac ? `.${frac}` : ""}`;
+}

@@ -8,7 +8,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Sheet } from "@/components/ui";
-import { koboText, longDay, shortDay, unitsOf, unitsText } from "@/lib/money/format";
+import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, goalDates, monthsLeft, scaled, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
 import { MAX_GOALS, reshare, type Kind, type Plans } from "@/lib/money/plans";
 import { MAX_TRIES, QLIST, answersMatch, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
@@ -181,7 +181,7 @@ function BillForm(x: Common & { id: string | null }) {
 function SubForm(x: Common & { id: string | null }) {
   const s = x.id ? x.plans.subs.find((y) => y.id === x.id) : undefined;
   const [cur, setCur] = useState<"usd" | "ngn">(s?.cur ?? "usd");
-  const [amt, setAmt] = useState(s ? (s.cur === "usd" ? unitsText(s.amount) : koboText(s.amount)).replace(/,/g, "") : "");
+  const [amt, setAmt] = useState(s ? s.cur === "usd" ? unitsPlain(s.amount) : koboText(s.amount).replace(/,/g, "") : "");
   const [name, setName] = useState(s?.name ?? "");
   const [every, setEvery] = useState<"month" | "year">(s?.every ?? "month");
   const [renew, setRenew] = useState(s?.renew ?? x.today);
@@ -265,7 +265,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
   const g = isNew ? undefined : goals[x.plans.gi] ?? goals[0];
   const choices = goalDates(x.today);
   if (g && !choices.includes(g.by)) choices.unshift(g.by);
-  const [amt, setAmt] = useState(g ? unitsText(g.target).replace(/,/g, "") : "");
+  const [amt, setAmt] = useState(g ? unitsPlain(g.target) : "");
   const [name, setName] = useState(g?.name ?? "");
   const [by, setBy] = useState(g?.by ?? choices[0]!);
   const n = goals.length + (isNew ? 1 : 0);
@@ -418,7 +418,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
 function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: bigint) => bigint | null; safeNow: bigint | null }) {
   const pot = x.goalPotUnits;
   const g = x.plans.goals[x.plans.gi] ?? x.plans.goals[0];
-  const [amt, setAmt] = useState(unitsText(pot).replace(/,/g, ""));
+  const [amt, setAmt] = useState(unitsPlain(pot));
   const [stage, setStage] = useState<"amount" | "questions" | "paused">(() => (readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : "amount"));
   const [as, setAs] = useState<string[]>(["", ""]);
   const [err, setErr] = useState<string | undefined>();
@@ -429,12 +429,12 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
   const vK = v ? toNaira(v, x.rate) : null;
   const after = ok ? x.safeAfterMove(v) : null;
   const up = after !== null && x.safeNow !== null ? after - x.safeNow : null;
-  const go = () => window.location.assign(splitMoveHref(unitsText(v!).replace(/,/g, "")));
+  const go = () => window.location.assign(splitMoveHref(unitsPlain(v!)));
 
   const next = (e: FormEvent) => {
     e.preventDefault();
     if (!v) return setErr("Enter an amount");
-    if (!ok) return setErr(`Your Goal pot has ${unitsText(pot)} USDC`);
+    if (!ok) return setErr(`Your Goal pot has ${unitsPlain(pot)} USDC`);
     setErr(undefined);
     if (!qs || !g) return go();
     setStage(readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : "questions");
@@ -475,7 +475,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
     return (
       <form className="flex flex-col gap-4" noValidate onSubmit={check}>
         <p className="small">
-          You are taking {unitsText(v!)} USDC out before {longDay(g.by)}. Answer these, then confirm the move with your passkey on your split page.
+          You are taking {unitsPlain(v!)} USDC out before {longDay(g.by)}. Answer these, then confirm the move with your passkey on your split page.
         </p>
         {qs.map((qq, i) => (
           <label key={i} className="field">
@@ -510,7 +510,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
       )}
       <AmountLine id="m-amt" after="USDC" value={amt} onChange={setAmt} label="Amount in USDC" describedBy="m-help e-mamt" />
       <span className="small muted num text-center" id="m-help">
-        {vK !== null && <>About <N kobo={vK} />, </>}from your Goal pot of {unitsText(pot)} USDC
+        {vK !== null && <>About <N kobo={vK} />, </>}from your Goal pot of {unitsPlain(pot)} USDC
       </span>
       <span className="mo-fe text-center" id="e-mamt" role="alert">
         {err}
@@ -523,7 +523,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
             [100, "All"],
           ] as const
         ).map(([p, l]) => (
-          <button key={p} type="button" className="mo-chip" onClick={() => setAmt(unitsText((pot * BigInt(p)) / BigInt(100)).replace(/,/g, ""))}>
+          <button key={p} type="button" className="mo-chip" onClick={() => setAmt(unitsPlain((pot * BigInt(p)) / BigInt(100)))}>
             {l}
           </button>
         ))}
