@@ -387,6 +387,9 @@ export function beginSend(wallet: string, anchorId: string, ledger: number, show
       readPast: () => (landed !== null ? landed - 1 : closeBy),
       noteHash(h) {
         hash = text(h);
+        // A guard that has let go of the lock writes nothing: another payment may hold it and own the record now, and
+        // this guard's own record (if still there) keeps what it had (Codex cash-out R3 #1, as split R6).
+        if (entry.released) return;
         try {
           if (mine()) write(s, wallet, { v: 2, id, closeBy, anchorId, hash });
         } catch {
@@ -399,6 +402,11 @@ export function beginSend(wallet: string, anchorId: string, ledger: number, show
           if (pending === 0) release();
           return;
         }
+        // A result that comes after this guard let go of the lock (the network passed closeBy) writes nothing: removing
+        // or raising from outside the lock could undo a newer payment's record or lower its read-after ledger. Its own
+        // record, if still there, keeps gating by closeBy, which is at least the ledger it landed in, and a payment that
+        // replaced it kept that closeBy as the ledger to read past (Codex cash-out R3 #1 and #2, as split R6 and R7).
+        if (entry.released) return;
         // Removed while this payment still holds the lock (release lets go of it), so it cannot remove a newer record.
         // A payment that went through first keeps the ledger the balance must be read past (the one it landed in less
         // one, or its closeBy); when that cannot be kept, the record stays and gates other pages (Codex cash-out R2).
