@@ -73,7 +73,7 @@ export default function HomePage() {
     // A failed payments read has no outcome; it is shown with Try again, never as a blank page.
     // The browser read a split but the server found none (an RPC behind, just after deploying): the reads disagree, so
     // that is a failed read with Try again, never "no split" (adversary d5).
-    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : outcome?.status === "no-contract" && loaded.kind === "present" ? "Your split was read on Stellar testnet, but the payments service could not find it yet. Try again in a moment." : null;
+    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : outcome?.status === "no-contract" && loaded.kind === "present" ? "Your split was read on Stellar testnet, but the payments service could not find it yet. Try again in a moment." : outcome?.status === "ok" && loaded.kind === "absent" ? "Caracal's payments service found your split, but this browser's read of the network did not yet. Try again in a moment." : null;
     if (failed)
       body = (
         <Msg

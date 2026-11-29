@@ -110,7 +110,7 @@ export default function MoneyPage() {
   if (ready && loaded) {
     // The browser read a split but the server found none (an RPC behind, just after deploying): the reads disagree, so
     // that is a failed read with Try again, never "no split" (adversary d5).
-    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : outcome?.status === "no-contract" && loaded.kind === "present" ? "Your split was read on Stellar testnet, but the payments service could not find it yet. Try again in a moment." : null;
+    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : outcome?.status === "no-contract" && loaded.kind === "present" ? "Your split was read on Stellar testnet, but the payments service could not find it yet. Try again in a moment." : outcome?.status === "ok" && loaded.kind === "absent" ? "Caracal's payments service found your split, but this browser's read of the network did not yet. Try again in a moment." : null;
     if (failed)
       body = (
         <Msg
@@ -188,7 +188,8 @@ export default function MoneyPage() {
         );
   }
 
-  const showTabs = ready && body !== null && pots !== null;
+  // No tabs over a message about plans that cannot be read: they would change nothing (a d8 suspicion).
+  const showTabs = ready && plans.ok && body !== null && pots !== null;
   return (
     <main className="page mo-page">
       <h1 className="h1">Money</h1>

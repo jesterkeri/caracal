@@ -270,7 +270,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
   const goals = x.plans.goals;
   // Which goal this sheet edits is fixed when it opens, by id: another tab may pick, add or delete goals meanwhile, and a
   // save must never land on a goal the person was not editing (adversary d4).
-  const [mode] = useState(() => {
+  const [mode, setMode] = useState(() => {
     const isNew = (x.isNew || goals.length === 0) && goals.length < MAX_GOALS;
     return { isNew, id: isNew ? null : ((goals[x.plans.gi] ?? goals[0])?.id ?? null) };
   });
@@ -334,6 +334,8 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
       next = reshare(next, i, next.length === 1 ? 100 : share);
       // The goal first, then the questions, so a refused save changes nothing and a refused question write is named.
       if (!x.savePlans({ ...x.plans, goals: next, gi: i })) return setErr({ save: NOT_KEPT });
+      // From here the goal exists: a retry after a refused question write edits it, never adds it again (adversary d8).
+      if (isNew) setMode({ isNew: false, id: goal.id });
       if (made && !writeQuestions(browserStore, x.wallet, made)) return setErr({ save: current ? `${nm} is saved, but this browser did not keep your new questions, so your earlier ones still apply.` : `${nm} is saved, but this browser did not keep your security questions. Try again.` });
       x.onClose();
       x.toast(`${nm} saved.`);
@@ -592,7 +594,16 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
       </div>
       {ok && up !== null && vK !== null && g && (
         <p className="small num" aria-live="polite">
-          Safe to spend goes up by about <b><N kobo={up} /></b>, not the full <N kobo={vK} />. {g.name} will then need more each month, and the extra is held back.
+          {up < vK ? (
+            <>
+              Safe to spend goes up by about <b><N kobo={up} /></b>, not the full <N kobo={vK} />. {g.name} will then need more each month, and the extra is held back.
+            </>
+          ) : (
+            // The pot still covers the goal after the move, so nothing extra is held back (adversary d8).
+            <>
+              Safe to spend goes up by about <b><N kobo={up} /></b>, all of the <N kobo={vK} /> you move. Your Goal pot still covers {g.name}.
+            </>
+          )}
         </p>
       )}
       <div className="mo-btns">
