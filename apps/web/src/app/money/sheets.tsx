@@ -474,7 +474,8 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
   const ok = v !== null && v <= pot;
   const vK = v ? toNaira(v, x.rate) : null;
   const after = ok ? x.safeAfterMove(v) : null;
-  const up = after !== null && x.safeNow !== null ? after - x.safeNow : null;
+  // Never shown as going down: two roundings of the same money can differ by a kobo (adversary d7 suspicion).
+  const up = after !== null && x.safeNow !== null ? (after > x.safeNow ? after - x.safeNow : ZERO) : null;
   const go = () => window.location.assign(splitMoveHref(unitsPlain(v!)));
 
   const next = (e: FormEvent) => {

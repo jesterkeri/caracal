@@ -73,9 +73,10 @@ export default function ProfilePage() {
         <span className="avatar-dot" aria-hidden="true" style={{ width: 64, height: 64, fontSize: "1.25rem" }}>
           {email ? email.slice(0, 2).toUpperCase() : <Icon id="i-profile" className="ic" />}
         </span>
-        <p className="h2">{who.kind === "checking" ? "Checking your sign-in" : (email ?? "Signed in")}</p>
+        <p className="h2">{who.kind === "checking" ? "Checking your sign-in" : who.kind === "problem" ? "Sign-in not checked" : (email ?? "Signed in")}</p>
         <div className="flex flex-wrap justify-center gap-2">
-          <span className="chip">Signed in with Google</span>
+          {/* Only once the sign-in is known (adversary d7). */}
+          {(who.kind === "ready" || who.kind === "no-wallet") && <span className="chip">Signed in with Google</span>}
           <span className="badge-testnet">Test money</span>
         </div>
       </section>

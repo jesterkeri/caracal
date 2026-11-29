@@ -31,9 +31,10 @@ export type SpendingProps = {
 const soon = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
 const Soon = (d: number) => (d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`);
 
-/** Kobo shown in naira, or in USDC at the rate when the person shows amounts in USDC. */
-function Both({ k, rate }: { k: bigint; rate: string }) {
-  const units = koboUnits(k, rate);
+/** Kobo shown in naira, or in USDC at the rate when the person shows amounts in USDC. `units` gives the exact USDC
+ * where it is known (the pot, Safe to spend), so the table never shows a cent off from converting kobo back (adversary d7). */
+function Both({ k, rate, units: exact }: { k: bigint; rate: string; units?: bigint | null }) {
+  const units = exact ?? koboUnits(k, rate);
   return <Amt ngn={<N kobo={k} />} usdc={<>{units === null ? "" : `${unitsText(units)} USDC`}</>} />;
 }
 
@@ -135,7 +136,7 @@ export function SpendingTab(x: SpendingProps) {
                 </span>
               </span>
               <span className="v" role="cell">
-                <Both k={s.spendKobo} rate={r.rate} />
+                <Both k={s.spendKobo} rate={r.rate} units={x.spendUnits} />
               </span>
             </div>
             <div className="mo-rh" role="row">
@@ -190,7 +191,7 @@ export function SpendingTab(x: SpendingProps) {
                 <b>Safe to spend</b>
               </span>
               <span className="v" role="cell">
-                <Both k={s.safeKobo} rate={r.rate} />
+                <Both k={s.safeKobo} rate={r.rate} units={safeUnitsOf(x.spendUnits, s, r.rate)} />
               </span>
             </div>
           </div>
@@ -208,7 +209,8 @@ export function SpendingTab(x: SpendingProps) {
   const monthlyBills = bills.reduce((a, b) => a + billMonthly(b), ZERO);
   let monthlySubs: bigint | null = ZERO;
   for (const sb of subs) {
-    const k = r ? subMonthlyKobo(sb, r.rate) : null;
+    // A naira subscription needs no rate, so it is counted even when none could be read (adversary d7).
+    const k = subMonthlyKobo(sb, r?.rate ?? "");
     monthlySubs = k === null || monthlySubs === null ? null : monthlySubs + k;
   }
   const bigK = (k: bigint | null) =>
