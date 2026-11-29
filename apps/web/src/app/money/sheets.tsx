@@ -11,7 +11,7 @@ import { Sheet } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, goalDates, goalQuota, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
 import { MAX_GOALS, isDay, reshare, type Kind, type Plans } from "@/lib/money/plans";
-import { MAX_TRIES, QLIST, answersMatch, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
+import { MAX_TRIES, QLIST, answersMatch, keepsTries, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
 import { payerInitials, type Pay, type Payer } from "@/lib/money/derive";
 import type { DayRate } from "@/lib/money/earnings";
 import { browserStore } from "@/lib/auth/wallet-binding";
@@ -44,7 +44,11 @@ type Common = {
 };
 
 const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const clean = (v: string) => v.replace(/[,\s]/g, "");
+/** Commas and spaces are read only as thousands separators (1,000.5); anything else, like a decimal comma (1,5), is left for the parser to refuse rather than read as 15 (adversary d5). */
+const clean = (v: string) => {
+  const t = v.trim();
+  return /^\d{1,3}([, ]\d{3})+(\.\d*)?$/.test(t) ? t.replace(/[, ]/g, "") : t;
+};
 /** Naira text to kobo, or null. */
 const nairaOf = (v: string) => {
   const k = scaled(clean(v), 2);
@@ -309,9 +313,10 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
       if (current && !stored) return setErr({ old: "Security questions were just set in another tab. Close this and open it again. Nothing changed." });
       if (current) {
         if (readTries(browserStore, x.wallet).pausedUntil !== null) return setErr({ old: "Too many wrong answers, so your questions can be changed after the 24-hour pause. Nothing changed." });
+        if (!keepsTries(browserStore, x.wallet)) return setErr({ old: "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so your questions cannot be changed here. Allow site data for Caracal and try again. Nothing changed." });
         if (!(await answersMatch(current, old))) {
           const tries = readTries(browserStore, x.wallet).tries + 1;
-          writeTries(browserStore, x.wallet, tries);
+          if (!writeTries(browserStore, x.wallet, tries)) return setErr({ old: "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so your questions cannot be changed here. Allow site data for Caracal and try again. Nothing changed." });
           return setErr({ old: tries >= MAX_TRIES ? "That does not match, so taking money out early and changing your questions are paused for 24 hours. Nothing changed." : `That does not match your current answers. ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? "try" : "tries"} left. Nothing changed.` });
         }
         // A pause may have begun (another tab, or the Move sheet) while the answers were being checked.
@@ -454,7 +459,9 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
   const pot = x.goalPotUnits;
   const g = x.plans.goals[x.plans.gi] ?? x.plans.goals[0];
   const [amt, setAmt] = useState(unitsPlain(pot));
-  const [stage, setStage] = useState<"amount" | "questions" | "paused">(() => (readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : "amount"));
+  const [stage, setStage] = useState<"amount" | "questions" | "paused" | "unkept">(() => (readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : "amount"));
+  // Wrong tries in this sheet, also when this browser stops keeping the stored count mid-way: the sheet still pauses after three.
+  const [mine, setMine] = useState(0);
   const [as, setAs] = useState<string[]>(["", ""]);
   const [err, setErr] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -472,7 +479,8 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
     if (!ok) return setErr(`Your Goal pot has ${unitsPlain(pot)} USDC`);
     setErr(undefined);
     if (!qs || !g) return go();
-    setStage(readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : "questions");
+    // The questions are offered only where the count of wrong answers is kept, so refused storage gives no unlimited guesses.
+    setStage(readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : !keepsTries(browserStore, x.wallet) ? "unkept" : "questions");
   };
   const check = async (e: FormEvent) => {
     e.preventDefault();
@@ -487,8 +495,9 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
         writeTries(browserStore, x.wallet, 0);
         return go();
       }
-      const tries = readTries(browserStore, x.wallet).tries + 1;
+      const tries = Math.max(readTries(browserStore, x.wallet).tries, mine) + 1;
       writeTries(browserStore, x.wallet, tries);
+      setMine(tries);
       if (tries >= MAX_TRIES) return setStage("paused");
       setErr(`That does not match. ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? "try" : "tries"} left.`);
     } finally {
@@ -496,18 +505,26 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
     }
   };
 
-  if (stage === "paused")
+  if (stage === "paused" || stage === "unkept")
     return (
-      <div className="flex flex-col items-center gap-3 text-center" role="status" aria-live="polite">
+      <form
+        className="flex flex-col items-center gap-3 text-center"
+        role="status"
+        aria-live="polite"
+        onSubmit={(e) => {
+          e.preventDefault();
+          x.onClose();
+        }}
+      >
         <span className="fail-shape" aria-hidden="true">
           <Icon id="i-lock" className="ic" />
         </span>
-        <p className="h3">Paused for 24 hours</p>
-        <p className="small muted">Too many wrong answers, so taking money out early is paused until tomorrow. Your money has not moved.</p>
-        <button className="btn btn-text" type="button" onClick={x.onClose}>
+        <p className="h3">{stage === "paused" ? "Paused for 24 hours" : "Not available in this browser"}</p>
+        <p className="small muted">{stage === "paused" ? "Too many wrong answers, so taking money out early is paused until tomorrow. Your money has not moved." : "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so taking money out early is not offered here. Allow site data for Caracal and try again. Your money has not moved."}</p>
+        <button className="btn btn-text" type="submit">
           OK
         </button>
-      </div>
+      </form>
     );
 
   if (stage === "questions" && qs && g)
@@ -534,7 +551,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
           </button>
         </div>
         <p className="mo-fine right">
-          {MAX_TRIES - readTries(browserStore, x.wallet).tries} {MAX_TRIES - readTries(browserStore, x.wallet).tries === 1 ? "try" : "tries"} left before early withdrawals pause for 24 hours.
+          {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine)} {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine) === 1 ? "try" : "tries"} left before early withdrawals pause for 24 hours.
         </p>
       </form>
     );

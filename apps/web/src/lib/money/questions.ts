@@ -57,7 +57,17 @@ export function readTries(store: Store, wallet: string, now = Date.now()): { tri
   try {
     const v = JSON.parse(store.getItem(tKey(wallet)) ?? "null") as { tries?: unknown; at?: unknown } | null;
     const tries = typeof v?.tries === "number" ? v.tries : 0;
-    const at = typeof v?.at === "number" ? v.at : 0;
+    let at = typeof v?.at === "number" ? v.at : 0;
+    // A pause stamped while the device clock was ahead would last until that future time plus 24 hours: it is restamped
+    // to now, so it ends 24 hours after the clock is right again (adversary d5).
+    if (tries >= MAX_TRIES && at > now) {
+      at = now;
+      try {
+        store.setItem(tKey(wallet), JSON.stringify({ tries, at }));
+      } catch {
+        // Not kept: the next read restamps it again, so the pause still holds.
+      }
+    }
     if (tries >= MAX_TRIES && now - at < PAUSE_MS) return { tries, pausedUntil: at + PAUSE_MS };
     if (tries >= MAX_TRIES) return { tries: 0, pausedUntil: null };
     return { tries, pausedUntil: null };
@@ -66,11 +76,34 @@ export function readTries(store: Store, wallet: string, now = Date.now()): { tri
   }
 }
 
-export function writeTries(store: Store, wallet: string, tries: number, now = Date.now()): void {
+/** Saves the count of wrong tries and reads it back. False when this browser did not keep it. */
+export function writeTries(store: Store, wallet: string, tries: number, now = Date.now()): boolean {
   try {
-    if (tries === 0) store.removeItem(tKey(wallet));
-    else store.setItem(tKey(wallet), JSON.stringify({ tries, at: now }));
+    if (tries === 0) {
+      store.removeItem(tKey(wallet));
+      return store.getItem(tKey(wallet)) === null;
+    }
+    const text = JSON.stringify({ tries, at: now });
+    store.setItem(tKey(wallet), text);
+    return store.getItem(tKey(wallet)) === text;
   } catch {
-    // If this browser will not keep the count, the questions still have to be answered each time.
+    return false;
+  }
+}
+
+/**
+ * Whether this browser keeps the count of wrong tries (it writes the record it holds back over itself). The questions
+ * are checked only where it does, so storage that refuses writes cannot give unlimited guesses (adversary d5).
+ */
+export function keepsTries(store: Store, wallet: string): boolean {
+  const probe = JSON.stringify({ tries: 0, at: 0 });
+  try {
+    const was = store.getItem(tKey(wallet));
+    store.setItem(tKey(wallet), was ?? probe);
+    const ok = store.getItem(tKey(wallet)) === (was ?? probe);
+    if (was === null) store.removeItem(tKey(wallet));
+    return ok;
+  } catch {
+    return false;
   }
 }

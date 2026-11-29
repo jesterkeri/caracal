@@ -108,7 +108,9 @@ export default function MoneyPage() {
         </div>
       ) : null;
   if (ready && loaded) {
-    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : null;
+    // The browser read a split but the server found none (an RPC behind, just after deploying): the reads disagree, so
+    // that is a failed read with Try again, never "no split" (adversary d5).
+    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : outcome?.status === "no-contract" && loaded.kind === "present" ? "Your split was read on Stellar testnet, but the payments service could not find it yet. Try again in a moment." : null;
     if (failed)
       body = (
         <Msg
@@ -123,7 +125,7 @@ export default function MoneyPage() {
         />
       );
     else if (!outcome) body = null;
-    else if (loaded.kind === "absent" || outcome.status === "no-contract")
+    else if (loaded.kind === "absent" || (outcome.status === "no-contract" && loaded.kind !== "archived"))
       body = (
         <Msg
           icon="i-money"

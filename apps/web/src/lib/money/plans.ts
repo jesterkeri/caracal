@@ -141,7 +141,8 @@ export function readTaxSeen(store: Store, wallet: string): TaxSeen | null {
     if (raw === null) return null;
     const v = JSON.parse(raw) as Record<string, unknown>;
     const k = big(v.totalKobo);
-    if (k === null || typeof v.asOf !== "string" || Number.isNaN(Date.parse(v.asOf))) return null;
+    // Only the ISO time the Tax page writes: the pages slice its date, so any other Date.parse-able text is refused (adversary d5).
+    if (k === null || typeof v.asOf !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(v.asOf) || Number.isNaN(Date.parse(v.asOf))) return null;
     return { totalKobo: k, asOf: v.asOf };
   } catch {
     return null;
