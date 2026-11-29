@@ -260,9 +260,14 @@ function SubForm(x: Common & { id: string | null }) {
 
 function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
   const goals = x.plans.goals;
-  const adding = x.isNew || goals.length === 0;
-  const isNew = adding && goals.length < MAX_GOALS;
-  const g = isNew ? undefined : goals[x.plans.gi] ?? goals[0];
+  // Which goal this sheet edits is fixed when it opens, by id: another tab may pick, add or delete goals meanwhile, and a
+  // save must never land on a goal the person was not editing (adversary d4).
+  const [mode] = useState(() => {
+    const isNew = (x.isNew || goals.length === 0) && goals.length < MAX_GOALS;
+    return { isNew, id: isNew ? null : ((goals[x.plans.gi] ?? goals[0])?.id ?? null) };
+  });
+  const isNew = mode.isNew;
+  const g = isNew ? undefined : goals.find((y) => y.id === mode.id);
   const choices = goalDates(x.today);
   if (g && !choices.includes(g.by)) choices.unshift(g.by);
   const [amt, setAmt] = useState(g ? unitsPlain(g.target) : "");
@@ -296,6 +301,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
     }
     setErr(bad);
     if (bad.amt || bad.name || bad.q || !t) return;
+    if ((!isNew && !g) || (isNew && goals.length >= MAX_GOALS)) return setErr({ save: "Your goals were changed in another tab, so nothing changed here. Close this and open it again." });
     setBusy(true);
     try {
       // Read again at the press: another tab may have set or changed the questions, or paused, since this sheet opened.
@@ -308,6 +314,8 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
           writeTries(browserStore, x.wallet, tries);
           return setErr({ old: tries >= MAX_TRIES ? "That does not match, so taking money out early and changing your questions are paused for 24 hours. Nothing changed." : `That does not match your current answers. ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? "try" : "tries"} left. Nothing changed.` });
         }
+        // A pause may have begun (another tab, or the Move sheet) while the answers were being checked.
+        if (readTries(browserStore, x.wallet).pausedUntil !== null) return setErr({ old: "Too many wrong answers, so your questions can be changed after the 24-hour pause. Nothing changed." });
         writeTries(browserStore, x.wallet, 0);
       }
       const made = editQ ? [await makeQuestion(qs[0], as[0]), await makeQuestion(qs[1], as[1])] : null;

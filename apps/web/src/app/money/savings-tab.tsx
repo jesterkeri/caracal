@@ -252,8 +252,13 @@ export function SavingsTab(x: SavingsProps) {
 
   const adds = x.pays.filter((p) => p.goalUnits > ZERO);
   const share = g?.share ?? 100;
+  // With money in the pot but no payment listed (it came before the RPC's window, or by a move), say only what is so.
   const list = !adds.length ? (
-    <Msg icon="i-goal" h="Nothing saved yet" p="Your first payment puts its share in your Goal pot straight away." />
+    x.goalPotUnits > ZERO ? (
+      <Msg icon="i-goal" h="No recent additions" p={`Your Goal pot holds ${unitsText(x.goalPotUnits)} USDC. None of the payments Caracal can read just now added to it.`} />
+    ) : (
+      <Msg icon="i-goal" h="Nothing saved yet" p="Your first payment puts its share in your Goal pot straight away." />
+    )
   ) : (
     <section className="mo-sec" aria-labelledby="ad-h">
       <SecH id="ad-h" title="Added to your goal" count={adds.length} />
