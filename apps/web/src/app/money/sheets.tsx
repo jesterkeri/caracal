@@ -9,7 +9,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Sheet } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
-import { EVERY_MONTHS, goalDates, monthsLeft, scaled, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
+import { EVERY_MONTHS, goalDates, goalQuota, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
 import { MAX_GOALS, reshare, type Kind, type Plans } from "@/lib/money/plans";
 import { MAX_TRIES, QLIST, answersMatch, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
 import { payerInitials, type Pay, type Payer } from "@/lib/money/derive";
@@ -112,7 +112,7 @@ function BillForm(x: Common & { id: string | null }) {
   const [due, setDue] = useState(b?.due ?? x.today);
   const [err, setErr] = useState<{ amt?: string; name?: string; due?: string; save?: string }>({});
   const k = nairaOf(amt);
-  const help = k ? (every === "month" ? "Held back each month" : <><N kobo={k / BigInt(EVERY_MONTHS[every])} /> held back each month</>) : "Held back each month";
+  const help = k ? (every === "month" ? "Held back each month" : <><N kobo={monthlyOf(k, EVERY_MONTHS[every])} /> held back each month</>) : "Held back each month";
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -125,7 +125,7 @@ function BillForm(x: Common & { id: string | null }) {
     if (bills.length > 50) return setErr({ save: "You can keep up to 50 bills." });
     if (!x.savePlans({ ...x.plans, bills })) return setErr({ save: NOT_KEPT });
     x.onClose();
-    x.toast(`${n} saved. Safe to spend now sets aside ₦${koboText(k / BigInt(EVERY_MONTHS[every]))} a month for it.`);
+    x.toast(`${n} saved. Safe to spend now sets aside ₦${koboText(monthlyOf(k, EVERY_MONTHS[every]))} a month for it.`);
   };
   const del = () => {
     if (!b) return;
@@ -187,8 +187,8 @@ function SubForm(x: Common & { id: string | null }) {
   const [renew, setRenew] = useState(s?.renew ?? x.today);
   const [err, setErr] = useState<{ amt?: string; name?: string; renew?: string; save?: string }>({});
   const amount = cur === "usd" ? usdcOf(amt) : nairaOf(amt);
-  const per = amount ? amount / BigInt(every === "year" ? 12 : 1) : null;
-  const perK = per && cur === "usd" ? toNaira(per, x.rate) : null;
+  const per = amount ? monthlyOf(amount, every === "year" ? 12 : 1) : null;
+  const perK = amount && cur === "usd" && x.rate ? subMonthlyKobo({ id: "", name: "", cur, amount, every, renew }, x.rate.rate) : null;
   const help = !per ? (cur === "usd" ? "Held back in USDC" : "Held back in naira") : cur === "usd" ? <>{unitsText(per)} USDC held back a month{perK !== null && <>, about <N kobo={perK} /></>}</> : <><N kobo={per} /> held back a month</>;
 
   const save = (e: FormEvent) => {
@@ -274,12 +274,15 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
   const [editQ, setEditQ] = useState(stored === null);
   const [qs, setQs] = useState<[string, string]>([stored?.[0]?.q ?? QLIST[0]!, stored?.[1]?.q ?? QLIST[1]!]);
   const [as, setAs] = useState<[string, string]>(["", ""]);
-  const [err, setErr] = useState<{ amt?: string; name?: string; q?: string; save?: string }>({});
+  // Changing questions already set needs their current answers, as taking money out early does, so the questions and
+  // the 24-hour pause cannot be got past from here. A wrong answer counts as a try.
+  const [old, setOld] = useState<[string, string]>(["", ""]);
+  const [err, setErr] = useState<{ amt?: string; name?: string; q?: string; old?: string; save?: string }>({});
   const [busy, setBusy] = useState(false);
 
   const t = usdcOf(amt);
-  const have = g ? (x.goalPotUnits * BigInt(g.share)) / BigInt(100) : ZERO;
-  const q = t ? (t > have ? (t - have) / BigInt(monthsLeft(x.today, by)) : ZERO) : null;
+  // The share this goal has once saved: reshare gives it the stepper's share, or all of it when it is the only goal.
+  const q = t ? goalQuota({ id: "", name: "", target: t, by, share: n === 1 ? 100 : share }, x.goalPotUnits, x.today) : null;
   const tK = t ? toNaira(t, x.rate) : null;
   const qK = q ? toNaira(q, x.rate) : null;
 
@@ -295,16 +298,26 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
     if (bad.amt || bad.name || bad.q || !t) return;
     setBusy(true);
     try {
-      if (editQ) {
-        const made = [await makeQuestion(qs[0], as[0]), await makeQuestion(qs[1], as[1])];
-        if (!writeQuestions(browserStore, x.wallet, made)) return setErr({ save: NOT_KEPT });
+      // Read again at the press: another tab may have set or changed the questions, or paused, since this sheet opened.
+      const current = editQ ? readQuestions(browserStore, x.wallet) : null;
+      if (current && !stored) return setErr({ old: "Security questions were just set in another tab. Close this and open it again. Nothing changed." });
+      if (current) {
+        if (readTries(browserStore, x.wallet).pausedUntil !== null) return setErr({ old: "Too many wrong answers, so your questions can be changed after the 24-hour pause. Nothing changed." });
+        if (!(await answersMatch(current, old))) {
+          const tries = readTries(browserStore, x.wallet).tries + 1;
+          writeTries(browserStore, x.wallet, tries);
+          return setErr({ old: tries >= MAX_TRIES ? "That does not match, so taking money out early and changing your questions are paused for 24 hours. Nothing changed." : `That does not match your current answers. ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? "try" : "tries"} left. Nothing changed.` });
+        }
         writeTries(browserStore, x.wallet, 0);
       }
+      const made = editQ ? [await makeQuestion(qs[0], as[0]), await makeQuestion(qs[1], as[1])] : null;
       const goal: Goal = { id: g?.id ?? newId("g"), name: nm, target: t, by, share: 100 };
       let next = isNew ? [...goals, goal] : goals.map((y) => (y.id === g!.id ? { ...goal, share: y.share } : y));
       const i = isNew ? next.length - 1 : next.findIndex((y) => y.id === goal.id);
       next = reshare(next, i, next.length === 1 ? 100 : share);
+      // The goal first, then the questions, so a refused save changes nothing and a refused question write is named.
       if (!x.savePlans({ ...x.plans, goals: next, gi: i })) return setErr({ save: NOT_KEPT });
+      if (made && !writeQuestions(browserStore, x.wallet, made)) return setErr({ save: current ? `${nm} is saved, but this browser did not keep your new questions, so your earlier ones still apply.` : `${nm} is saved, but this browser did not keep your security questions. Try again.` });
       x.onClose();
       x.toast(`${nm} saved.`);
     } finally {
@@ -368,7 +381,21 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
         </p>
         {editQ ? (
           <div className="flex flex-col gap-2">
-            <p className="small">Your security questions</p>
+            {stored && (
+              <>
+                <p className="small">First answer your current questions</p>
+                {stored.map((sq, i) => (
+                  <label key={`old-${i}`} className="field">
+                    {sq.q}
+                    <input className="input" autoComplete="off" placeholder="Current answer" value={old[i]} onChange={(e) => setOld((v) => (i === 0 ? [e.target.value, v[1]] : [v[0], e.target.value]))} aria-describedby="e-gold" />
+                  </label>
+                ))}
+                <span className="mo-fe" id="e-gold" role="alert">
+                  {err.old}
+                </span>
+              </>
+            )}
+            <p className="small">{stored ? "Your new security questions" : "Your security questions"}</p>
             {[0, 1].map((i) => (
               <div key={i} className="flex flex-col gap-1.5">
                 <label className="field">

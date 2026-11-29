@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
 import { koboText, shortDay, unitsText } from "@/lib/money/format";
-import { EVERY_MONTHS, UNITS_PER_USDC, billMonthly, daysBetween, koboToUnits, nextDue, subMonthlyKobo, unitsToKobo, type SafeResult } from "@/lib/money/math";
+import { EVERY_MONTHS, UNITS_PER_USDC, billMonthly, daysBetween, monthlyOf, koboToUnits, nextDue, subMonthlyKobo, unitsToKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
 import { Big, Msg, N, StackCard } from "./parts";
@@ -77,7 +77,7 @@ export function SpendingTab(x: SpendingProps) {
         </span>
         <span className="mo-sub num">
           {empty ? (
-            "Your Spend pot is empty until your first payment arrives"
+            "Your Spend pot is empty right now"
           ) : (
             <Amt
               swap
@@ -364,7 +364,7 @@ export function SpendingTab(x: SpendingProps) {
 
 /** "12.00 USDC and ₦4,500.00 a month": what the subscriptions come to each month, in the currency each is paid in. */
 function subsLine(subs: Plans["subs"]): string {
-  const per = (s: Plans["subs"][number]) => s.amount / BigInt(s.every === "year" ? 12 : 1);
+  const per = (s: Plans["subs"][number]) => monthlyOf(s.amount, s.every === "year" ? 12 : 1);
   const u = subs.filter((s) => s.cur === "usd").reduce((a, s) => a + per(s), ZERO);
   const n = subs.filter((s) => s.cur === "ngn").reduce((a, s) => a + per(s), ZERO);
   return [u > ZERO ? `${unitsText(u)} USDC` : "", n > ZERO ? `₦${koboText(n)}` : ""].filter(Boolean).join(" and ") + " a month";

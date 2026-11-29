@@ -65,7 +65,8 @@ export default function MoneyPage() {
     toast(act === "okd" ? "Got it. Caracal will check again next month." : "Marked as ended. It no longer counts as regular income.");
   };
 
-  const ready = who.kind === "ready" && loaded !== null && outcome !== null && today !== "";
+  // A failed payments read has no outcome, so `ready` waits only for both reads to end; the failure is shown below.
+  const ready = who.kind === "ready" && loaded !== null && earnings.kind !== "loading" && today !== "";
   let body: React.ReactNode;
   if (who.kind === "checking") body = <SkList n={4} />;
   else if (who.kind === "problem") body = <p className="msg msg-bad">{who.message}</p>;
@@ -106,8 +107,8 @@ export default function MoneyPage() {
           <span className="small muted">Reading your pots and payments from Stellar testnet</span>
         </div>
       ) : null;
-  if (ready && loaded && outcome) {
-    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome.status === "unavailable" ? outcome.message : null;
+  if (ready && loaded) {
+    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : null;
     if (failed)
       body = (
         <Msg
@@ -121,6 +122,7 @@ export default function MoneyPage() {
           }
         />
       );
+    else if (!outcome) body = null;
     else if (loaded.kind === "absent" || outcome.status === "no-contract")
       body = (
         <Msg

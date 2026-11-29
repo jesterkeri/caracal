@@ -69,8 +69,9 @@ export default function HomePage() {
         }
       />
     );
-  else if (loaded && outcome) {
-    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome.status === "unavailable" ? outcome.message : null;
+  else if (loaded && earnings.kind !== "loading") {
+    // A failed payments read has no outcome; it is shown with Try again, never as a blank page.
+    const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : null;
     if (failed)
       body = (
         <Msg
@@ -84,6 +85,7 @@ export default function HomePage() {
           }
         />
       );
+    else if (!outcome) body = null;
     else if (loaded.kind === "absent" || outcome.status === "no-contract")
       body = (
         <Msg
@@ -115,7 +117,10 @@ export default function HomePage() {
   if (!body && today && pots && config && who.kind === "ready" && outcome?.status === "ok") {
     const r = rate?.rate ?? null;
     const empty = pots.tax + pots.goal + pots.spend === ZERO;
-    const kept = safe ? safe.heldKobo : null;
+    // "Nothing has arrived" only when the whole history was read and holds no payment; pots emptied by withdrawals are just empty.
+    const never = empty && pays.length === 0 && outcome.complete;
+    // What is held back that the Spend pot actually has: never more than the pot (as "How it adds up" works it out).
+    const kept = safe ? safe.spendKobo - safe.safeKobo : null;
     const forWhat = safe
       ? [safe.billsKobo > ZERO ? "bills" : "", safe.subsKobo > ZERO ? "subscriptions" : "", safe.taxGapKobo > ZERO ? "tax" : "", safe.goalGapKobo > ZERO ? "savings" : ""]
           .filter(Boolean)
@@ -139,7 +144,7 @@ export default function HomePage() {
               at <N kobo={unitsToKobo(UNITS_PER_USDC, r) ?? ZERO} />, CBN {shortDay(rate!.day)}
             </span>
             {empty || !forWhat ? (
-              <p className="mo-sub">{empty ? "Nothing has arrived in your split yet. Your first payment starts your pots." : "Nothing is set aside: add your bills, subscriptions and goals in Money and Safe to spend holds them back."}</p>
+              <p className="mo-sub">{empty ? (never ? "Nothing has arrived in your split yet. Your first payment starts your pots." : "Your pots are empty right now.") : "Nothing is set aside: add your bills, subscriptions and goals in Money and Safe to spend holds them back."}</p>
             ) : (
               <span className="mo-row">
                 <span className="mo-stat">

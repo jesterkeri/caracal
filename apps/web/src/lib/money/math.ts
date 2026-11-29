@@ -47,9 +47,14 @@ export const billMonthly = (b: Bill): bigint => divRound(b.kobo, BigInt(EVERY_MO
 export function subMonthlyKobo(s: Sub, rate: string): bigint | null {
   const per = BigInt(s.every === "year" ? 12 : 1);
   if (s.cur === "ngn") return divRound(s.amount, per);
-  const k = unitsToKobo(s.amount, rate);
-  return k === null ? null : divRound(k, per);
+  const r = scaled(rate, RATE_DP);
+  if (r === null || r === ZERO) return null;
+  // One rounding for the conversion and the month's share together.
+  return divRound(s.amount * r * BigInt(100), UNITS_PER_USDC * RATE_SCALE * per);
 }
+
+/** An amount's share of one month, paid every `months` months, rounded half up (the same rounding Safe to spend uses). */
+export const monthlyOf = (amount: bigint, months: number): bigint => divRound(amount, BigInt(months));
 
 /** Whole months from the Lagos day `today` to the month of `by`, at least 1 (a goal due this month needs it all now). */
 export function monthsLeft(today: string, by: string): number {
