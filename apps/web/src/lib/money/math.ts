@@ -118,7 +118,9 @@ export const daysBetween = (today: string, day: string): number => Math.round((D
 
 /** The next date on or after `today` that a bill or subscription falls due, stepping its date forward by its period. */
 export function nextDue(today: string, first: string, months: number): string {
-  let [y, m, d] = first.split("-").map(Number) as [number, number, number];
+  const [y0, m0, d] = first.split("-").map(Number) as [number, number, number];
+  let y = y0;
+  let m = m0;
   for (let k = 0; k < 600 && `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` < today; k++) {
     m += months;
     while (m > 12) {
@@ -128,4 +130,18 @@ export function nextDue(today: string, first: string, months: number): string {
   }
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+/** "Reach it by" choices: the next three half-year ends at least three months away (the design's 30 Jun / 31 Dec). */
+export function goalDates(today: string): string[] {
+  const out: string[] = [];
+  let y = Number(today.slice(0, 4));
+  let h = Number(today.slice(5, 7)) <= 6 ? 0 : 1;
+  while (out.length < 3) {
+    const d = h === 0 ? `${y}-06-30` : `${y}-12-31`;
+    if (monthsLeft(today, d) >= 3 && d > today) out.push(d);
+    if (h === 1) y += 1;
+    h = 1 - h;
+  }
+  return out;
 }

@@ -144,8 +144,11 @@ export type Theme = "light" | "dark" | "system";
 export function useTheme(): [Theme, (t: Theme) => void] {
   const [theme, setThemeState] = useState<Theme>("system");
   useEffect(() => {
-    const t = document.documentElement.dataset.theme;
-    setThemeState(t === "light" || t === "dark" ? t : "system");
+    const read = () => {
+      const t = document.documentElement.dataset.theme;
+      setThemeState(t === "light" || t === "dark" ? t : "system");
+    };
+    read();
   }, []);
   const set = useCallback((t: Theme) => {
     if (t === "system") delete document.documentElement.dataset.theme;

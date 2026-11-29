@@ -1,0 +1,371 @@
+"use client";
+
+// Money > Spending (design/site/money.html spending()): Safe to spend, how it is worked out, and the bills and
+// subscriptions it holds back for. Bills and subscriptions are the person's own notes, kept in this browser; nothing
+// here pays them or moves money. Left out until cash-out is merged: the "Cashed out" card and its stat, which need
+// the cash-out history, and the "Cash out to naira" button (it would open a page this branch does not have).
+
+import { useState } from "react";
+import { Icon } from "@/components/icons";
+import { Amt } from "@/components/ui";
+import { koboText, shortDay, unitsText } from "@/lib/money/format";
+import { EVERY_MONTHS, UNITS_PER_USDC, billMonthly, daysBetween, koboToUnits, nextDue, subMonthlyKobo, unitsToKobo, type SafeResult } from "@/lib/money/math";
+import type { DayRate } from "@/lib/money/earnings";
+import type { Plans, TaxSeen } from "@/lib/money/plans";
+import { Big, Msg, N, StackCard } from "./parts";
+
+const ZERO = BigInt(0);
+
+export type SpendingProps = {
+  today: string;
+  rate: DayRate | null;
+  plans: Plans;
+  /** null when the Spend pot is not read yet or could not be */
+  spendUnits: bigint | null;
+  safe: SafeResult | null;
+  taxSeen: TaxSeen | null;
+  onBill: (id: string | null) => void;
+  onSub: (id: string | null) => void;
+};
+
+const soon = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
+const Soon = (d: number) => (d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`);
+
+/** Kobo shown in naira, or in USDC at the rate when the person shows amounts in USDC. */
+function Both({ k, rate }: { k: bigint; rate: string }) {
+  const units = koboUnits(k, rate);
+  return <Amt ngn={<N kobo={k} />} usdc={<>{units === null ? "" : `${unitsText(units)} USDC`}</>} />;
+}
+
+const koboUnits = koboToUnits;
+/** The rate itself as kobo per USD, for the line that names it. */
+const rateKobo = (rate: string) => unitsToKobo(UNITS_PER_USDC, rate) ?? ZERO;
+
+export function SpendingTab(x: SpendingProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [fold, setFold] = useState(false);
+  const toggle = (id: string) => setOpen((o) => (o === id ? null : id));
+  const r = x.rate;
+  const { bills, subs } = x.plans;
+  const billDue = (b: (typeof bills)[number]) => nextDue(x.today, b.due, EVERY_MONTHS[b.every]);
+  const subDue = (s: (typeof subs)[number]) => nextDue(x.today, s.renew, s.every === "year" ? 12 : 1);
+  const billsSorted = bills.slice().sort((a, b) => billDue(a).localeCompare(billDue(b)));
+  const subsSorted = subs.slice().sort((a, b) => subDue(a).localeCompare(subDue(b)));
+  const empty = x.spendUnits !== null && x.spendUnits === ZERO;
+
+  const s = x.safe;
+  const hero =
+    x.spendUnits === null || !r || !s ? (
+      <section className="mo-hero mo-hero-spend" aria-label="Summary">
+        <span className="mo-k">Safe to spend</span>
+        <span className="mo-big mo-na">Not loaded</span>
+        <span className="mo-sub">{x.spendUnits === null ? "Your balances could not be read just now." : "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out."}</span>
+      </section>
+    ) : (
+      <section className="mo-hero mo-hero-spend" aria-label="Summary">
+        <span className="mo-k">Safe to spend</span>
+        <span className="mo-big num">
+          <Amt
+            ngn={<Big naira text={koboText(s.safeKobo)} />}
+            usdc={
+              <>
+                <Big text={unitsText(koboUnits(s.safeKobo, r.rate) ?? ZERO)} />
+                <small>USDC</small>
+              </>
+            }
+          />
+        </span>
+        <span className="mo-sub num">
+          {empty ? (
+            "Your Spend pot is empty until your first payment arrives"
+          ) : (
+            <Amt
+              swap
+              ngn={
+                <>
+                  <N kobo={s.safeKobo} /> of the <N kobo={s.spendKobo} /> in your Spend pot
+                </>
+              }
+              usdc={
+                <>
+                  {unitsText(koboUnits(s.safeKobo, r.rate) ?? ZERO)} USDC of the {unitsText(x.spendUnits)} USDC in your Spend pot
+                </>
+              }
+            />
+          )}
+        </span>
+        <span className="mo-row">
+          <span className="mo-stat">
+            <b className="num">
+              <Both k={s.billsKobo + s.subsKobo} rate={r.rate} />
+            </b>
+            held back for bills and subscriptions
+          </span>
+        </span>
+        <div className="mo-acts">
+          <button className="btn btn-sm mo-ghost" type="button" onClick={() => x.onBill(null)}>
+            <Icon id="i-plus" className="ic-sm" />
+            Add bill
+          </button>
+        </div>
+      </section>
+    );
+
+  const calc =
+    r && s && x.spendUnits !== null ? (
+      <section className="mo-sec mo-fold" data-open={fold} aria-labelledby="ca-h">
+        <button className="mo-fold-h" type="button" aria-expanded={fold} aria-controls="ca-body" onClick={() => setFold(!fold)}>
+          <span className="mo-lt">
+            <b id="ca-h">How it&apos;s worked out</b>
+            <span className="num">
+              <N kobo={s.spendKobo} /> minus <N kobo={s.spendKobo - s.safeKobo} /> held back
+            </span>
+          </span>
+          <span className="mo-chev" aria-hidden="true">
+            <Icon id="i-chev" className="ic-sm" />
+          </span>
+        </button>
+        <div className="mo-fold-b" id="ca-body" hidden={!fold}>
+          <div className="mo-rcpt num" role="table" aria-label="How Safe to spend is worked out">
+            <div className="mo-rr" role="row">
+              <span className="mo-lt" role="cell">
+                <b>Spend pot</b>
+                <span>
+                  {unitsText(x.spendUnits)} USDC at <N kobo={rateKobo(r.rate)} />
+                </span>
+              </span>
+              <span className="v" role="cell">
+                <Both k={s.spendKobo} rate={r.rate} />
+              </span>
+            </div>
+            <div className="mo-rh" role="row">
+              <span role="cell">Held back</span>
+            </div>
+            <div className="mo-rr" role="row">
+              <span className="mo-lt" role="cell">
+                <b>Bills</b>
+                <span>This month&apos;s share of {bills.length}</span>
+              </span>
+              <span className="v" role="cell">
+                −<Both k={s.billsKobo} rate={r.rate} />
+              </span>
+            </div>
+            {subs.length > 0 && (
+              <div className="mo-rr" role="row">
+                <span className="mo-lt" role="cell">
+                  <b>Subscriptions</b>
+                  <span>{subsLine(subs)}</span>
+                </span>
+                <span className="v" role="cell">
+                  −<Both k={s.subsKobo} rate={r.rate} />
+                </span>
+              </div>
+            )}
+            {s.goalGapKobo > ZERO && (
+              <div className="mo-rr" role="row">
+                <span className="mo-lt" role="cell">
+                  <b>Your goals</b>
+                  <span>{unitsText(s.goalGapUnits)} USDC still to save this month</span>
+                </span>
+                <span className="v" role="cell">
+                  −<Both k={s.goalGapKobo} rate={r.rate} />
+                </span>
+              </div>
+            )}
+            {s.taxGapKobo > ZERO && x.taxSeen && (
+              <div className="mo-rr" role="row">
+                <span className="mo-lt" role="cell">
+                  <b>Tax</b>
+                  <span>
+                    Estimate <N kobo={x.taxSeen.totalKobo} />, pot <N kobo={s.taxPotKobo} />
+                  </span>
+                </span>
+                <span className="v" role="cell">
+                  −<Both k={s.taxGapKobo} rate={r.rate} />
+                </span>
+              </div>
+            )}
+            <div className="mo-rr mo-rt" role="row">
+              <span className="mo-lt" role="cell">
+                <b>Safe to spend</b>
+              </span>
+              <span className="v" role="cell">
+                <Both k={s.safeKobo} rate={r.rate} />
+              </span>
+            </div>
+          </div>
+          <p className="mo-note">
+            Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <N kobo={rateKobo(r.rate)} /> per USD, CBN official rate, {shortDay(r.day)}
+            {r.day !== x.today ? " (the latest CBN published)" : ""}.{" "}
+            {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(x.taxSeen.asOf.slice(0, 10))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
+          </p>
+        </div>
+      </section>
+    ) : null;
+
+  const nextBill = billsSorted[0];
+  const nextSub = subsSorted[0];
+  const monthlyBills = bills.reduce((a, b) => a + billMonthly(b), ZERO);
+  let monthlySubs: bigint | null = ZERO;
+  for (const sb of subs) {
+    const k = r ? subMonthlyKobo(sb, r.rate) : null;
+    monthlySubs = k === null || monthlySubs === null ? null : monthlySubs + k;
+  }
+  const bigK = (k: bigint | null) =>
+    k === null ? (
+      <span className="ms-big">Not loaded</span>
+    ) : (
+      <>
+        <span className="ms-big">{r ? <Amt ngn={<Big naira text={koboText(k)} />} usdc={<Big text={unitsText(koboUnits(k, r.rate) ?? ZERO)} />} /> : <Big naira text={koboText(k)} />}</span>
+        <small>a month</small>
+      </>
+    );
+
+  const billList =
+    bills.length > 0 ? (
+      <ul className="list">
+        {billsSorted.map((b, k) => (
+          <li key={b.id}>
+            <button className="mo-li" type="button" onClick={() => x.onBill(b.id)}>
+              <span className={`mo-lic ${["brown", "", "green"][k % 3]}`}>
+                <Icon id="i-home" className="ic-sm" />
+              </span>
+              <span className="mo-lt">
+                <b>{b.name}</b>
+                <span>{b.every === "month" ? `Due ${shortDay(billDue(b))}` : `${b.every === "year" ? "Yearly" : "Every 3 months"}, due ${shortDay(billDue(b))}`}</span>
+              </span>
+              <span className="mo-end">
+                <b className="num">{r ? <Both k={billMonthly(b)} rate={r.rate} /> : <N kobo={billMonthly(b)} />}</b>
+                <small>a month</small>
+              </span>
+              <span className="mo-chev" aria-hidden="true">
+                <Icon id="i-chev" className="ic-sm" />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className="mo-note">No bills yet. Add your rent and regular bills so Safe to spend holds that money back.</p>
+    );
+
+  const subList =
+    subs.length > 0 ? (
+      <ul className="list">
+        {subsSorted.map((sb) => {
+          const d = daysBetween(x.today, subDue(sb));
+          return (
+            <li key={sb.id}>
+              <button className="mo-li" type="button" onClick={() => x.onSub(sb.id)}>
+                <span className={`mo-lic ${sb.cur === "usd" ? "green" : "brown"}`}>
+                  <Icon id="i-repeat" className="ic-sm" />
+                </span>
+                <span className="mo-lt">
+                  <b>{sb.name}</b>
+                  <span>
+                    Renews {shortDay(subDue(sb))}
+                    {sb.every === "year" ? ", yearly" : ""}
+                  </span>
+                </span>
+                <span className="mo-end">
+                  <b className="num">{sb.cur === "usd" ? `${unitsText(sb.amount)} USDC` : <N kobo={sb.amount} />}</b>
+                  {d <= 7 ? <span className="mo-soon">{Soon(d)}</span> : <small>a {sb.every}</small>}
+                </span>
+                <span className="mo-chev" aria-hidden="true">
+                  <Icon id="i-chev" className="ic-sm" />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <p className="mo-note">No subscriptions yet. Add the apps you pay for, in dollars or naira.</p>
+    );
+
+  const stack = (
+    <div className="mo-stack">
+      <StackCard
+        id="bills"
+        open={open}
+        onToggle={toggle}
+        icon="i-home"
+        name="Bills"
+        sub={
+          nextBill ? (
+            <>
+              <span className="ms-due">
+                <Icon id="i-cal" className="ic-sm" />
+                {shortDay(billDue(nextBill))}
+              </span>{" "}
+              {nextBill.name}
+            </>
+          ) : (
+            "None yet"
+          )
+        }
+        amt={bigK(monthlyBills)}
+      >
+        {billList}
+        <div className="ms-acts">
+          <button className="btn btn-sm ms-add" type="button" onClick={() => x.onBill(null)}>
+            <Icon id="i-plus" className="ic-sm" />
+            Add a bill
+          </button>
+        </div>
+        <p className="mo-note">Caracal does not pay your bills. It sets money aside for them in your Spend pot, a yearly bill one month at a time.</p>
+      </StackCard>
+      <StackCard
+        id="subs"
+        open={open}
+        onToggle={toggle}
+        icon="i-repeat"
+        name="Subscriptions"
+        sub={
+          nextSub ? (
+            <>
+              <span className="ms-faces" aria-hidden="true">
+                {subsSorted.slice(0, 3).map((sb) => (
+                  <i key={sb.id} className={`face-${sb.cur}`}>
+                    {sb.name[0]}
+                  </i>
+                ))}
+              </span>
+              {nextSub.name} {soon(daysBetween(x.today, subDue(nextSub)))}
+            </>
+          ) : (
+            "None yet"
+          )
+        }
+        amt={bigK(monthlySubs)}
+      >
+        {subList}
+        <div className="ms-acts">
+          <button className="btn btn-sm ms-add" type="button" onClick={() => x.onSub(null)}>
+            <Icon id="i-plus" className="ic-sm" />
+            Add a subscription
+          </button>
+        </div>
+        <p className="mo-note">Dollar subscriptions are held back in USDC, so a weaker naira does not leave you short.</p>
+      </StackCard>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="mo-col">
+        {hero}
+        {calc}
+      </div>
+      <div className="mo-col">{x.spendUnits === null && !empty ? <Msg icon="i-alert" h="This did not load" p="Check your connection and try again." /> : stack}</div>
+    </>
+  );
+}
+
+/** "12.00 USDC and ₦4,500.00 a month": what the subscriptions come to each month, in the currency each is paid in. */
+function subsLine(subs: Plans["subs"]): string {
+  const per = (s: Plans["subs"][number]) => s.amount / BigInt(s.every === "year" ? 12 : 1);
+  const u = subs.filter((s) => s.cur === "usd").reduce((a, s) => a + per(s), ZERO);
+  const n = subs.filter((s) => s.cur === "ngn").reduce((a, s) => a + per(s), ZERO);
+  return [u > ZERO ? `${unitsText(u)} USDC` : "", n > ZERO ? `₦${koboText(n)}` : ""].filter(Boolean).join(" and ") + " a month";
+}

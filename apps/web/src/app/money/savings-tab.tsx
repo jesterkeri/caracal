@@ -12,6 +12,7 @@ import { goalQuota, shareOf, type Goal } from "@/lib/money/math";
 import { payerInitials, type Pay } from "@/lib/money/derive";
 import type { Plans } from "@/lib/money/plans";
 import { bpsText } from "@/lib/split/amounts";
+import { splitChangeHref } from "@/lib/split/prefill";
 import { Big, Msg, N, SecH, U, kobo } from "./parts";
 
 const ZERO = BigInt(0);
@@ -375,7 +376,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
                 <button className="btn btn-text" type="button" onClick={() => setCur(saved)}>
                   Reset
                 </button>
-                <a className="btn btn-green" href={`/split?tax=${cur.tax}&goal=${cur.goal}#change`}>
+                <a className="btn btn-green" href={splitChangeHref(String(cur.tax), String(cur.goal))}>
                   Save split
                 </a>
               </div>

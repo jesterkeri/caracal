@@ -38,7 +38,9 @@ async function fetchEarnings(wallet: string, signal: AbortSignal): Promise<Earni
   }
 }
 
-export function useMoney() {
+/** `earnings: false` skips the payments read (Profile needs only the split): `earnings` then stays loading. */
+export function useMoney(opts: { earnings?: boolean } = {}) {
+  const wantEarnings = opts.earnings !== false;
   const [who, setWho] = useState<Who>({ kind: "checking" });
   const [split, setSplit] = useState<SplitRead>({ kind: "loading" });
   const [earnings, setEarnings] = useState<Earnings>({ kind: "loading" });
@@ -85,7 +87,7 @@ export function useMoney() {
         loadSplit(kit.rpc as unknown as LedgerReader & SimulatingRpc, wallet).catch(
           (e: unknown): Loaded => ({ kind: "error", split: "", message: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` }),
         ),
-        fetchEarnings(wallet, stop.signal),
+        wantEarnings ? fetchEarnings(wallet, stop.signal) : Promise.resolve<Earnings>({ kind: "loading" }),
       ]);
       if (stale()) return;
       setSplit({ kind: "read", loaded });
@@ -100,7 +102,7 @@ export function useMoney() {
       stop.abort();
       unfollow?.();
     };
-  }, [round]);
+  }, [round, wantEarnings]);
 
   // Plans changed in another tab are read again here.
   const wallet = who.kind === "ready" ? who.wallet : null;
