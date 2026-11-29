@@ -15,7 +15,8 @@ export function scaled(text: string, dp: number): bigint | null {
   return BigInt(m[1]!) * BigInt(10) ** BigInt(dp) + BigInt((m[2] ?? "").padEnd(dp, "0") || "0");
 }
 
-const divRound = (n: bigint, d: bigint): bigint => (n >= ZERO ? (n * BigInt(2) + d) / (d * BigInt(2)) : -((-n * BigInt(2) + d) / (d * BigInt(2))));
+/** n / d rounded half up (half away from zero). */
+export const divRound = (n: bigint, d: bigint): bigint => (n >= ZERO ? (n * BigInt(2) + d) / (d * BigInt(2)) : -((-n * BigInt(2) + d) / (d * BigInt(2))));
 const max0 = (n: bigint) => (n > ZERO ? n : ZERO);
 
 /** USDC smallest units to kobo at a CBN rate (naira per US dollar, as text). Null when the rate cannot be read. */

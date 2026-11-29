@@ -30,9 +30,11 @@ const taxKey = (wallet: string) => `caracal-tax-seen-v1:${wallet}`;
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const INT = /^\d{1,20}$/;
+// Wide enough for every amount the sheets accept (USDC: 15 whole digits and 7 decimals; naira: 15 and 2), so what
+// they save always reads back (adversary d3). writePlans also refuses a record readPlans would refuse.
+const INT = /^\d{1,22}$/;
 const str = (v: unknown, max = 80): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
-const day = (v: unknown): v is string => typeof v === "string" && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isDay = (v: unknown): v is string => typeof v === "string" && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 const big = (v: unknown): bigint | null => (typeof v === "string" && INT.test(v) ? BigInt(v) : null);
 const EVERY = new Set<Every>(["month", "quarter", "year"]);
 const KINDS = new Set<Kind>(["regular", "project", "prize"]);
@@ -41,7 +43,7 @@ function goalOf(v: unknown): Goal | null {
   if (typeof v !== "object" || v === null) return null;
   const g = v as Record<string, unknown>;
   const target = big(g.target);
-  if (!str(g.id) || !str(g.name) || target === null || target <= BigInt(0) || !day(g.by)) return null;
+  if (!str(g.id) || !str(g.name) || target === null || target <= BigInt(0) || !isDay(g.by)) return null;
   if (typeof g.share !== "number" || !Number.isInteger(g.share) || g.share < 1 || g.share > 100) return null;
   return { id: g.id, name: g.name, target, by: g.by, share: g.share };
 }
@@ -49,14 +51,14 @@ function billOf(v: unknown): Bill | null {
   if (typeof v !== "object" || v === null) return null;
   const b = v as Record<string, unknown>;
   const kobo = big(b.kobo);
-  if (!str(b.id) || !str(b.name) || kobo === null || kobo <= BigInt(0) || !EVERY.has(b.every as Every) || !day(b.due)) return null;
+  if (!str(b.id) || !str(b.name) || kobo === null || kobo <= BigInt(0) || !EVERY.has(b.every as Every) || !isDay(b.due)) return null;
   return { id: b.id, name: b.name, kobo, every: b.every as Every, due: b.due };
 }
 function subOf(v: unknown): Sub | null {
   if (typeof v !== "object" || v === null) return null;
   const s = v as Record<string, unknown>;
   const amount = big(s.amount);
-  if (!str(s.id) || !str(s.name) || amount === null || amount <= BigInt(0) || (s.cur !== "usd" && s.cur !== "ngn") || (s.every !== "month" && s.every !== "year") || !day(s.renew)) return null;
+  if (!str(s.id) || !str(s.name) || amount === null || amount <= BigInt(0) || (s.cur !== "usd" && s.cur !== "ngn") || (s.every !== "month" && s.every !== "year") || !isDay(s.renew)) return null;
   return { id: s.id, name: s.name, cur: s.cur, amount, every: s.every, renew: s.renew };
 }
 
@@ -82,6 +84,10 @@ export function readPlans(store: Store, wallet: string): PlansRead {
     return { ok: false, reason: "blocked" };
   }
   if (raw === null) return { ok: true, plans: EMPTY_PLANS };
+  return parsePlans(raw);
+}
+
+function parsePlans(raw: string): PlansRead {
   let v: unknown;
   try {
     v = JSON.parse(raw);
@@ -120,6 +126,7 @@ const toJson = (p: Plans) =>
 /** Saves the plans and reads them back. False when this browser did not keep them exactly. */
 export function writePlans(store: Store, wallet: string, plans: Plans): boolean {
   const text = toJson(plans);
+  if (!parsePlans(text).ok) return false; // never write a record the next load would call damaged
   try {
     store.setItem(key(wallet), text);
     return store.getItem(key(wallet)) === text;
@@ -161,6 +168,8 @@ export function reshare(goals: Goal[], i: number, s: number): Goal[] {
   if (goals.length === 1) return [{ ...goals[0]!, share: 100 }];
   const others = goals.map((g, k) => ({ g, k })).filter((x) => x.k !== i);
   const mine = Math.min(Math.max(1, Math.round(s)), 100 - others.length);
+  // A save that leaves this goal's share as it is (a rename, a new target) leaves every share as it is (adversary d3).
+  if (goals[i] && mine === goals[i]!.share && goals.every((g) => Number.isInteger(g.share) && g.share >= 1) && goals.reduce((a, g) => a + g.share, 0) === 100) return goals.map((g) => ({ ...g }));
   const extra = 100 - mine - others.length; // after each other goal's 1%
   const weights = others.map((x) => Math.max(0, x.g.share));
   const total = weights.reduce((a, w) => a + w, 0);

@@ -10,7 +10,7 @@ import { Icon } from "@/components/icons";
 import { Sheet } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, goalDates, goalQuota, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
-import { MAX_GOALS, reshare, type Kind, type Plans } from "@/lib/money/plans";
+import { MAX_GOALS, isDay, reshare, type Kind, type Plans } from "@/lib/money/plans";
 import { MAX_TRIES, QLIST, answersMatch, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
 import { payerInitials, type Pay, type Payer } from "@/lib/money/derive";
 import type { DayRate } from "@/lib/money/earnings";
@@ -117,7 +117,7 @@ function BillForm(x: Common & { id: string | null }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     const n = name.trim();
-    const bad = { amt: k ? undefined : "Enter an amount", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this bill for?", due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? undefined : "Pick the date it is next due" };
+    const bad = { amt: k ? undefined : "Enter an amount", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this bill for?", due: isDay(due) ? undefined : "Pick the date it is next due" };
     setErr(bad);
     if (bad.amt || bad.name || bad.due || !k) return;
     const bill: Bill = { id: b?.id ?? newId("b"), name: n, kobo: k, every, due };
@@ -194,7 +194,7 @@ function SubForm(x: Common & { id: string | null }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     const n = name.trim();
-    const bad = { amt: amount ? undefined : "Enter the price", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this subscription?", renew: /^\d{4}-\d{2}-\d{2}$/.test(renew) ? undefined : "Pick the date it next renews" };
+    const bad = { amt: amount ? undefined : "Enter the price", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this subscription?", renew: isDay(renew) ? undefined : "Pick the date it next renews" };
     setErr(bad);
     if (bad.amt || bad.name || bad.renew || !amount) return;
     const sub: Sub = { id: s?.id ?? newId("s"), name: n, cur, amount, every, renew };
@@ -469,9 +469,13 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
   const check = async (e: FormEvent) => {
     e.preventDefault();
     if (!qs) return go();
+    // Read the pause again at the press: another tab or sheet may have used up the tries since this one opened.
+    if (readTries(browserStore, x.wallet).pausedUntil !== null) return setStage("paused");
     setBusy(true);
     try {
       if (await answersMatch(qs, as)) {
+        // ...or while the answers were being checked.
+        if (readTries(browserStore, x.wallet).pausedUntil !== null) return setStage("paused");
         writeTries(browserStore, x.wallet, 0);
         return go();
       }

@@ -8,7 +8,7 @@ import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
 import { koboText, monthName, ordinal, shortDay, unitsText } from "@/lib/money/format";
 import { regularMonthly, yearKobo, yearMonths, payerInitials, monthBack, monthKey, type Pay, type Payer } from "@/lib/money/derive";
-import { billMonthly, subMonthlyKobo } from "@/lib/money/math";
+import { billMonthly, divRound, subMonthlyKobo } from "@/lib/money/math";
 import type { Kind, Plans } from "@/lib/money/plans";
 import type { DayRate } from "@/lib/money/earnings";
 import { Big, Chips, Msg, N, SecH, StackCard, U, kobo } from "./parts";
@@ -193,10 +193,16 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const need = rate ? x.plans.bills.reduce((a, b) => a + billMonthly(b), ZERO) + x.plans.subs.reduce((a, s) => a + (subMonthlyKobo(s, rate) ?? ZERO), ZERO) : null;
   const potsK = rate && x.spendUnits !== null ? kobo(x.spendUnits + (runGoal && x.goalUnits !== null ? x.goalUnits : ZERO), rate) : null;
   const noNeed = need !== null && need === ZERO;
-  const monthsLeftOf = need && potsK !== null && need > ZERO ? Number((potsK * BigInt(10)) / need) / 10 : 0;
+  // Tenths and percents rounded half up, once, from exact kobo (adversary d3: they were truncated).
+  const monthsLeftOf = need && potsK !== null && need > ZERO ? Number(divRound(potsK * BigInt(10), need)) / 10 : 0;
   const regs = x.payers.filter((p) => p.kind === "regular" && !p.ended);
-  const left = regularMonthly(x.payers, whatIf || undefined);
-  const cover = need && rate && need > ZERO ? Number((kobo(left, rate) * BigInt(10)) / need) / 10 : 0;
+  // The client picked may have been marked ended or changed kind since (here or in another tab): then nobody is picked.
+  const stopped = regs.find((p) => p.from === whatIf);
+  const left = regularMonthly(x.payers, stopped?.from);
+  const coverTenths = need && rate && need > ZERO ? divRound(kobo(left, rate) * BigInt(10), need) : ZERO;
+  // "Times" only when it really covers them all; short of that a percent, never rounded up to 100.
+  const covers = need !== null && rate !== null && need > ZERO && kobo(left, rate) >= need;
+  const coverPct = need && rate && need > ZERO ? Math.min(99, Number(divRound(kobo(left, rate) * BigInt(100), need))) : 0;
   const nReg = regs.length;
   const nOne = x.payers.filter((p) => p.kind !== "regular").length;
 
@@ -386,10 +392,10 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
               <Chips label="Count your goal savings" value={runGoal ? "yes" : "no"} options={[["no", "No"], ["yes", "Yes"]]} onChange={(v) => setRunGoal(v === "yes")} />
             </div>
             <h3 className="mo-grp-h">What if a regular client stopped?</h3>
-            <Chips label="Which client stops" value={whatIf} options={[["", "Neither"], ...regs.map((p): [string, string] => [p.from, who(p)])]} onChange={setWhatIf} />
+            <Chips label="Which client stops" value={stopped ? whatIf : ""} options={[["", "Neither"], ...regs.map((p): [string, string] => [p.from, who(p)])]} onChange={setWhatIf} />
             <p className="mo-answer num">
-              {whatIf ? `Without ${who(regs.find((p) => p.from === whatIf) ?? regs[0]!)}, your regular income is about ` : "Your regular income is about "}
-              <b>{unitsText(left)} USDC</b> a month. {cover >= 1 ? `That covers your bills and subscriptions ${cover.toFixed(1)} times.` : `That covers ${Math.round(cover * 100)}% of your bills and subscriptions.`}
+              {stopped ? `Without ${who(stopped)}, your regular income is about ` : "Your regular income is about "}
+              <b>{unitsText(left)} USDC</b> a month. {covers ? `That covers your bills and subscriptions ${(Number(coverTenths) / 10).toFixed(1)} times.` : `That covers ${coverPct}% of your bills and subscriptions.`}
             </p>
             <p className="mo-note">Leaves out tax you still owe. Caracal only sees money that comes to this wallet.</p>
           </>
