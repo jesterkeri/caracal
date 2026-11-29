@@ -72,6 +72,15 @@ export function goalQuota(g: Goal, goalPotUnits: bigint, today: string): bigint 
   return max0(divRound(max0(g.target - shareOf(goalPotUnits, g.share)), BigInt(monthsLeft(today, g.by))));
 }
 
+/**
+ * Safe to spend in USDC: the Spend pot less what is held back, converted. Worked from the pot's own units, so with
+ * nothing held back it is exactly the pot, never a cent off from converting kobo back (adversary d6).
+ */
+export function safeUnitsOf(spendUnits: bigint, safe: { spendKobo: bigint; safeKobo: bigint }, rate: string): bigint | null {
+  const held = koboToUnits(safe.spendKobo - safe.safeKobo, rate);
+  return held === null ? null : max0(spendUnits - held);
+}
+
 export type SafeInput = {
   spendUnits: bigint;
   goalPotUnits: bigint;

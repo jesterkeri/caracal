@@ -10,9 +10,9 @@ import "../money/money.css";
 import { Icon } from "@/components/icons";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, shortDay, unitsText } from "@/lib/money/format";
-import { goalThisMonth, lastMonths, payerInitials, paysOf } from "@/lib/money/derive";
+import { goalThisMonth, inYearSoFar, lastMonths, payerInitials, paysOf } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
-import { UNITS_PER_USDC, koboToUnits, safeToSpend, shareOf, unitsToKobo } from "@/lib/money/math";
+import { UNITS_PER_USDC, safeToSpend, safeUnitsOf, shareOf, unitsToKobo } from "@/lib/money/math";
 import { EMPTY_PLANS } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
@@ -140,7 +140,7 @@ export default function HomePage() {
         {safe && r ? (
           <>
             <span className="mo-big num" aria-live="polite">
-              <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(koboToUnits(safe.safeKobo, r) ?? ZERO)} /><small>USDC</small></>} />
+              <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(safeUnitsOf(pots.spend, safe, r) ?? ZERO)} /><small>USDC</small></>} />
             </span>
             <span className="mo-sub num">
               at <N kobo={unitsToKobo(UNITS_PER_USDC, r) ?? ZERO} />, CBN {shortDay(rate!.day)}
@@ -229,8 +229,8 @@ export default function HomePage() {
     const max = months.reduce((a, m) => (m.units > a ? m.units : a), ZERO);
     const nowM = months[5]!;
     const prevM = months[4]!;
-    const yearUnits = pays.filter((x) => x.date.slice(0, 4) === today.slice(0, 4)).reduce((a, x) => a + x.units, ZERO);
-    const yearCount = pays.filter((x) => x.date.slice(0, 4) === today.slice(0, 4)).length;
+    const yearUnits = pays.filter((x) => inYearSoFar(x, today)).reduce((a, x) => a + x.units, ZERO);
+    const yearCount = pays.filter((x) => inYearSoFar(x, today)).length;
     const mo = (key: string) => monthName(Number(key.slice(5)) - 1).slice(0, 3);
     const chart = (
       <section className="mo-hero" aria-labelledby="chart-h">

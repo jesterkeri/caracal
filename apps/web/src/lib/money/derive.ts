@@ -36,6 +36,12 @@ export function monthBack(day: string, k: number): string {
 
 export type Month = { key: string; units: bigint; payments: number };
 
+/**
+ * In `today`'s year up to this month: every year figure (USDC, naira, by payer, Home) counts the same payments as the
+ * month chart, also when a payment's day is ahead of this device's clock (adversary d6).
+ */
+export const inYearSoFar = (p: Pay, today: string) => p.date.slice(0, 4) === today.slice(0, 4) && monthKey(p.date) <= monthKey(today);
+
 /** Every month of `today`'s year up to this month, with what arrived in each. */
 export function yearMonths(pays: Pay[], today: string): Month[] {
   const n = Number(today.slice(5, 7));
@@ -85,7 +91,7 @@ export function payersOf(pays: Pay[], sources: Record<string, Source>, today: st
       from,
       kind: sources[from]?.kind ?? "project",
       ended: !!sources[from]?.ended,
-      yearUnits: sum(ps.filter((p) => p.date.startsWith(today.slice(0, 4))).map((p) => p.units)),
+      yearUnits: sum(ps.filter((p) => inYearSoFar(p, today)).map((p) => p.units)),
       byMonth,
       typical,
       day: Number(latest.date.slice(8, 10)),
@@ -102,7 +108,7 @@ export const goalThisMonth = (pays: Pay[], today: string) => sum(pays.filter((p)
 
 /** Naira for the year, each payment at its CBN rate, and how many could not be valued. */
 export function yearKobo(pays: Pay[], today: string): { kobo: bigint; unvalued: number } {
-  const ps = pays.filter((p) => p.date.startsWith(today.slice(0, 4)));
+  const ps = pays.filter((p) => inYearSoFar(p, today));
   return { kobo: sum(ps.map((p) => p.kobo ?? ZERO)), unvalued: ps.filter((p) => p.kobo === null).length };
 }
 

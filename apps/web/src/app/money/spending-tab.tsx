@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
 import { koboText, shortDay, unitsText } from "@/lib/money/format";
-import { EVERY_MONTHS, UNITS_PER_USDC, billMonthly, daysBetween, monthlyOf, koboToUnits, nextDue, subMonthlyKobo, unitsToKobo, type SafeResult } from "@/lib/money/math";
+import { EVERY_MONTHS, UNITS_PER_USDC, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, unitsToKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
 import { Big, Msg, N, StackCard } from "./parts";
@@ -69,7 +69,7 @@ export function SpendingTab(x: SpendingProps) {
             ngn={<Big naira text={koboText(s.safeKobo)} />}
             usdc={
               <>
-                <Big text={unitsText(koboUnits(s.safeKobo, r.rate) ?? ZERO)} />
+                <Big text={unitsText(safeUnitsOf(x.spendUnits, s, r.rate) ?? ZERO)} />
                 <small>USDC</small>
               </>
             }
@@ -88,7 +88,7 @@ export function SpendingTab(x: SpendingProps) {
               }
               usdc={
                 <>
-                  {unitsText(koboUnits(s.safeKobo, r.rate) ?? ZERO)} USDC of the {unitsText(x.spendUnits)} USDC in your Spend pot
+                  {unitsText(safeUnitsOf(x.spendUnits, s, r.rate) ?? ZERO)} USDC of the {unitsText(x.spendUnits)} USDC in your Spend pot
                 </>
               }
             />

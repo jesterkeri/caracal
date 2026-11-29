@@ -47,7 +47,8 @@ const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toSt
 /** Commas and spaces are read only as thousands separators (1,000.5); anything else, like a decimal comma (1,5), is left for the parser to refuse rather than read as 15 (adversary d5). */
 const clean = (v: string) => {
   const t = v.trim();
-  return /^\d{1,3}([, ]\d{3})+(\.\d*)?$/.test(t) ? t.replace(/[, ]/g, "") : t;
+  // A real grouping never starts with 0 ("0,500" is a decimal comma, not five hundred; adversary d6).
+  return /^[1-9]\d{0,2}([, ]\d{3})+(\.\d*)?$/.test(t) ? t.replace(/[, ]/g, "") : t;
 };
 /** Naira text to kobo, or null. */
 const nairaOf = (v: string) => {
@@ -124,6 +125,8 @@ function BillForm(x: Common & { id: string | null }) {
     const bad = { amt: k ? undefined : "Enter an amount", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this bill for?", due: isDay(due) ? undefined : "Pick the date it is next due" };
     setErr(bad);
     if (bad.amt || bad.name || bad.due || !k) return;
+    // Opened on a bill another tab has since deleted: never add it back as new (adversary d6).
+    if (x.id && !b) return setErr({ save: "This was changed or deleted in another tab, so nothing changed here. Close this and open it again." });
     const bill: Bill = { id: b?.id ?? newId("b"), name: n, kobo: k, every, due };
     const bills = b ? x.plans.bills.map((y) => (y.id === b.id ? bill : y)) : [...x.plans.bills, bill];
     if (bills.length > 50) return setErr({ save: "You can keep up to 50 bills." });
@@ -201,6 +204,7 @@ function SubForm(x: Common & { id: string | null }) {
     const bad = { amt: amount ? undefined : "Enter the price", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this subscription?", renew: isDay(renew) ? undefined : "Pick the date it next renews" };
     setErr(bad);
     if (bad.amt || bad.name || bad.renew || !amount) return;
+    if (x.id && !s) return setErr({ save: "This was changed or deleted in another tab, so nothing changed here. Close this and open it again." });
     const sub: Sub = { id: s?.id ?? newId("s"), name: n, cur, amount, every, renew };
     const subs = s ? x.plans.subs.map((y) => (y.id === s.id ? sub : y)) : [...x.plans.subs, sub];
     if (subs.length > 50) return setErr({ save: "You can keep up to 50 subscriptions." });
@@ -478,7 +482,8 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
     if (!v) return setErr("Enter an amount");
     if (!ok) return setErr(`Your Goal pot has ${unitsPlain(pot)} USDC`);
     setErr(undefined);
-    if (!qs || !g) return go();
+    // Questions set are asked even when no goal is kept here (plans cleared, or another browser's): they guard the pot.
+    if (!qs) return go();
     // The questions are offered only where the count of wrong answers is kept, so refused storage gives no unlimited guesses.
     setStage(readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : !keepsTries(browserStore, x.wallet) ? "unkept" : "questions");
   };
@@ -527,11 +532,11 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
       </form>
     );
 
-  if (stage === "questions" && qs && g)
+  if (stage === "questions" && qs)
     return (
       <form className="flex flex-col gap-4" noValidate onSubmit={check}>
         <p className="small">
-          You are taking {unitsPlain(v!)} USDC out before {longDay(g.by)}. Answer these, then confirm the move with your passkey on your split page.
+          You are taking {unitsPlain(v!)} USDC out of your Goal pot{g ? ` before ${longDay(g.by)}` : ""}. Answer these, then confirm the move with your passkey on your split page.
         </p>
         {qs.map((qq, i) => (
           <label key={i} className="field">
@@ -558,10 +563,10 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={next}>
-      {g && qs && (
+      {qs && (
         <p className="flex items-start gap-2 small">
           <Icon id="i-unlock" className="ic-sm" />
-          <span>Flexible savings: taking money out before {longDay(g.by)} needs your security questions and your passkey.</span>
+          <span>Flexible savings: taking money out{g ? ` before ${longDay(g.by)}` : " of your Goal pot"} needs your security questions and your passkey.</span>
         </p>
       )}
       <AmountLine id="m-amt" after="USDC" value={amt} onChange={setAmt} label="Amount in USDC" describedBy="m-help e-mamt" />
