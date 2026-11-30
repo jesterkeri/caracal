@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icons";
+import { Ic, Wavy } from "@/components/design/parts";
 import { Amt } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsText } from "@/lib/money/format";
 import { goalMonth, shareOf, type Goal } from "@/lib/money/math";
@@ -78,20 +79,20 @@ export function SavingsTab(x: SavingsProps) {
     );
   const chip = (
     <span className="gm-chip">
-      <Icon id="i-unlock" className="ic-sm" />
+      <Ic id="i-unlock" />
       Flexible
     </span>
   );
   const moveBtn = (
-    <button className="btn btn-sm mo-ghost" type="button" onClick={x.onMove} disabled={x.goalPotUnits <= ZERO}>
-      <Icon id="i-cashout" className="ic-sm" />
+    <button className="btn btn-ghost btn-sm sl" type="button" onClick={x.onMove} disabled={x.goalPotUnits <= ZERO}>
+      <Ic id="i-cashout" />
       Move to Spend
     </button>
   );
   const name = g && (
     <span className="mo-goal-name">
       <span className="goal-ic">
-        <Icon id={/laptop/i.test(g.name) ? "i-laptop" : "i-goal"} className="ic-sm" />
+        <Ic id={/laptop/i.test(g.name) ? "i-laptop" : "i-goal"} />
       </span>
       {g.name}
       {chip}
@@ -99,22 +100,25 @@ export function SavingsTab(x: SavingsProps) {
   );
 
   const hero = !g ? (
-    <section className="mo-hero-goal mo-hero" aria-label="Summary">
-      <span className="mo-k">Savings goal</span>
-      <span className="mo-big mo-na">No goal yet</span>
-      <span className="mo-sub">{bpsText(x.goalBps)}% of every payment goes to your Goal pot. Give it something to aim for and Caracal shows how much to put aside each month.</span>
+    <section className="iv-hero-wrap" aria-label="Summary">
+    <div className="iv-hero mo-hero goal" id="hero">
+      <span className="iv-k">Savings goal</span>
+      <span className="iv-big iv-na">No goal yet</span>
+      <span className="iv-sub">{bpsText(x.goalBps)}% of every payment goes to your Goal pot. Give it something to aim for and Caracal shows how much to put aside each month.</span>
       <div className="mo-acts">
-        <button className="btn btn-sm mo-on" type="button" onClick={() => x.onGoal(false)}>
-          <Icon id="i-goal" className="ic-sm" />
+        <button className="btn btn-on btn-sm sl" type="button" onClick={() => x.onGoal(false)}>
+          <Ic id="i-goal" />
           Set a goal
         </button>
         {x.goalPotUnits > ZERO && moveBtn}
       </div>
+    </div>
     </section>
   ) : reached ? (
-    <section className="mo-hero-goal mo-hero" aria-label="Summary">
+    <section className="iv-hero-wrap" aria-label="Summary">
+    <div className="iv-hero mo-hero goal" id="hero">
       {name}
-      <span className="mo-big num" style={{ marginTop: 10 }}>
+      <span className="iv-big num" style={{ marginTop: 10 }}>
         <Amt
           ngn={
             r ? (
@@ -137,26 +141,26 @@ export function SavingsTab(x: SavingsProps) {
           }
         />
       </span>
-      <span className="mo-sub num">Goal reached. {r ? <Amt swap ngn={<>About <N kobo={kobo(tot, r)} /> at the latest CBN rate</>} usdc={<>{unitsText(tot)} USDC in your Goal pot</>} /> : <>{unitsText(tot)} USDC in your Goal pot</>}</span>
-      <span className="mo-progress" aria-hidden="true">
-        <i style={{ width: "100%" }} />
-      </span>
+      <span className="iv-sub num">Goal reached. {r ? <Amt swap ngn={<>About <N kobo={kobo(tot, r)} /> at the latest CBN rate</>} usdc={<>{unitsText(tot)} USDC in your Goal pot</>} /> : <>{unitsText(tot)} USDC in your Goal pot</>}</span>
+      <Wavy p={1} />
       <p className="mo-reached">
-        <Icon id="i-check" className="ic-sm" />
+        <Ic id="i-check" />
         <span>New payments keep adding to your Goal pot until you set a new goal.</span>
       </p>
       <div className="mo-acts">
-        <button className="btn btn-sm mo-on" type="button" onClick={() => x.onGoal(false)}>
-          <Icon id="i-goal" className="ic-sm" />
+        <button className="btn btn-on btn-sm sl" type="button" onClick={() => x.onGoal(false)}>
+          <Ic id="i-goal" />
           Set a new goal
         </button>
         {moveBtn}
       </div>
+    </div>
     </section>
   ) : (
-    <section className="mo-hero-goal mo-hero" aria-label="Summary">
+    <section className="iv-hero-wrap" aria-label="Summary">
+    <div className="iv-hero mo-hero goal" id="hero">
       {name}
-      <span className="mo-big num" style={{ marginTop: 10 }}>
+      <span className="iv-big num" style={{ marginTop: 10 }}>
         <Amt
           ngn={
             r ? (
@@ -181,18 +185,16 @@ export function SavingsTab(x: SavingsProps) {
           }
         />
       </span>
-      <span className="mo-sub num">
+      <span className="iv-sub num">
         {r ? <Amt swap ngn={<N kobo={kobo(tot, r)} />} usdc={<U units={tot} />} /> : <U units={tot} />} saved, {Math.round(pct)}% of the way
       </span>
-      <span className="mo-progress" aria-hidden="true">
-        <i style={{ width: `${pct}%` }} />
-      </span>
-      <span className="mo-row">
-        <span className="mo-stat">
+      <Wavy p={pct / 100} />
+      <span className="iv-row">
+        <span className="iv-stat">
           {/* A goal whose date has passed needs the whole of what is left now, so it says so rather than "until" a past month (adversary d22). */}
           {both(quota, "a month", "USDC a month")} {g.by < x.today ? `now: its date, ${longDay(g.by)}, has passed` : `until ${longDay(g.by).replace(/^\d+ /, "")}`}
         </span>
-        <span className="mo-stat">
+        <span className="iv-stat">
           {r ? (
             <Amt
               ngn={
@@ -226,12 +228,13 @@ export function SavingsTab(x: SavingsProps) {
         </span>
       </span>
       <div className="mo-acts">
-        <button className="btn btn-sm mo-on" type="button" onClick={() => x.onGoal(false)}>
-          <Icon id="i-pen" className="ic-sm" />
+        <button className="btn btn-on btn-sm sl" type="button" onClick={() => x.onGoal(false)}>
+          <Ic id="i-pen" />
           Edit goal
         </button>
         {moveBtn}
       </div>
+    </div>
     </section>
   );
 
@@ -241,18 +244,17 @@ export function SavingsTab(x: SavingsProps) {
         {goals.map((gg, i) => {
           const p = Math.min(100, Number((goalSaved(gg, x.goalPotUnits) * BigInt(100)) / gg.target));
           return (
-            <button key={gg.id} type="button" className="gl-tab" role="tab" aria-selected={i === x.plans.gi} onClick={() => x.onPickGoal(i)}>
+            <button key={gg.id} type="button" className="gl-tab sl" role="tab" aria-selected={i === x.plans.gi} onClick={() => x.onPickGoal(i)}>
               <span className="gl-n">{gg.name}</span>
-              <span className="gl-pn num">{p}%</span>
-              <span className="gl-p" aria-hidden="true">
-                <i style={{ width: `${p}%` }} />
+              <span className="gl-p num">
+                {p}%<i style={{ width: `${p}%` }} />
               </span>
             </button>
           );
         })}
         {goals.length < 3 && (
-          <button type="button" className="gl-add" onClick={() => x.onGoal(true)}>
-            <Icon id="i-plus" className="ic-sm" />
+          <button type="button" className="gl-add sl" onClick={() => x.onGoal(true)}>
+            <Ic id="i-plus" />
             <span>Add a goal</span>
           </button>
         )}
@@ -277,18 +279,18 @@ export function SavingsTab(x: SavingsProps) {
           const of = a.units > ZERO ? Number((a.goalUnits * BigInt(10_000)) / a.units) / 100 : 0;
           return (
             <li key={a.id}>
-              <div className="mo-li">
-                <span className="mo-lic green">
-                  <Icon id="i-plus" className="ic-sm" />
+              <div className="li mo-li">
+                <span className="lic t-green">
+                  <Ic id="i-plus" />
                 </span>
-                <span className="mo-lt">
+                <span className="lt">
                   <b>From {payerInitials(a.from) && `${a.from.slice(0, 4)}…${a.from.slice(-4)}`}</b>
                   <span>
                     {shortDay(a.date)}, {Math.round(of * share) / 100}% of the payment
                   </span>
                 </span>
                 <span className="mo-end">
-                  <b className="num mo-pos">
+                  <b className="num pos">
                     +{a.kobo !== null && a.rate ? <Amt ngn={<N kobo={kobo(u, a.rate.rate)} />} usdc={unitsText(u)} /> : unitsText(u)}
                   </b>
                   <small className="num">{a.rate ? <Amt swap ngn={<N kobo={kobo(u, a.rate.rate)} />} usdc={<U units={u} />} /> : "USDC"}</small>
@@ -322,6 +324,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
   const saved = { tax: taxBps, goal: goalBps };
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState(saved);
+  const [drag, setDrag] = useState<"tax" | "goal" | null>(null);
   const sp = 10_000 - cur.tax - cur.goal;
   const changed = cur.tax !== saved.tax || cur.goal !== saved.goal;
   const u = (bps: number) => `${((500 * bps) / 10_000).toFixed(2)} USDC`;
@@ -333,81 +336,120 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
   const max = { tax: Math.max(MAXS.tax, saved.tax / 100), goal: Math.max(MAXS.goal, saved.goal / 100) };
   const setTax = (bps: number) => setCur({ ...cur, tax: Math.min(bps, 10_000 - cur.goal) });
   const setGoal = (bps: number) => setCur({ ...cur, goal: Math.min(bps, 10_000 - cur.tax) });
+  const T = cur.tax / 10_000;
+  const G = cur.goal / 10_000;
+  const U = "(100% - 28px)";
+  // Drag on the bar moves the nearer handle (the design's pointer handling); the sliders below stay for the keyboard and screen readers.
+  const bpsAt = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - r.left, us: r.width - 28 };
+  };
+  const dragTo = (k: "tax" | "goal", e: React.PointerEvent<HTMLDivElement>) => {
+    const { x, us } = bpsAt(e);
+    if (us <= 0) return;
+    if (k === "tax") setTax(Math.round(Math.max(0, Math.min(max.tax * 100, ((x - 7) / us) * 10_000)) / 100) * 100);
+    else setGoal(Math.round(Math.max(0, Math.min(max.goal * 100, ((x - 21) / us) * 10_000 - cur.tax)) / 100) * 100);
+  };
   return (
-    <section className={`mo-split ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
-      <button className="mo-li" type="button" aria-expanded={open} aria-controls="split-body" onClick={() => setOpen(!open)}>
-        <span className="mo-lic green">
-          <Icon id="i-pie" className="ic-sm" />
+    <section className={`mo-split li-acc ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
+      <button className="li sl" type="button" aria-expanded={open} aria-controls="split-body" id="split-btn" onClick={() => setOpen(!open)}>
+        <span className="lic t-green">
+          <Ic id="i-pie" />
         </span>
-        <span className="mo-lt">
+        <span className="lt">
           <b id="split-h">Your split</b>
           <span>
             Tax {pct(saved.tax)}, Goal {pct(saved.goal)}, Spend {pct(10_000 - saved.tax - saved.goal)} of each payment
           </span>
         </span>
-        <Icon id="i-chev" className="ic-sm chev-down" />
+        <Ic id="i-chev" cls="i-sm chev chev-down" />
       </button>
-      {open && (
-        <div className="card" id="split-body">
-          <p className="small muted">Drag the first handle to set Tax (up to 30%) and the second for your goal (up to 50%). Spend gets the rest. Money already in your pots stays where it is.</p>
-          <div className="sp-bar" aria-hidden="true">
-            <span className="sp-seg sp-tax" style={{ flexGrow: cur.tax }}>
-              {cur.tax >= 600 ? pct(cur.tax) : ""}
+      <div className="acc-body" id="split-body">
+        <div className="acc-in">
+          <p className="sp-sub">Drag the first handle to set Tax (up to 30%) and the second for your goal (up to 50%). Spend gets the rest. Money already in your pots stays where it is.</p>
+          <div
+            className={`sp-bar ready ${drag ? "dragging" : ""}`}
+            onPointerDown={(e) => {
+              const { x, us } = bpsAt(e);
+              const k = Math.abs(x - (us * T + 7)) <= Math.abs(x - (us * (T + G) + 21)) ? "tax" : "goal";
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              setDrag(k);
+              dragTo(k, e);
+            }}
+            onPointerMove={(e) => drag && dragTo(drag, e)}
+            onPointerUp={() => setDrag(null)}
+            onPointerCancel={() => setDrag(null)}
+          >
+            <span className={`seg s-tax ${cur.tax < 800 ? "tiny" : ""} ${cur.tax < 1 ? "gone" : ""}`} style={{ left: 0, width: `calc(${U} * ${T})` }}>
+              <em>{pct(cur.tax)}</em>
             </span>
-            <span className="sp-seg sp-goal" style={{ flexGrow: cur.goal }}>
-              {cur.goal >= 600 ? pct(cur.goal) : ""}
+            <span className={`seg s-goal ${cur.goal < 800 ? "tiny" : ""} ${cur.goal < 1 ? "gone" : ""}`} style={{ left: `calc(${U} * ${T} + 14px)`, width: `calc(${U} * ${G})` }}>
+              <em>{pct(cur.goal)}</em>
             </span>
-            <span className="sp-seg sp-spend" style={{ flexGrow: sp }}>
-              {pct(sp)}
+            <span className={`seg s-spend ${sp < 800 ? "tiny" : ""} ${sp < 1 ? "gone" : ""}`} style={{ left: `calc(${U} * ${T + G} + 28px)`, width: `calc(${U} * ${sp / 10_000})` }}>
+              <em>{pct(sp)}</em>
             </span>
+            <span className={`hd ${drag === "tax" ? "held" : ""}`} aria-hidden="true" style={{ left: `calc(${U} * ${T} + 7px - 2px)` }} />
+            <span className={`hd ${drag === "goal" ? "held" : ""}`} aria-hidden="true" style={{ left: `calc(${U} * ${T + G} + 21px - 2px)` }} />
           </div>
-          <label className="field">
+          <label>
             <span className="sr-only">Tax share</span>
-            <input className="sp-range" type="range" min={0} max={max.tax} step={0.5} value={cur.tax / 100} aria-label="Tax share" aria-valuetext={`Tax ${pct(cur.tax)}, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setTax(fromRange(e.target.value))} />
+            <input className="sr-only" type="range" min={0} max={max.tax} step={0.5} value={cur.tax / 100} aria-label="Tax share" aria-valuetext={`Tax ${pct(cur.tax)}, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setTax(fromRange(e.target.value))} />
           </label>
-          <label className="field">
+          <label>
             <span className="sr-only">Goal share</span>
-            <input className="sp-range" type="range" min={0} max={max.goal} step={0.5} value={cur.goal / 100} aria-label="Goal share" aria-valuetext={`Goal ${pct(cur.goal)}, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setGoal(fromRange(e.target.value))} />
+            <input className="sr-only" type="range" min={0} max={max.goal} step={0.5} value={cur.goal / 100} aria-label="Goal share" aria-valuetext={`Goal ${pct(cur.goal)}, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setGoal(fromRange(e.target.value))} />
           </label>
           <dl className="sp-legend num">
             <div>
-              <dt>Tax</dt>
+              <dt>
+                <i className="d-tax" />
+                Tax
+              </dt>
               <dd>
                 <b>{pct(cur.tax)}</b>
                 <span>{u(cur.tax)}</span>
               </dd>
             </div>
             <div>
-              <dt>Goal</dt>
+              <dt>
+                <i className="d-goal" />
+                Goal
+              </dt>
               <dd>
                 <b>{pct(cur.goal)}</b>
                 <span>{u(cur.goal)}</span>
               </dd>
             </div>
             <div>
-              <dt>Spend</dt>
+              <dt>
+                <i className="d-spend" />
+                Spend
+              </dt>
               <dd>
                 <b>{pct(sp)}</b>
                 <span>{u(sp)}</span>
               </dd>
             </div>
           </dl>
-          <p className="small muted">Example: a 500.00 USDC payment. Tax is set aside for your tax estimate, which is not tax advice.</p>
+          <p className="sp-note">Example: a 500.00 USDC payment. Tax is set aside for your tax estimate, which is not tax advice.</p>
           {changed && (
-            <div className="flex flex-col gap-2">
-              <div className="mo-btns">
-                <button className="btn btn-text" type="button" onClick={() => setCur(saved)}>
-                  Reset
-                </button>
-                <a className="btn btn-green" href={splitChangeHref(bpsText(cur.tax), bpsText(cur.goal))}>
-                  Save split
-                </a>
+            <div className="sp-save open">
+              <div>
+                <div className="sp-btns">
+                  <button className="btn btn-text sl" type="button" onClick={() => setCur(saved)}>
+                    Reset
+                  </button>
+                  <a className="btn btn-green sl" href={splitChangeHref(bpsText(cur.tax), bpsText(cur.goal))}>
+                    Save split
+                  </a>
+                </div>
+                <p className="sp-fine">Saving asks for your passkey.</p>
               </div>
-              <p className="mo-fine right">Saving asks for your passkey.</p>
             </div>
           )}
         </div>
-      )}
+      </div>
     </section>
   );
 }

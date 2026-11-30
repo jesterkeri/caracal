@@ -7,6 +7,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
+import { Ic } from "@/components/design/parts";
 import { Sheet } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, goalDates, goalMonth, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
@@ -67,25 +68,26 @@ const usdcOf = (v: string) => {
 };
 const toNaira = (units: bigint, rate: DayRate | null) => (rate ? unitsToKobo(units, rate.rate) : null);
 
-function AmountLine({ id, cur, after, value, onChange, label, describedBy }: { id: string; cur?: ReactNode; after?: string; value: string; onChange: (v: string) => void; label: string; describedBy: string }) {
+function AmountLine({ id, cur, after, value, onChange, label, describedBy, children }: { children?: ReactNode; id: string; cur?: ReactNode; after?: string; value: string; onChange: (v: string) => void; label: string; describedBy: string }) {
   return (
-    <div className="mo-amt">
+    <div className="amt-hero">
       <label className="sr-only" htmlFor={id}>
         {label}
       </label>
-      <span className="mo-amt-line">
+      <span className="ah-line">
         {cur && (
-          <span className="mo-amt-cur" aria-hidden="true">
+          <span className="ah-cur" aria-hidden="true">
             {cur}
           </span>
         )}
         <input id={id} inputMode="decimal" autoComplete="off" placeholder="0" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={describedBy} style={{ width: `${Math.max(1, value.length) + 0.4}ch` }} autoFocus />
         {after && (
-          <span className="mo-amt-cur" aria-hidden="true">
+          <span className="ah-cur" aria-hidden="true" style={{ marginLeft: 8 }}>
             {after}
           </span>
         )}
       </span>
+      {children}
     </div>
   );
 }
@@ -152,44 +154,48 @@ function BillForm(x: Common & { id: string | null; safeShown: boolean }) {
     x.toast(`${b.name} deleted.`);
   };
   return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={save}>
-      <AmountLine id="b-amt" cur={<NairaSign />} value={amt} onChange={setAmt} label="Amount in naira" describedBy="b-help e-amt" />
-      <span className="small muted num text-center" id="b-help">
+    <form noValidate onSubmit={save}>
+      <AmountLine id="b-amt" cur={<NairaSign />} value={amt} onChange={setAmt} label="Amount in naira" describedBy="b-help e-amt" >
+      <span className="ah-sub num" id="b-help">
         {help}
       </span>
-      <span className="mo-fe text-center" id="e-amt" role="alert">
+      <span className="fe" id="e-amt" role="alert">
         {err.amt}
       </span>
-      <label className="field">
-        Name
-        <input className="input" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-describedby="e-name" />
-        <span className="mo-fe" id="e-name" role="alert">
-          {err.name}
-        </span>
-      </label>
-      <div className="field">
-        <span id="every-l">How often</span>
-        <Chips labelledBy="every-l" value={every} options={(Object.keys(EVERY_LABEL) as Every[]).map((v) => [v, EVERY_LABEL[v]])} onChange={setEvery} />
+      </AmountLine>
+      <div className="tf-group">
+        <div className="tf">
+          <input id="f-name" className="input" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-describedby="e-name" />
+          <label htmlFor="f-name">Name</label>
+          <span className="fe" id="e-name" role="alert">
+            {err.name}
+          </span>
+        </div>
+        <div className="tf tf-row">
+          <span className="tf-k" id="every-l">How often</span>
+          <span className="tf-v" />
+          <Chips cls="due" labelledBy="every-l" value={every} options={(Object.keys(EVERY_LABEL) as Every[]).map((v) => [v, EVERY_LABEL[v]])} onChange={setEvery} />
+        </div>
+        <div className="tf">
+          <input id="f-due" className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-describedby="e-due" />
+          <label htmlFor="f-due">Next due</label>
+          <span className="fe" id="e-due" role="alert">
+            {err.due}
+          </span>
+        </div>
       </div>
-      <label className="field">
-        Next due
-        <input className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-describedby="e-due" />
-        <span className="mo-fe" id="e-due" role="alert">
-          {err.due}
-        </span>
-      </label>
       {err.save && <p className="msg msg-bad">{err.save}</p>}
-      <div className={`mo-btns ${b ? "split" : ""}`}>
+      <div className={`nv-btns ${b ? "split" : ""}`}>
         {b && (
-          <button className="btn btn-text mo-danger" type="button" onClick={del}>
+          <button className="btn btn-text danger sl" type="button" onClick={del}>
             Delete
           </button>
         )}
-        <button className="btn btn-green" type="submit">
+        <button className="btn btn-green sl" type="submit">
           {b ? "Save" : "Add bill"}
         </button>
       </div>
-      <p className="mo-fine right">Caracal does not pay it. It sets money aside for it in your Spend pot.</p>
+      <p className="nv-fine right">Caracal does not pay it. It sets money aside for it in your Spend pot.</p>
     </form>
   );
 }
@@ -233,47 +239,49 @@ function SubForm(x: Common & { id: string | null }) {
     x.toast(`${s.name} deleted.`);
   };
   return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={save}>
-      <AmountLine id="s-amt" cur={cur === "usd" ? "$" : <NairaSign />} value={amt} onChange={setAmt} label="Price" describedBy="s-help e-samt" />
-      <span className="small muted num text-center" id="s-help">
+    <form noValidate onSubmit={save}>
+      <AmountLine id="s-amt" cur={cur === "usd" ? "$" : <NairaSign />} value={amt} onChange={setAmt} label="Price" describedBy="s-help e-samt" >
+      <span className="ah-sub num" id="s-help">
         {help}
       </span>
-      <span className="mo-fe text-center" id="e-samt" role="alert">
+      <span className="fe" id="e-samt" role="alert">
         {err.amt}
       </span>
-      <div className="flex justify-center">
         <Chips label="Paid in" value={cur} options={[["usd", "US dollars"], ["ngn", "Naira"]]} onChange={setCur} />
+      </AmountLine>
+      <div className="tf-group">
+        <div className="tf">
+          <input id="f-sname" className="input" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-describedby="e-sname" />
+          <label htmlFor="f-sname">Name</label>
+          <span className="fe" id="e-sname" role="alert">
+            {err.name}
+          </span>
+        </div>
+        <div className="tf tf-row">
+          <span className="tf-k" id="subev-l">How often</span>
+          <span className="tf-v" />
+          <Chips cls="due" labelledBy="subev-l" value={every} options={[["month", "Every month"], ["year", "Every year"]]} onChange={setEvery} />
+        </div>
+        <div className="tf">
+          <input id="f-renew" className="input" type="date" value={renew} onChange={(e) => setRenew(e.target.value)} aria-describedby="e-renew" />
+          <label htmlFor="f-renew">Next renewal</label>
+          <span className="fe" id="e-renew" role="alert">
+            {err.renew}
+          </span>
+        </div>
       </div>
-      <label className="field">
-        Name
-        <input className="input" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-describedby="e-sname" />
-        <span className="mo-fe" id="e-sname" role="alert">
-          {err.name}
-        </span>
-      </label>
-      <div className="field">
-        <span id="subev-l">How often</span>
-        <Chips labelledBy="subev-l" value={every} options={[["month", "Every month"], ["year", "Every year"]]} onChange={setEvery} />
-      </div>
-      <label className="field">
-        Next renewal
-        <input className="input" type="date" value={renew} onChange={(e) => setRenew(e.target.value)} aria-describedby="e-renew" />
-        <span className="mo-fe" id="e-renew" role="alert">
-          {err.renew}
-        </span>
-      </label>
       {err.save && <p className="msg msg-bad">{err.save}</p>}
-      <div className={`mo-btns ${s ? "split" : ""}`}>
+      <div className={`nv-btns ${s ? "split" : ""}`}>
         {s && (
-          <button className="btn btn-text mo-danger" type="button" onClick={del}>
+          <button className="btn btn-text danger sl" type="button" onClick={del}>
             Delete
           </button>
         )}
-        <button className="btn btn-green" type="submit">
+        <button className="btn btn-green sl" type="submit">
           {s ? "Save" : "Add subscription"}
         </button>
       </div>
-      <p className="mo-fine right">Caracal does not pay it. It sets money aside for it in your Spend pot.</p>
+      <p className="nv-fine right">Caracal does not pay it. It sets money aside for it in your Spend pot.</p>
     </form>
   );
 }
@@ -366,36 +374,40 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
   };
 
   return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={save}>
-      <AmountLine id="g-amt" cur="$" value={amt} onChange={setAmt} label="Target in US dollars" describedBy="g-help e-gamt" />
-      <span className="small muted num text-center" id="g-help">
+    <form noValidate onSubmit={save}>
+      <AmountLine id="g-amt" cur="$" value={amt} onChange={setAmt} label="Target in US dollars" describedBy="g-help e-gamt" >
+      <span className="ah-sub num" id="g-help">
         {t ? <>{unitsText(t)} USDC{tK !== null && <>, about <N kobo={tK} /></>}</> : "Target in USDC"}
       </span>
-      <span className="mo-fe text-center" id="e-gamt" role="alert">
+      <span className="fe" id="e-gamt" role="alert">
         {err.amt}
       </span>
-      <label className="field">
-        What it&apos;s for
-        <input className="input" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-describedby="e-gname" />
-        <span className="mo-fe" id="e-gname" role="alert">
-          {err.name}
-        </span>
-      </label>
-      <div className="field">
-        <span id="by-l">Reach it by</span>
-        <Chips labelledBy="by-l" value={by} options={choices.map((d) => [d, longDay(d)])} onChange={setBy} />
+      </AmountLine>
+      <div className="tf-group">
+        <div className="tf">
+          <input id="f-gname" className="input" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-describedby="e-gname" />
+          <label htmlFor="f-gname">What it&apos;s for</label>
+          <span className="fe" id="e-gname" role="alert">
+            {err.name}
+          </span>
+        </div>
+        <div className="tf tf-row">
+          <span className="tf-k" id="by-l">Reach it by</span>
+          <span className="tf-v" />
+          <Chips cls="due" labelledBy="by-l" value={by} options={choices.map((d) => [d, longDay(d)])} onChange={setBy} />
+        </div>
       </div>
-      <p className="small num" aria-live="polite">
+      <p className="mo-out num" aria-live="polite">
         {q === null ? "Enter a target to see how much to put aside each month." : q > ZERO ? <>That&apos;s <b>{unitsText(q)} USDC a month</b>{qK !== null && <>, about <N kobo={qK} /></>}.</> : "You already have enough in your Goal pot."}
       </p>
       {n >= 2 && (
-        <div className="flex items-center justify-between gap-3">
-          <span className="small" id="gs-l">
+        <div className="gs-row">
+          <span className="gs-l" id="gs-l">
             Share of your Goal money
             <br />
-            <span className="muted">Your other {n === 2 ? "goal shares" : "goals share"} the rest.</span>
+            <small>Your other {n === 2 ? "goal shares" : "goals share"} the rest.</small>
           </span>
-          <span className="mo-stepper" role="group" aria-labelledby="gs-l">
+          <span className="gs-step" role="group" aria-labelledby="gs-l">
             <button type="button" aria-label="Smaller share" disabled={share <= 10} onClick={() => setShare((v) => Math.max(10, v - 5))}>
               −
             </button>
@@ -408,74 +420,77 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
           </span>
         </div>
       )}
-      <div className="flex flex-col gap-2">
-        <p className="h3">How Caracal keeps it</p>
-        <p className="gm-opt" aria-current="true">
+      <div className="gm">
+        <p className="gm-h">How Caracal keeps it</p>
+        <div className="gm-opts">
+        <p className="gm-opt" aria-checked="true">
           <span className="gm-oi" aria-hidden="true">
-            <Icon id="i-unlock" className="ic-sm" />
+            <Ic id="i-unlock" />
           </span>
           <span className="gm-ot">
             <b>Flexible</b>
             <small>You can take money out before the date. From here you answer your security questions first, a pause to think twice in this browser; your passkey protects the money, and the Split page can move it too.</small>
           </span>
+          <span className="gm-dot" aria-hidden="true" />
         </p>
+        </div>
         {editQ ? (
-          <div className="flex flex-col gap-2">
+          <div className="gm-qs">
             {stored && (
               <>
-                <p className="small">First answer your current questions</p>
+                <p className="gm-h">First answer your current questions</p>
                 {stored.map((sq, i) => (
-                  <label key={`old-${i}`} className="field">
-                    {sq.q}
+                  <label key={`old-${i}`} className="gm-f">
+                    <span>{sq.q}</span>
                     <input className="input" autoComplete="off" placeholder="Current answer" value={old[i]} onChange={(e) => setOld((v) => (i === 0 ? [e.target.value, v[1]] : [v[0], e.target.value]))} aria-describedby="e-gold" />
                   </label>
                 ))}
-                <span className="mo-fe" id="e-gold" role="alert">
+                <span className="fe" id="e-gold" role="alert">
                   {err.old}
                 </span>
               </>
             )}
-            <p className="small">{stored ? "Your new security questions" : "Your security questions"}</p>
+            <p className="gm-h">{stored ? "Your new security questions" : "Your security questions"}</p>
             {[0, 1].map((i) => (
-              <div key={i} className="flex flex-col gap-1.5">
-                <label className="field">
-                  Question {i + 1}
+              <div key={i} className="gm-pair">
+                <label className="gm-f">
+                  <span>Question {i + 1}</span>
                   <select className="select" value={qs[i]} onChange={(e) => setQs((v) => (i === 0 ? [e.target.value, v[1]] : [v[0], e.target.value]))}>
                     {QLIST.map((qq) => (
                       <option key={qq}>{qq}</option>
                     ))}
                   </select>
                 </label>
-                <label className="field">
+                <label className="gm-f">
                   <span className="sr-only">Answer {i + 1}</span>
                   <input className="input" autoComplete="off" placeholder="Your answer" value={as[i]} onChange={(e) => setAs((v) => (i === 0 ? [e.target.value, v[1]] : [v[0], e.target.value]))} />
                 </label>
               </div>
             ))}
-            <span className="mo-fe" role="alert">
+            <span className="fe" role="alert">
               {err.q}
             </span>
-            <p className="mo-fine">Caracal keeps only a scrambled copy of your answers, in this browser. They are a pause to make you think twice; your passkey is what protects your money.</p>
+            <p className="nv-fine">Caracal keeps only a scrambled copy of your answers, in this browser. They are a pause to make you think twice; your passkey is what protects your money.</p>
           </div>
         ) : (
-          <p className="flex items-center justify-between gap-2 small">
-            <span className="flex items-center gap-1.5">
-              <Icon id="i-check" className="ic-sm" />
+          <p className="gm-set">
+            <span>
+              <Ic id="i-check" />
               Security questions are set
             </span>
-            <button type="button" className="link" onClick={() => setEditQ(true)}>
+            <button type="button" className="gm-link sl" onClick={() => setEditQ(true)}>
               Change them
             </button>
           </p>
         )}
       </div>
       {err.save && <p className="msg msg-bad">{err.save}</p>}
-      <div className="mo-btns">
-        <button className="btn btn-green" type="submit" disabled={busy}>
+      <div className="nv-btns">
+        <button className="btn btn-green sl" type="submit" disabled={busy}>
           {g ? "Save goal" : "Set goal"}
         </button>
       </div>
-      <p className="mo-fine right">A goal is a plan. Changing it moves no money.</p>
+      <p className="nv-fine right">A goal is a plan. Changing it moves no money.</p>
     </form>
   );
 }
@@ -543,7 +558,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
   if (stage === "paused" || stage === "unkept")
     return (
       <form
-        className="flex flex-col items-center gap-3 text-center"
+        className="nv-center"
         role="status"
         aria-live="polite"
         onSubmit={(e) => {
@@ -554,9 +569,9 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
         <span className="fail-shape" aria-hidden="true">
           <Icon id="i-lock" className="ic" />
         </span>
-        <p className="h3">{stage === "paused" ? "Paused for 24 hours" : "Not available in this browser"}</p>
-        <p className="small muted">{stage === "paused" ? "Too many wrong answers, so taking money out early from here is paused until tomorrow. Your money has not moved, and your passkey still controls it." : "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so taking money out early is not offered here. Allow site data for Caracal and try again. Your money has not moved."}</p>
-        <button className="btn btn-text" type="submit">
+        <h2 id="sheet-h">{stage === "paused" ? "Paused for 24 hours" : "Not available in this browser"}</h2>
+        <p>{stage === "paused" ? "Too many wrong answers, so taking money out early from here is paused until tomorrow. Your money has not moved, and your passkey still controls it." : "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so taking money out early is not offered here. Allow site data for Caracal and try again. Your money has not moved."}</p>
+        <button className="btn btn-text sl" type="submit">
           OK
         </button>
       </form>
@@ -564,7 +579,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
 
   if (stage === "questions" && qs)
     return (
-      <form className="flex flex-col gap-4" noValidate onSubmit={check}>
+      <form noValidate onSubmit={check}>
         <p className="small">
           You are taking {unitsPlain(v!)} USDC out of your Goal pot{g && !passed ? ` before ${longDay(g.by)}` : ""}. Answer these, then confirm the move with your passkey on your split page.
         </p>
@@ -574,41 +589,42 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
             <input className="input" autoComplete="off" placeholder="Your answer" value={as[i]} onChange={(e) => setAs((a) => a.map((y, k) => (k === i ? e.target.value : y)))} autoFocus={i === 0} />
           </label>
         ))}
-        <span className="mo-fe" role="alert">
+        <span className="fe" role="alert">
           {err}
         </span>
-        <div className="mo-btns">
-          <button className="btn btn-text" type="button" onClick={x.onClose}>
+        <div className="nv-btns">
+          <button className="btn btn-text sl" type="button" onClick={x.onClose}>
             Cancel
           </button>
-          <button className="btn btn-green" type="submit" disabled={busy}>
+          <button className="btn btn-green sl" type="submit" disabled={busy}>
             Check answers
           </button>
         </div>
-        <p className="mo-fine right">
+        <p className="nv-fine right">
           {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine)} {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine) === 1 ? "try" : "tries"} left before this sheet pauses early moves for 24 hours.
         </p>
       </form>
     );
 
   return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={next}>
+    <form noValidate onSubmit={next}>
       {qs && (
-        <p className="flex items-start gap-2 small">
-          <Icon id="i-unlock" className="ic-sm" />
+        <p className="gm-note">
+          <Ic id="i-unlock" />
           <span>
             Flexible savings: moving money out{g && !passed ? ` before ${longDay(g.by)}` : " of your Goal pot"} from here asks your security questions first, a pause to think twice in this browser. Your passkey is what protects the money, and the Split page can move it too.
           </span>
         </p>
       )}
-      <AmountLine id="m-amt" after="USDC" value={amt} onChange={setAmt} label="Amount in USDC" describedBy="m-help e-mamt" />
-      <span className="small muted num text-center" id="m-help">
+      <AmountLine id="m-amt" after="USDC" value={amt} onChange={setAmt} label="Amount in USDC" describedBy="m-help e-mamt" >
+      <span className="ah-sub num" id="m-help">
         {vK !== null && <>About <N kobo={vK} />, </>}from your Goal pot of {unitsPlain(pot)} USDC
       </span>
-      <span className="mo-fe text-center" id="e-mamt" role="alert">
+      <span className="fe" id="e-mamt" role="alert">
         {err}
       </span>
-      <div className="flex justify-center gap-2">
+      </AmountLine>
+      <div className="qchips">
         {(
           [
             [25, "25%"],
@@ -616,13 +632,13 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
             [100, "All"],
           ] as const
         ).map(([p, l]) => (
-          <button key={p} type="button" className="mo-chip" onClick={() => setAmt(unitsPlain((pot * BigInt(p)) / BigInt(100)))}>
+          <button key={p} type="button" className="dchip sl" onClick={() => setAmt(unitsPlain((pot * BigInt(p)) / BigInt(100)))}>
             {l}
           </button>
         ))}
       </div>
       {ok && up !== null && vK !== null && g && (
-        <p className="small num" aria-live="polite">
+        <p className="mo-out num" aria-live="polite">
           {/* Three roundings (the move, the pot before and after it) can differ by a kobo with no change in the goal's
               need, so only a larger gap means something extra is held back (adversary d20). */}
           {vK - up > BigInt(1) && shorter.length > 0 ? (
@@ -643,15 +659,15 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
           )}
         </p>
       )}
-      <div className="mo-btns">
-        <button className="btn btn-text" type="button" onClick={x.onClose}>
+      <div className="nv-btns">
+        <button className="btn btn-text sl" type="button" onClick={x.onClose}>
           Cancel
         </button>
-        <button className="btn btn-green" type="submit">
+        <button className="btn btn-green sl" type="submit">
           Move
         </button>
       </div>
-      <p className="mo-fine right">You confirm it with your passkey on your split page, where the move is filled in.</p>
+      <p className="nv-fine right">You confirm it with your passkey on your split page, where the move is filled in.</p>
     </form>
   );
 }
@@ -673,25 +689,28 @@ function SourceForm(x: Common & { payer: Payer }) {
   };
   const cur = x.plans.sources[p.from];
   return (
-    <div className="flex flex-col gap-4">
-      <p className="num">
+    <div>
+      <p className="for-sum num">
         <b>{unitsText(p.yearUnits)} USDC</b> received in {x.today.slice(0, 4)}
       </p>
-      <div className="field">
-        <span id="ty-l">Kind of income</span>
-        <Chips labelledBy="ty-l" value={kind} options={(Object.keys(TYPE) as Kind[]).map((k) => [k, TYPE[k]])} onChange={setKind} />
+      <div className="tf-group">
+        <div className="tf tf-row">
+          <span className="tf-k" id="ty-l">Kind of income</span>
+          <span className="tf-v" />
+          <Chips cls="due" labelledBy="ty-l" value={kind} options={(Object.keys(TYPE) as Kind[]).map((k) => [k, TYPE[k]])} onChange={setKind} />
+        </div>
       </div>
-      <p className="mo-fine">Regular is what you can count on most months, like a retainer or a salary. Projects and prizes are one-off, so Caracal leaves them out of your regular income.</p>
+      <p className="nv-fine">Regular is what you can count on most months, like a retainer or a salary. Projects and prizes are one-off, so Caracal leaves them out of your regular income.</p>
       {err && <p className="msg msg-bad">{err}</p>}
-      <div className="mo-btns split">
+      <div className="nv-btns split">
         {p.kind === "regular" ? (
-          <button className={`btn btn-text ${p.ended ? "" : "mo-danger"}`} type="button" onClick={() => put(p.ended ? { kind: "regular" } : { kind: "regular", ended: true }, p.ended ? "Marked as paying again." : "Marked as ended.")}>
+          <button className={`btn btn-text sl ${p.ended ? "" : "danger"}`} type="button" onClick={() => put(p.ended ? { kind: "regular" } : { kind: "regular", ended: true }, p.ended ? "Marked as paying again." : "Marked as ended.")}>
             {p.ended ? "They're paying again" : "Mark as ended"}
           </button>
         ) : (
           <span />
         )}
-        <button className="btn btn-green" type="button" onClick={() => put({ ...(cur ?? {}), kind, ...(kind === "regular" ? {} : { ended: undefined }) }, "Saved.")}>
+        <button className="btn btn-green sl" type="button" onClick={() => put({ ...(cur ?? {}), kind, ...(kind === "regular" ? {} : { ended: undefined }) }, "Saved.")}>
           Save
         </button>
       </div>
@@ -704,29 +723,29 @@ function SourceForm(x: Common & { payer: Payer }) {
 function PayDetail({ pay: p, onClose }: { pay: Pay; onClose: () => void }) {
   const spend = p.units - p.taxUnits - p.goalUnits;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <span className="mo-lic green">{payerInitials(p.from)}</span>
-        <span className="mo-lt">
+    <>
+      <div className="dt-head">
+        <span className="lic shp-cookie c-green who-ic">{payerInitials(p.from)}</span>
+        <span className="lt">
           <b id="pay-h">
             {p.from.slice(0, 4)}…{p.from.slice(-4)}
           </b>
           <span>{p.invoiceRef ? `Invoice ${p.invoiceRef}` : "Paid into your split"}</span>
         </span>
-        <span className="chip">Paid</span>
-        <button className="sheet-x" type="button" aria-label="Close" onClick={onClose}>
-          <Icon id="i-x" className="ic-sm" />
+        <span className="stchip st-paid">Paid</span>
+        <button className="ib sl dt-x" type="button" aria-label="Close" onClick={onClose}>
+          <Ic id="i-x" />
         </button>
       </div>
-      <div className="mo-dt-amt num">
+      <div className="dt-amt num">
         {unitsText(p.units)}
         <small>USDC</small>
       </div>
-      <p className="small num">
+      <p className="dt-ngn num">
         {p.kobo !== null && p.rate ? (
           <>
             <N kobo={p.kobo} /> on {shortDay(p.date)} at <R rate={p.rate.rate} /> per USD,{" "}
-            <a className="link" href="https://www.cbn.gov.ng/rates/ExchRateByCurrency.html" target="_blank" rel="noopener noreferrer">
+            <a className="lnkx" href="https://www.cbn.gov.ng/rates/ExchRateByCurrency.html" target="_blank" rel="noopener noreferrer">
               CBN official rate
             </a>
             {p.rate.day !== p.date ? ` of ${shortDay(p.rate.day)}, the latest CBN published on or before that day` : ""}
@@ -741,40 +760,44 @@ function PayDetail({ pay: p, onClose }: { pay: Pay; onClose: () => void }) {
           "No CBN rate was published within 10 days before this payment, so it has no naira value here."
         )}
       </p>
-      <dl className="flex flex-col gap-1 small">
-        <div className="flex justify-between gap-3">
-          <dt className="muted">Received</dt>
+      <dl className="dt-facts">
+        <div>
+          <dt>Received</dt>
           <dd>{longDay(p.date)}</dd>
         </div>
         {p.invoiceRef && (
-          <div className="flex justify-between gap-3">
-            <dt className="muted">Invoice</dt>
+          <div>
+            <dt>Invoice</dt>
             <dd>{p.invoiceRef}</dd>
           </div>
         )}
-        <div className="flex justify-between gap-3">
-          <dt className="muted">From</dt>
+        <div>
+          <dt>From</dt>
           <dd className="addr">{p.from}</dd>
         </div>
       </dl>
-      <h3 className="h3">Split as it arrived</h3>
-      <ul className="flex flex-col gap-1 small num">
+      <h3 className="dt-h">Split as it arrived</h3>
+      <ul className="dt-split num">
         {(
           [
-            ["Tax", p.taxUnits],
-            ["Goal", p.goalUnits],
-            ["Spend", spend],
+            ["Tax", p.taxUnits, "d-tax"],
+            ["Goal", p.goalUnits, "d-goal"],
+            ["Spend", spend, "d-spend"],
           ] as const
-        ).map(([n, v]) => (
-          <li key={n} className="flex justify-between">
+        ).map(([n, v, c]) => (
+          <li key={n}>
+            <i className={c} />
             {n}
             <b>{unitsText(v)} USDC</b>
           </li>
         ))}
       </ul>
-      <a className="link" href={explorerLink("tx", p.txHash)} target="_blank" rel="noopener noreferrer">
-        See the payment on Stellar Expert
-      </a>
-    </div>
+      <div className="dt-links">
+        <a className="lnk sl" href={explorerLink("tx", p.txHash)} target="_blank" rel="noopener noreferrer">
+          See the payment on Stellar Expert
+          <Ic id="i-out" />
+        </a>
+      </div>
+    </>
   );
 }

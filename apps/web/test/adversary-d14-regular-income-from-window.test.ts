@@ -70,8 +70,8 @@ function tab(complete: boolean) {
 
 const cls = (e: El, c: string) => typeof e.props.className === "string" && e.props.className.split(" ").includes(c);
 /** The hero's regular-income line, if the tab draws one. */
-const regularStat = (n: unknown) => find(n, (x) => cls(x, "mo-stat") && /regular clients/.test(text(x)));
-const answer = (n: unknown) => find(n, (x) => cls(x, "mo-answer"));
+const regularStat = (n: unknown) => find(n, (x) => cls(x, "iv-stat") && /regular clients/.test(text(x)));
+const answer = (n: unknown) => find(n, (x) => cls(x, "ms-answer"));
 
 describe("adversary d14: regular income is not 'none' when the list cannot see the regular client", () => {
   it("control: the whole history is read (complete), Alice never paid, so 0.00 a month from regular clients is true", () => {

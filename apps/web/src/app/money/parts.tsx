@@ -36,25 +36,23 @@ export function Big({ text, naira = false }: { text: string; naira?: boolean }) 
   );
 }
 
-/** One card of the stack: a one-line head that opens to its list. One open at a time. */
-export function StackCard(p: { id: string; open: string | null; onToggle: (id: string) => void; icon: IconId; name: ReactNode; sub: ReactNode; amt: ReactNode; children: ReactNode }) {
+/** One card of the stack: a one-line head that opens to its list. One open at a time. `cls` is the card's tint and `shape` the M3 shape behind its icon. */
+export function StackCard(p: { id: string; open: string | null; onToggle: (id: string) => void; icon: IconId; name: ReactNode; sub: ReactNode; amt: ReactNode; children: ReactNode; cls?: string; shape?: string }) {
   const on = p.open === p.id;
   return (
-    <section className="ms-card" data-open={on} aria-labelledby={`msh-${p.id}`}>
-      <button className="ms-head" type="button" id={`msh-${p.id}`} aria-expanded={on} aria-controls={`msb-${p.id}`} onClick={() => p.onToggle(p.id)}>
-        <span className="ms-ic" aria-hidden="true">
-          <Icon id={p.icon} className="ic-sm" />
+    <section className={`ms-card ${p.cls ?? ""}`.trim()} data-open={on} aria-labelledby={`msh-${p.id}`}>
+      <button className="ms-head sl" type="button" id={`msh-${p.id}`} aria-expanded={on} aria-controls={`msb-${p.id}`} onClick={() => p.onToggle(p.id)}>
+        <span className={`ms-ic ${p.shape ?? ""}`.trim()} aria-hidden="true">
+          <Icon id={p.icon} className="i-sm" />
         </span>
-        <span className="mo-lt">
+        <span className="lt">
           <b>{p.name}</b>
-          <span>{p.sub}</span>
+          <span className="ms-sub">{p.sub}</span>
         </span>
         <span className="ms-amt num">{p.amt}</span>
       </button>
       <div className="ms-body" id={`msb-${p.id}`}>
-        <div>
-          <div className="ms-in">{p.children}</div>
-        </div>
+        <div>{p.children}</div>
       </div>
     </section>
   );
@@ -63,24 +61,24 @@ export function StackCard(p: { id: string; open: string | null; onToggle: (id: s
 export function SecH({ id, title, count, act }: { id: string; title: string; count?: number; act?: ReactNode }) {
   return (
     <div className="mo-sec-h">
-      <h2 className="h2" id={id}>
-        {title}
-        {count !== undefined && <span className="mo-count num">{count}</span>}
+      <h2>
+        <span id={id}>{title}</span>
+        {count !== undefined && <span className="count num">{count}</span>}
       </h2>
       {act}
     </div>
   );
 }
 
-/** A centred message (empty or failed). */
+/** A centred message (empty or failed), as the design's msg(): a shape, a heading, a line and an optional action. */
 export function Msg({ icon, h, p, act }: { icon: IconId; h: string; p: string; act?: ReactNode }) {
   return (
-    <div className="mo-msg">
-      <span className="mo-msg-ic" aria-hidden="true">
-        <Icon id={icon} className="ic" />
+    <div className="iv-msg">
+      <span className={icon === "i-alert" ? "fail-shape" : "done-shape soft"} aria-hidden="true">
+        <Icon id={icon} className="i" />
       </span>
-      <h2 className="h3">{h}</h2>
-      <p className="small muted">{p}</p>
+      <h2>{h}</h2>
+      <p>{p}</p>
       {act}
     </div>
   );
@@ -92,9 +90,9 @@ export function SkList({ n = 3 }: { n?: number }) {
       <ul className="list" aria-busy="true">
         {Array.from({ length: n }, (_, k) => (
           <li key={k}>
-            <span className="mo-li">
-              <span className="mo-lic sk" />
-              <span className="mo-lt">
+            <span className="li mo-li">
+              <span className="lic sk-c" />
+              <span className="lt">
                 <b>
                   <span className="sk" style={{ width: "55%" }}>
                     .
@@ -105,6 +103,13 @@ export function SkList({ n = 3 }: { n?: number }) {
                     .
                   </span>
                 </span>
+              </span>
+              <span className="mo-end">
+                <b>
+                  <span className="sk" style={{ width: 70 }}>
+                    .
+                  </span>
+                </b>
               </span>
             </span>
           </li>
@@ -118,10 +123,10 @@ export function SkList({ n = 3 }: { n?: number }) {
 }
 
 /** A radio group of chips, arrow keys move inside it. */
-export function Chips<T extends string>({ label, value, options, onChange, labelledBy }: { label?: string; labelledBy?: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+export function Chips<T extends string>({ label, value, options, onChange, labelledBy, cls = "qchips" }: { label?: string; labelledBy?: string; value: T; options: [T, string][]; onChange: (v: T) => void; cls?: string }) {
   return (
     <div
-      className="mo-chips"
+      className={cls}
       role="radiogroup"
       aria-label={label}
       aria-labelledby={labelledBy}
@@ -137,7 +142,7 @@ export function Chips<T extends string>({ label, value, options, onChange, label
       }}
     >
       {options.map(([k, l]) => (
-        <button key={k} type="button" role="radio" className="mo-chip" data-v={k} aria-checked={k === value} tabIndex={k === value ? 0 : -1} onClick={() => onChange(k)}>
+        <button key={k} type="button" role="radio" className="dchip sl" data-v={k} aria-checked={k === value} tabIndex={k === value ? 0 : -1} onClick={() => onChange(k)}>
           {l}
         </button>
       ))}

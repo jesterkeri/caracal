@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icons";
+import { Ic } from "@/components/design/parts";
 import { Amt } from "@/components/ui";
 import { koboText, monthName, ordinal, shortDay, unitsText } from "@/lib/money/format";
 import { regularMonthly, yearKobo, yearMonths, payerInitials, monthBack, monthKey, lagosDayOf, monthRead, readsWholeFrom, type Pay, type Payer } from "@/lib/money/derive";
@@ -88,9 +89,10 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   };
 
   const hero = (
-    <section className="card-hero mo-hero" aria-label="Summary">
-      <span className="mo-k">{blind ? `Earned since ${blind}` : `Earned in ${year}`}</span>
-      <span className="mo-big num">
+    <section className="iv-hero-wrap" aria-label="Summary">
+     <div className="iv-hero mo-hero" id="hero">
+      <span className="iv-k">{blind ? `Earned since ${blind}` : `Earned in ${year}`}</span>
+      <span className="iv-big num">
         <Amt
           ngn={
             yk.unvalued > 0 ? (
@@ -110,7 +112,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           }
         />
       </span>
-      <span className="mo-sub num">
+      <span className="iv-sub num">
         {empty ? (
           blind ? `Nothing since ${blind}` : "Nothing received yet"
         ) : (
@@ -129,8 +131,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           />
         )}
       </span>
-      <span className="mo-row">
-        <span className="mo-stat">
+      <span className="iv-row">
+        <span className="iv-stat">
           {rate ? (
             <Amt
               ngn={
@@ -156,17 +158,18 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
       </span>
       {/* Why, as the payment's sheet says it: the list unread, a day it holds with no single rate, or no rate near the payment (adversary d29, d34). */}
       {yk.unvalued > 0 && (
-        <p className="mo-sub">
+        <p className="iv-sub">
           {yk.unvalued} of them could not be valued in naira:{" "}
           {whyUnvalued(yk)}
         </p>
       )}
-      {!x.complete && <p className="mo-sub">Caracal can read payments from {shortDay(lagosDayOf(x.coverageFrom))} on. Earlier ones need a payment indexer.</p>}
+      {!x.complete && <p className="iv-sub">Caracal can read payments from {shortDay(lagosDayOf(x.coverageFrom))} on. Earlier ones need a payment indexer.</p>}
+     </div>
     </section>
   );
 
   const chart = empty ? (
-    <section className="card">
+    <section className="mo-card">
       {blind ? (
         <Msg icon="i-chart" h={`Nothing in since ${blind}`} p="Earlier payments cannot be read yet. New ones show up here month by month." />
       ) : (
@@ -174,28 +177,40 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
       )}
     </section>
   ) : (
-    <section className="card" aria-labelledby="ch-h">
+    <section className="mo-card" aria-labelledby="ch-h">
       <div className="mo-card-h">
-        <h2 className="h2" id="ch-h">
-          By month
-        </h2>
+        <h2 id="ch-h">By month</h2>
         <span className="chip">{year}</span>
       </div>
-      <div className="mo-chart-pad">
-        <div className="mo-bars" role="img" aria-label={`USDC received per month in ${year}: ${months.map((m) => `${monthName(Number(m.key.slice(5)) - 1).slice(0, 3)} ${barWords(m, "")}`).join(", ")}`}>
-          {months.map((m, i) => {
-            const last = i === months.length - 1;
-            // A month Caracal could not read draws no bar: its payments are unknown, not 0 (adversary d31).
-            const h = readOf(m) === "none" ? 0 : max > ZERO ? Math.max(6, Number((m.units * BigInt(100)) / max)) : 6;
-            const mo = monthName(Number(m.key.slice(5)) - 1).slice(0, 3);
-            return (
-              <div key={m.key} className={`mo-bar ${last ? "now" : ""} ${prizeMonth(m.key) ? "prize" : ""}`} style={{ "--h": `${h}%` } as React.CSSProperties} title={last ? undefined : `${mo}: ${barWords(m, " USDC")}${prizeMonth(m.key) ? ", with a prize or bounty" : ""}`}>
-                {last && <span className="mo-bar-tag num">{unitsText(m.units)}</span>}
-                <span className="mo-bar-l">{mo}</span>
+      <div className="bars grow" role="img" aria-label={`USDC received per month in ${year}: ${months.map((m) => `${monthName(Number(m.key.slice(5)) - 1).slice(0, 3)} ${barWords(m, "")}`).join(", ")}`}>
+        {months.map((m, i) => {
+          const last = i === months.length - 1;
+          // A month Caracal could not read draws no bar: its payments are unknown, not 0 (adversary d31).
+          const h = readOf(m) === "none" ? 0 : max > ZERO ? Math.max(22, Number((m.units * BigInt(100)) / max)) : 22;
+          const mo = monthName(Number(m.key.slice(5)) - 1).slice(0, 3);
+          const prize = prizeMonth(m.key);
+          return (
+            <div key={m.key} className={`bar-col ${last ? "" : "past-col"}`} style={{ "--h": `${h}%`, "--i": i } as React.CSSProperties} tabIndex={last ? undefined : 0} data-tip={last ? undefined : `${mo}: ${barWords(m, " USDC")}${prize ? ", with a prize or bounty" : ""}`}>
+              <div className={`bar ${last ? "now" : "past"} ${prize ? "prize" : ""}`}>
+                <span className="bar-lbl">
+                  <span className="l1">{mo.slice(0, 1)}</span>
+                  <span className="l3">{mo}</span>
+                </span>
               </div>
-            );
-          })}
-        </div>
+              {last && (
+                <>
+                  <span className="bar-stem" aria-hidden="true" />
+                  <span className="bar-tag num">
+                    <span className="disc disc-green">
+                      <Ic id="i-ne" />
+                    </span>
+                    {unitsText(m.units)}
+                  </span>
+                </>
+              )}
+            </div>
+          );
+        })}
       </div>
       {months.some((m) => prizeMonth(m.key)) && (
         <p className="mo-note mo-legend">
@@ -244,7 +259,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const why = (d: (typeof ds)[number]) => (d.b === ZERO ? `${who(d.p)} paid nothing` : d.a === ZERO ? `${who(d.p)} paid this month` : `${who(d.p)} paid ${d.d < ZERO ? "less" : "more"}`);
   // Who changed against last month is said only when last month was read whole (adversary d16), as the headline is.
   const lead = !prevKnown ? "Earlier payments cannot be read yet" : ds.length ? why(ch < ZERO ? ds[0]! : ds[ds.length - 1]!) : `Same as ${monthName(PREV)}`;
-  const signed = (v: bigint) => <span className={v < ZERO ? "mo-neg" : "mo-pos"}>{`${v < ZERO ? "−" : "+"}${unitsText(v < ZERO ? -v : v)}`}</span>;
+  const signed = (v: bigint) => <span className={v < ZERO ? "neg" : "pos"}>{`${v < ZERO ? "−" : "+"}${unitsText(v < ZERO ? -v : v)}`}</span>;
   const watch = watchOf(
     x.payers.map((p) => ({ ...p, okd: x.okd(p.from) === nowK ? nowK : undefined })),
     x.today,
@@ -282,15 +297,18 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
             const tag = p.ended ? "Ended" : watch?.p.from === p.from ? (watch.stopped ? "Stopped?" : "Late") : null;
             return (
               <li key={p.from}>
-                <button className="mo-li" type="button" onClick={() => x.onSource(p)}>
-                  <span className={`mo-lic ${t === "regular" ? "green" : t === "prize" ? "brown" : ""}`}>{t === "prize" ? <Icon id="i-trophy" className="ic-sm" /> : payerInitials(p.from)}</span>
-                  <span className="mo-lt">
+                <button className="li mo-li sl" type="button" onClick={() => x.onSource(p)}>
+                  <span className={`lic ${t === "regular" ? "t-green who-ic" : t === "prize" ? "t-brown" : "t-ink who-ic"}`}>{t === "prize" ? <Ic id="i-trophy" /> : payerInitials(p.from)}</span>
+                  <span className="lt">
                     <b className="addr">{p.from}</b>
                     <span>{sub}</span>
                   </span>
                   <span className="mo-end">
                     <b className="num">{unitsText(p.yearUnits)}</b>
                     {tag ? <span className="mo-soon loss">{tag}</span> : <small>{yearKnown ? `in ${year}` : `since ${shortDay(readFrom)}`}</small>}
+                  </span>
+                  <span className="mo-chev" aria-hidden="true">
+                    <Ic id="i-chev" />
                   </span>
                 </button>
               </li>
@@ -305,6 +323,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
     <div className="mo-stack">
       <StackCard
         id="changed"
+        cls="ms-subs"
+        shape="shp-clover"
         open={open}
         onToggle={toggle}
         icon="i-chart"
@@ -314,7 +334,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           <>
             {prevKnown ? (
               <>
-                <span className={`ms-big ${ch < ZERO ? "mo-neg" : ""}`}>{`${ch < ZERO ? "−" : "+"}${unitsText(ch < ZERO ? -ch : ch)}`}</span>
+                <span className={`ms-big ${ch < ZERO ? "neg" : ""}`}>{`${ch < ZERO ? "−" : "+"}${unitsText(ch < ZERO ? -ch : ch)}`}</span>
                 <small>USDC vs {monthName(PREV).slice(0, 3)}</small>
               </>
             ) : (
@@ -329,9 +349,9 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         <ul className="list">
           {ds.map((d) => (
             <li key={d.p.from}>
-              <div className="mo-li">
-                <span className="mo-lic">{payerInitials(d.p.from)}</span>
-                <span className="mo-lt">
+              <div className="li mo-li">
+                <span className={`lic ${d.p.kind === "prize" ? "t-brown" : d.p.kind === "regular" ? "t-green who-ic" : "t-ink who-ic"}`}>{d.p.kind === "prize" ? <Ic id="i-trophy" /> : payerInitials(d.p.from)}</span>
+                <span className="lt">
                   <b className="addr">{d.p.from}</b>
                   <span>
                     {prevKnown ? `${monthName(PREV).slice(0, 3)} ${unitsText(d.a)}, ` : ""}
@@ -346,11 +366,11 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           ))}
 {yearKnown && (
           <li>
-            <div className="mo-li">
-              <span className="mo-lic">
-                <Icon id="i-chart" className="ic-sm" />
+            <div className="li mo-li">
+              <span className="lic t-mute">
+                <Ic id="i-chart" />
               </span>
-              <span className="mo-lt">
+              <span className="lt">
                 <b>Your average month</b>
                 <span>
                   {unitsText(avg)} USDC so far in {year}
@@ -372,6 +392,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
 
       <StackCard
         id="sources"
+        cls="ms-bills"
+        shape="shp-cookie"
         open={open}
         onToggle={toggle}
         icon="i-people"
@@ -386,19 +408,19 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
       >
         {watch && (
           <div className="mo-alert" role="status">
-            <span className="mo-lic">
-              <Icon id={watch.stopped ? "i-alert" : "i-cal"} className="ic-sm" />
+            <span className="lic t-red">
+              <Ic id={watch.stopped ? "i-alert" : "i-cal"} />
             </span>
-            <div className="mo-lt">
+            <div className="fx-tx">
               <b>{watch.stopped ? `${who(watch.p)} has not paid since ${monthName(Number((watch.p.lastMonth ?? nowK).slice(5)) - 1)}` : `${who(watch.p)} usually pays by the ${ordinal(watch.p.day)}`}</b>
               <span>
                 {watch.stopped ? `Without them, your regular income is about ${unitsText(regularMonthly(x.payers, watch.p.from))} USDC a month, down from ${unitsText(reg)} USDC.` : "Nothing has arrived from them this month yet."}
               </span>
-              <div className="mo-acts">
-                <button className="btn btn-secondary btn-sm" type="button" onClick={() => x.onWatch("okd", watch.p)}>
+              <div className="fx-acts">
+                <button className="btn btn-sm btn-outline sl" type="button" onClick={() => x.onWatch("okd", watch.p)}>
                   {watch.stopped ? "Still a client" : "It's on its way"}
                 </button>
-                <button className="btn btn-green btn-sm" type="button" onClick={() => x.onWatch("end", watch.p)}>
+                <button className="btn btn-green btn-sm sl" type="button" onClick={() => x.onWatch("end", watch.p)}>
                   {watch.stopped ? "Mark as ended" : "They've stopped"}
                 </button>
               </div>
@@ -413,6 +435,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
 
       <StackCard
         id="runway"
+        cls="ms-outs"
+        shape="shp-sunny"
         open={open}
         onToggle={toggle}
         icon="i-wallet"
@@ -437,16 +461,16 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         ) : need !== null && potsK !== null && rate ? (
           <>
             <div className="mo-rcpt num" role="table" aria-label="How long your money lasts">
-              <div className="mo-rr" role="row">
-                <span className="mo-lt" role="cell">
+              <div className="rr" role="row">
+                <span className="lt" role="cell">
                   <b>Spend pot{runGoal ? " and goal" : ""}</b>
                 </span>
                 <span className="v" role="cell">
                   <N kobo={potsK} />
                 </span>
               </div>
-              <div className="mo-rr" role="row">
-                <span className="mo-lt" role="cell">
+              <div className="rr" role="row">
+                <span className="lt" role="cell">
                   <b>Bills and subscriptions</b>
                   <span>Each month</span>
                 </span>
@@ -454,8 +478,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
                   <N kobo={need} />
                 </span>
               </div>
-              <div className="mo-rr mo-rt" role="row">
-                <span className="mo-lt" role="cell">
+              <div className="rr rt" role="row">
+                <span className="lt" role="cell">
                   <b>Lasts about</b>
                 </span>
                 <span className="v" role="cell">
@@ -463,13 +487,13 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
                 </span>
               </div>
             </div>
-            <div className="mo-q">
+            <div className="ms-q">
               <span>Count your goal savings too</span>
               <Chips label="Count your goal savings" value={runGoal ? "yes" : "no"} options={[["no", "No"], ["yes", "Yes"]]} onChange={(v) => setRunGoal(v === "yes")} />
             </div>
             <h3 className="mo-grp-h">What if a regular client stopped?</h3>
             <Chips label="Which client stops" value={stopped ? whatIf : ""} options={[["", "Neither"], ...regs.map((p): [string, string] => [p.from, who(p)])]} onChange={setWhatIf} />
-            <p className="mo-answer num">
+            <p className="ms-answer num">
               {x.complete ? "" : `Counting only clients${seenSince}: `}
               {stopped ? `${x.complete ? "Without" : "without"} ${who(stopped)}, your regular income is about ` : `${x.complete ? "Your" : "your"} regular income is about `}
               <b>{unitsText(left)} USDC</b> a month. {covers ? `That covers your bills and subscriptions ${(Number(coverTenths) / 10).toFixed(1)} times.` : `That covers ${coverPct}% of your bills and subscriptions.`}
@@ -488,19 +512,22 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
     <section className="mo-sec" aria-labelledby="py-h">
       <SecH id="py-h" title="Latest payments" />
       <ul className="list">
-        {latest.map((p) => (
+        {latest.map((p, k) => (
           <li key={p.id}>
-            <button className="mo-li" type="button" onClick={() => x.onPayment(p)}>
-              <span className="mo-lic green">{payerInitials(p.from)}</span>
-              <span className="mo-lt">
+            <button className="li mo-li sl" type="button" onClick={() => x.onPayment(p)}>
+              <span className={`lic ${["shp-cookie", "shp-clover", "shp-sunny", "shp-flower"][k % 4]} c-green who-ic`}>{payerInitials(p.from)}</span>
+              <span className="lt">
                 <b>{p.invoiceRef}</b>
                 <span>{shortDay(p.date)}</span>
               </span>
               <span className="mo-end">
-                <b className="num mo-pos">
+                <b className="num pos">
                   +{p.kobo !== null ? <Amt ngn={<N kobo={p.kobo} />} usdc={unitsText(p.units)} /> : unitsText(p.units)}
                 </b>
                 <small className="num">{p.kobo !== null ? <Amt swap ngn={<N kobo={p.kobo} />} usdc={<U units={p.units} />} /> : "USDC"}</small>
+              </span>
+              <span className="mo-chev" aria-hidden="true">
+                <Ic id="i-chev" />
               </span>
             </button>
           </li>

@@ -6,7 +6,10 @@
 // fails says so, with Try again, and nothing on the page is guessed.
 
 import { useMemo, useState } from "react";
-import "./money.css";
+import "@/styles/design/profile.css";
+import "@/styles/design/invoices.css";
+import "@/styles/design/money.css";
+import "@/styles/design/bridge-money.css";
 import { Loader, useToast } from "@/components/ui";
 import { goalThisMonth, lagosDayOf, lagosToday, monthKey, payersOf, paysOf, readsWholeFrom, type Payer } from "@/lib/money/derive";
 import { shortDay } from "@/lib/money/format";
@@ -20,6 +23,7 @@ import { SavingsTab } from "./savings-tab";
 import { SpendingTab } from "./spending-tab";
 import { MoneySheets, type Open } from "./sheets";
 import { Msg, SkList } from "./parts";
+import { MoneyCat, MoneyPaws } from "@/components/design/money-parts";
 
 type Sec = "earnings" | "savings" | "spending";
 const SECS: [Sec, string][] = [
@@ -206,32 +210,43 @@ export default function MoneyPage() {
 
   // No tabs over a message about plans that cannot be read: they would change nothing (a d8 suspicion).
   const showTabs = ready && plans.ok && body !== null && pots !== null;
+  const at = SECS.findIndex(([s]) => s === sec);
   return (
-    <main className="page mo-page">
-      <h1 className="h1">Money</h1>
-      {showTabs && (
-        <div
-          className="mo-tabs"
-          role="tablist"
-          aria-label="Money"
-          onKeyDown={(e) => {
-            const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-            if (!d) return;
-            e.preventDefault();
-            const i = SECS.findIndex(([s]) => s === sec);
-            go(SECS[(i + d + 3) % 3]![0], true);
-          }}
-        >
-          <span className="mo-ind" aria-hidden="true" style={{ transform: `translateX(${SECS.findIndex(([s]) => s === sec) * 100}%)` }} />
-          {SECS.map(([s, l]) => (
-            <button key={s} type="button" className="mo-tab" role="tab" id={`tab-${s}`} aria-controls="mo-panel" aria-selected={s === sec} tabIndex={s === sec ? 0 : -1} onClick={() => go(s)}>
-              {l}
-            </button>
-          ))}
+    <main className="main" id="main" tabIndex={-1}>
+      <div className="page-head">
+        <div>
+          <h1 id="title">Money</h1>
         </div>
-      )}
-      <div id="mo-panel" className="mo-panel" role={showTabs ? "tabpanel" : undefined} aria-labelledby={showTabs ? `tab-${sec}` : undefined}>
-        {body}
+      </div>
+      <div className="mo">
+        <div className="mo-tabwrap a-in" id="tabwrap">
+          <MoneyCat />
+          {showTabs && (
+            <div
+              className="iv-filters mo-tabs"
+              role="tablist"
+              aria-label="Money"
+              id="tabs"
+              onKeyDown={(e) => {
+                const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+                if (!d) return;
+                e.preventDefault();
+                go(SECS[(at + d + 3) % 3]![0], true);
+              }}
+            >
+              <span className="fc-ind" aria-hidden="true" style={{ left: 3, width: "calc((100% - 6px) / 3)", transform: `translateX(${at * 100}%)` }} />
+              {SECS.map(([s, l]) => (
+                <button key={s} type="button" className="fchip sl" role="tab" id={`tab-${s}`} aria-controls="panel" aria-selected={s === sec} tabIndex={s === sec ? 0 : -1} onClick={() => go(s)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+          <MoneyPaws />
+        </div>
+        <div id="panel" className="mo-panel a-in" role={showTabs ? "tabpanel" : undefined} aria-labelledby={showTabs ? `tab-${sec}` : undefined} tabIndex={-1}>
+          {body}
+        </div>
       </div>
       {who.kind === "ready" && (
         <MoneySheets

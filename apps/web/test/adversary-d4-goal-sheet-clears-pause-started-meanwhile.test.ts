@@ -63,7 +63,7 @@ async function changeQuestions(onFirstDigest: (() => void) | null): Promise<{ sa
   const el = componentNamed(sheets, "GoalForm")!;
   const render = mount(el.type as (p: unknown) => unknown, el.props);
   let tree = render();
-  (find(tree, (e) => e.type === "button" && e.props.className === "link")!.props.onClick as () => void)(); // Change them
+  (find(tree, (e) => e.type === "button" && e.props.className === "gm-link sl")!.props.onClick as () => void)(); // Change them
   tree = render();
   const typed = (placeholder: string, nth: number, v: string) => {
     const inputs = [] as { props: Record<string, unknown> }[];

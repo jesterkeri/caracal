@@ -58,9 +58,9 @@ function chart(complete: boolean, coverageFrom: string) {
     onWatch: () => {},
     okd: () => undefined,
   })();
-  const bars = all(tree).find((e) => e.type === "div" && e.props.className === "mo-bars")!;
+  const bars = all(tree).find((e) => e.type === "div" && e.props.className === "bars grow")!;
   const titles = all(bars)
-    .map((e) => e.props.title)
+    .map((e) => e.props["data-tip"])
     .filter((t): t is string => typeof t === "string");
   return { label: String(bars.props["aria-label"]), titles };
 }

@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icons";
+import { Ic } from "@/components/design/parts";
 import { Amt } from "@/components/ui";
 import { koboText, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
@@ -69,27 +70,30 @@ export function SpendingTab(x: SpendingProps) {
   const s = x.safe;
   const hero =
     x.spendUnits === null || !r || !s ? (
-      <section className="mo-hero mo-hero-spend" aria-label="Summary">
-        <span className="mo-k">Safe to spend</span>
-        <span className="mo-big mo-na">{x.spendUnits !== null && r && x.taxWait ? (x.taxOnHold ? "On hold" : "Needs a tax estimate") : "Not loaded"}</span>
-        <span className="mo-sub">{x.spendUnits === null ? "Your balances could not be read just now." : !r ? noRateText(x.rateUnclear) : (x.taxWait ?? "")}</span>
+      <section className="iv-hero-wrap" aria-label="Summary">
+      <div className="iv-hero mo-hero spend" id="hero">
+        <span className="iv-k">Safe to spend</span>
+        <span className="iv-big iv-na">{x.spendUnits !== null && r && x.taxWait ? (x.taxOnHold ? "On hold" : "Needs a tax estimate") : "Not loaded"}</span>
+        <span className="iv-sub">{x.spendUnits === null ? "Your balances could not be read just now." : !r ? noRateText(x.rateUnclear) : (x.taxWait ?? "")}</span>
         {/* Cash out never waits on Safe to spend: /cashout reads its own balance (adversary d27). */}
         <div className="mo-acts">
           {x.spendUnits !== null && r && x.taxWait && !x.taxOnHold && (
-            <a className="btn btn-secondary btn-sm" href="/tax">
+            <a className="btn btn-outline btn-sm sl" href="/tax">
               Estimate your tax
             </a>
           )}
-          <a className="btn btn-sm mo-ghost" href="/cashout">
-            <Icon id="i-cashout" className="ic-sm" />
+          <a className="btn btn-on btn-sm sl" href="/cashout">
+            <Ic id="i-cashout" />
             Cash out to naira
           </a>
         </div>
+      </div>
       </section>
     ) : (
-      <section className="mo-hero mo-hero-spend" aria-label="Summary">
-        <span className="mo-k">Safe to spend</span>
-        <span className="mo-big num">
+      <section className="iv-hero-wrap" aria-label="Summary">
+      <div className="iv-hero mo-hero spend" id="hero">
+        <span className="iv-k">Safe to spend</span>
+        <span className="iv-big num">
           <Amt
             ngn={<Big naira text={koboText(s.safeKobo)} />}
             usdc={
@@ -100,7 +104,7 @@ export function SpendingTab(x: SpendingProps) {
             }
           />
         </span>
-        <span className="mo-sub num">
+        <span className="iv-sub num">
           {empty ? (
             "Your Spend pot is empty right now"
           ) : (
@@ -119,8 +123,8 @@ export function SpendingTab(x: SpendingProps) {
             />
           )}
         </span>
-        <span className="mo-row">
-          <span className="mo-stat">
+        <span className="iv-row">
+          <span className="iv-stat">
             <b className="num">
               <Both k={billsHeld(s)} rate={r.rate} />
             </b>
@@ -128,36 +132,38 @@ export function SpendingTab(x: SpendingProps) {
           </span>
         </span>
         <div className="mo-acts">
-          <button className="btn btn-sm mo-ghost" type="button" onClick={() => x.onBill(null)}>
-            <Icon id="i-plus" className="ic-sm" />
-            Add bill
-          </button>
-          <a className="btn btn-sm mo-ghost" href="/cashout">
-            <Icon id="i-cashout" className="ic-sm" />
+          <a className="btn btn-on btn-sm sl" href="/cashout">
+            <Ic id="i-cashout" />
             Cash out to naira
           </a>
+          <button className="btn btn-ghost btn-sm sl" type="button" onClick={() => x.onBill(null)}>
+            <Ic id="i-plus" />
+            Add bill
+          </button>
         </div>
+      </div>
       </section>
     );
 
   const calc =
     r && s && x.spendUnits !== null ? (
       <section className="mo-sec mo-fold" data-open={fold} aria-labelledby="ca-h">
-        <button className="mo-fold-h" type="button" aria-expanded={fold} aria-controls="ca-body" onClick={() => setFold(!fold)}>
-          <span className="mo-lt">
+        <button className="mo-fold-h sl" type="button" aria-expanded={fold} aria-controls="ca-body" onClick={() => setFold(!fold)}>
+          <span className="lt">
             <b id="ca-h">How it&apos;s worked out</b>
             <span className="num">
               <N kobo={s.spendKobo} /> minus <N kobo={s.spendKobo - s.safeKobo} /> held back
             </span>
           </span>
-          <span className="mo-chev" aria-hidden="true">
-            <Icon id="i-chev" className="ic-sm" />
+          <span className="mo-chev fold-chev" aria-hidden="true">
+            <Ic id="i-chev" />
           </span>
         </button>
-        <div className="mo-fold-b" id="ca-body" hidden={!fold}>
+        <div className="mo-fold-b" id="ca-body">
+          <div>
           <div className="mo-rcpt num" role="table" aria-label="How Safe to spend is worked out">
-            <div className="mo-rr" role="row">
-              <span className="mo-lt" role="cell">
+            <div className="rr" role="row">
+              <span className="lt" role="cell">
                 <b>Spend pot</b>
                 <span>
                   {unitsText(x.spendUnits)} USDC at <R rate={r.rate} />
@@ -167,11 +173,11 @@ export function SpendingTab(x: SpendingProps) {
                 <Both k={s.spendKobo} rate={r.rate} units={x.spendUnits} />
               </span>
             </div>
-            <div className="mo-rh" role="row">
+            <div className="rh" role="row">
               <span role="cell">Held back</span>
             </div>
-            <div className="mo-rr" role="row">
-              <span className="mo-lt" role="cell">
+            <div className="rr" role="row">
+              <span className="lt" role="cell">
                 <b>Bills</b>
                 <span>This month&apos;s share of {bills.length}</span>
               </span>
@@ -180,8 +186,8 @@ export function SpendingTab(x: SpendingProps) {
               </span>
             </div>
             {subs.length > 0 && (
-              <div className="mo-rr" role="row">
-                <span className="mo-lt" role="cell">
+              <div className="rr" role="row">
+                <span className="lt" role="cell">
                   <b>Subscriptions</b>
                   <span>{subsLine(subs)}</span>
                 </span>
@@ -191,8 +197,8 @@ export function SpendingTab(x: SpendingProps) {
               </div>
             )}
             {s.goalGapKobo > ZERO && (
-              <div className="mo-rr" role="row">
-                <span className="mo-lt" role="cell">
+              <div className="rr" role="row">
+                <span className="lt" role="cell">
                   <b>Your goals</b>
                   <span>{unitsText(s.goalGapUnits)} USDC still to save this month</span>
                 </span>
@@ -202,8 +208,8 @@ export function SpendingTab(x: SpendingProps) {
               </div>
             )}
             {s.taxGapKobo > ZERO && x.taxSeen && (
-              <div className="mo-rr" role="row">
-                <span className="mo-lt" role="cell">
+              <div className="rr" role="row">
+                <span className="lt" role="cell">
                   <b>Tax</b>
                   <span>
                     Estimate <N kobo={x.taxSeen.totalKobo} />, pot <N kobo={s.taxPotKobo} />
@@ -214,8 +220,8 @@ export function SpendingTab(x: SpendingProps) {
                 </span>
               </div>
             )}
-            <div className="mo-rr mo-rt" role="row">
-              <span className="mo-lt" role="cell">
+            <div className="rr rt" role="row">
+              <span className="lt" role="cell">
                 <b>Safe to spend</b>
               </span>
               <span className="v" role="cell">
@@ -228,6 +234,7 @@ export function SpendingTab(x: SpendingProps) {
             {r.day !== x.today ? " (the latest CBN published)" : ""}.{" "}
             {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
           </p>
+          </div>
         </div>
       </section>
     ) : null;
@@ -256,11 +263,11 @@ export function SpendingTab(x: SpendingProps) {
       <ul className="list">
         {billsSorted.map((b, k) => (
           <li key={b.id}>
-            <button className="mo-li" type="button" onClick={() => x.onBill(b.id)}>
-              <span className={`mo-lic ${["brown", "", "green"][k % 3]}`}>
-                <Icon id="i-home" className="ic-sm" />
+            <button className="li mo-li sl" type="button" onClick={() => x.onBill(b.id)}>
+              <span className={`lic ${["t-brown", "t-ink", "t-green"][k % 3]}`}>
+                <Ic id="i-home" />
               </span>
-              <span className="mo-lt">
+              <span className="lt">
                 <b>{b.name}</b>
                 <span>{b.every === "month" ? `Due ${shortDay(billDue(b))}` : `${b.every === "year" ? "Yearly" : "Every 3 months"}, due ${shortDay(billDue(b))}`}</span>
               </span>
@@ -269,7 +276,7 @@ export function SpendingTab(x: SpendingProps) {
                 <small>a month</small>
               </span>
               <span className="mo-chev" aria-hidden="true">
-                <Icon id="i-chev" className="ic-sm" />
+                <Ic id="i-chev" />
               </span>
             </button>
           </li>
@@ -286,11 +293,11 @@ export function SpendingTab(x: SpendingProps) {
           const d = daysBetween(x.today, subDue(sb));
           return (
             <li key={sb.id}>
-              <button className="mo-li" type="button" onClick={() => x.onSub(sb.id)}>
-                <span className={`mo-lic ${sb.cur === "usd" ? "green" : "brown"}`}>
-                  <Icon id="i-repeat" className="ic-sm" />
+              <button className="li mo-li sl" type="button" onClick={() => x.onSub(sb.id)}>
+                <span className={`lic ${sb.cur === "usd" ? "t-green" : "t-brown"}`}>
+                  <Ic id="i-repeat" />
                 </span>
-                <span className="mo-lt">
+                <span className="lt">
                   <b>{sb.name}</b>
                   <span>
                     Renews {shortDay(subDue(sb))}
@@ -302,7 +309,7 @@ export function SpendingTab(x: SpendingProps) {
                   {d <= 7 ? <span className="mo-soon">{Soon(d)}</span> : <small>a {sb.every}</small>}
                 </span>
                 <span className="mo-chev" aria-hidden="true">
-                  <Icon id="i-chev" className="ic-sm" />
+                  <Ic id="i-chev" />
                 </span>
               </button>
             </li>
@@ -317,6 +324,8 @@ export function SpendingTab(x: SpendingProps) {
     <div className="mo-stack">
       <StackCard
         id="bills"
+        cls="ms-bills"
+        shape="shp-cookie"
         open={open}
         onToggle={toggle}
         icon="i-home"
@@ -325,9 +334,9 @@ export function SpendingTab(x: SpendingProps) {
           nextBill ? (
             <>
               <span className="ms-due">
-                <Icon id="i-cal" className="ic-sm" />
+                <Ic id="i-cal" />
                 {shortDay(billDue(nextBill))}
-              </span>{" "}
+              </span>
               {nextBill.name}
             </>
           ) : (
@@ -338,8 +347,8 @@ export function SpendingTab(x: SpendingProps) {
       >
         {billList}
         <div className="ms-acts">
-          <button className="btn btn-sm ms-add" type="button" onClick={() => x.onBill(null)}>
-            <Icon id="i-plus" className="ic-sm" />
+          <button className="btn btn-sm sl ms-add" type="button" onClick={() => x.onBill(null)}>
+            <Ic id="i-plus" />
             Add a bill
           </button>
         </div>
@@ -347,6 +356,8 @@ export function SpendingTab(x: SpendingProps) {
       </StackCard>
       <StackCard
         id="subs"
+        cls="ms-subs"
+        shape="shp-clover"
         open={open}
         onToggle={toggle}
         icon="i-repeat"
@@ -371,8 +382,8 @@ export function SpendingTab(x: SpendingProps) {
       >
         {subList}
         <div className="ms-acts">
-          <button className="btn btn-sm ms-add" type="button" onClick={() => x.onSub(null)}>
-            <Icon id="i-plus" className="ic-sm" />
+          <button className="btn btn-sm sl ms-add" type="button" onClick={() => x.onSub(null)}>
+            <Ic id="i-plus" />
             Add a subscription
           </button>
         </div>
