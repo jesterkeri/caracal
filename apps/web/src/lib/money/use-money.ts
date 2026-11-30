@@ -124,11 +124,12 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
   /** Saves new plans; false (and nothing changed on screen) when this browser did not keep them. */
   const savePlans = useCallback(
     (next: Plans): boolean => {
-      if (!wallet || !writePlans(browserStore, wallet, next)) return false;
+      // Never over a record this browser could not read: that is cleared only by the page's own Clear button (adversary d9).
+      if (!wallet || !plans.ok || !writePlans(browserStore, wallet, next)) return false;
       setPlansState({ ok: true, plans: next });
       return true;
     },
-    [wallet],
+    [wallet, plans.ok],
   );
 
   const retry = useCallback(() => {
