@@ -3,17 +3,16 @@
 // messages below are ever shown.
 
 export const SIGNIN_ERRORS = {
-  not_started: "Sign-in was not started from Caracal. Use the Continue with Google button.",
-  cancelled: "Google sign-in was cancelled. Try again when you are ready.",
-  expired:
-    "Sign-in did not finish. This happens if it was opened in another browser or tab, or took too long. Try again.",
-  config: "Sign-in is not set up on this server yet. The site owner needs to add the Supabase settings.",
-  failed: "Sign-in did not finish. Try again.",
-  unreachable: "Caracal could not reach the sign-in service to finish signing you in. Check your connection and try again.",
+  not_started: "That sign-in didn't go through. Tap Continue with Google to try again.",
+  cancelled: "You cancelled Google sign-in. Try again whenever you're ready.",
+  expired: "That sign-in expired or was already used. Tap Continue with Google to start a fresh one.",
+  config: "Sign-in isn't set up on this site yet.",
+  failed: "Something went wrong while signing you in. Please try again.",
+  unreachable: "We could not reach the sign-in service. Check your connection and try again.",
 } as const;
 
 /** Codes Supabase gives a code exchange that could not finish with this browser's sign-in attempt. */
-const EXCHANGE_EXPIRED = new Set(["flow_state_expired", "flow_state_not_found", "bad_code_verifier", "bad_oauth_state", "bad_oauth_callback", "pkce_code_verifier_not_found"]);
+const EXCHANGE_EXPIRED = new Set(["flow_state_expired", "flow_state_not_found", "flow_state_already_used", "bad_code_verifier", "bad_oauth_state", "bad_oauth_callback", "pkce_code_verifier_not_found"]);
 
 /**
  * The message code for a failed code exchange. Only causes the error shows are
@@ -61,7 +60,8 @@ export function upstreamErrorCode(params: URLSearchParams): SigninErrorCode | nu
   // with its own error code (a disabled sign-up, a banned user) is not a
   // cancellation, and is not claimed to be one.
   if (error === "access_denied" && (!errorCode || errorCode === "access_denied")) return "cancelled";
-  if (errorCode === "bad_oauth_state" || errorCode === "bad_oauth_callback" || errorCode === "flow_state_expired") {
+  // A sign-in attempt that expired, was already used (a retried or reloaded tab) or is not this browser's: start again.
+  if (errorCode && EXCHANGE_EXPIRED.has(errorCode)) {
     return "expired";
   }
   return "failed";

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import CaracalMark from "@/components/caracal-mark";
 import { followAccount, readSignInState, type SignInState } from "@/lib/auth/account";
-import { SIGNIN_ERRORS, signinErrorMessage } from "@/lib/auth/signin-errors";
+import { logSafe } from "@/lib/auth/log-safe";
+import { SIGNIN_ERRORS, signinErrorMessage, upstreamErrorCode } from "@/lib/auth/signin-errors";
 import { SIGN_OUT_FAILED, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
@@ -27,7 +28,18 @@ export default function SignIn() {
   useEffect(() => {
     if (!configured) return;
     // Only fixed messages are shown; the URL carries a code, never wording.
-    const code = new URLSearchParams(window.location.search).get("error");
+    let code = new URLSearchParams(window.location.search).get("error");
+    // When Supabase cannot match a sign-in to this browser (a retried or reused tab), it puts its error after "#",
+    // which the server never sees, so the callback can only say "not started". The fragment's error code, read here,
+    // names the real cause. Only its error fields are read (never a token), and it is cleared from the address.
+    if (code === "not_started" && window.location.hash.length > 1) {
+      const fromHash = upstreamErrorCode(new URLSearchParams(window.location.hash.slice(1)));
+      if (fromHash) {
+        console.error("sign-in error from Supabase (in the address fragment):", logSafe(new URLSearchParams(window.location.hash.slice(1)).get("error_code")));
+        code = fromHash;
+      }
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
     const auth = supabaseBrowser().auth;
     let unfollow: (() => void) | undefined;
     let gone = false;
