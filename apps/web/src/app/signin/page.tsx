@@ -20,28 +20,44 @@ let signOutsHere = 0;
 /** Supabase's error from the address fragment, kept briefly for an effect run again at once (see the effect). */
 let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null = null;
 /**
- * Reads the error fields of the address fragment, logs the error's name if it is a known one, and clears the fragment.
- * Returns undefined when there is no fragment, else the cause it names (null for none). If the browser refuses
- * history.replaceState (a sandboxed frame, a rate limit), the page is loaded again without the fragment, so a token is
- * never left in the address, whichever field carries it (adversary s3, Codex sign-in R1 and R2).
+ * The address this page keeps: its path, and the query's `error` only as one of the fixed codes (any other value becomes
+ * "failed", the message signinErrorMessage shows for it). Every other query key and value, and the fragment, are
+ * dropped, since any of them may carry a token (Codex sign-in R6). /signin never exchanges a sign-in code: the callback
+ * does, and the site root forwards a code there, so a `code` here is dropped too, before the Supabase client is made.
+ */
+function keptSignInAddress(): string {
+  const error = new URLSearchParams(window.location.search).get("error");
+  const kept = !error ? null : Object.hasOwn(SIGNIN_ERRORS, error) ? error : "failed";
+  return window.location.pathname + (kept ? `?error=${kept}` : "");
+}
+
+/**
+ * Reads the error fields of the address fragment, logs the error's name if it is a known one, and replaces the address
+ * with keptSignInAddress() (no fragment, only a fixed error code in the query). Returns undefined when there is no
+ * fragment, else the cause it names (null for none). If the browser refuses history.replaceState (a sandboxed frame, a
+ * rate limit), the page is loaded again at that address, so a token is never left in the address, whichever field of
+ * the query or fragment carries it (adversary s3, Codex sign-in R1, R2 and R6).
  */
 function takeFragmentCause(): SigninErrorCode | null | undefined {
   const rawHash = window.location.hash ?? "";
-  if (rawHash.length <= 1) return undefined;
-  const hash = new URLSearchParams(rawHash.slice(1));
-  const cause = upstreamErrorCode(hash);
-  if (cause) console.error("sign-in error from Supabase (in the address fragment):", upstreamLogLabel(hash.get("error_code") ?? hash.get("error")));
-  const without = window.location.pathname + window.location.search;
+  let cause: SigninErrorCode | null | undefined = undefined;
+  if (rawHash.length > 1) {
+    const hash = new URLSearchParams(rawHash.slice(1));
+    cause = upstreamErrorCode(hash);
+    if (cause) console.error("sign-in error from Supabase (in the address fragment):", upstreamLogLabel(hash.get("error_code") ?? hash.get("error")));
+  }
+  const kept = keptSignInAddress();
+  if (rawHash.length === 0 && window.location.pathname + window.location.search === kept) return cause;
   try {
-    history.replaceState(null, "", without);
+    history.replaceState(null, "", kept);
   } catch (e) {
-    // Any field's value may carry a token (a crafted #error_description=..., say), so the page is loaded again without
-    // the fragment whatever its fields are (Codex sign-in R2).
-    console.error("could not clear the address fragment:", e instanceof Error ? e.name : "unknown");
+    // Any field's value may carry a token (a crafted #error_description=... or ?state=..., say), so the page is loaded
+    // again at the kept address whatever the fields are (Codex sign-in R2, R6).
+    console.error("could not clear the address:", e instanceof Error ? e.name : "unknown");
     try {
-      window.location.replace(without);
+      window.location.replace(kept);
     } catch (e2) {
-      console.error("could not clear the address fragment by loading the page again either, so it may still hold it:", e2 instanceof Error ? e2.name : "unknown");
+      console.error("could not clear the address by loading the page again either, so it may still hold it:", e2 instanceof Error ? e2.name : "unknown");
     }
   }
   return cause;
