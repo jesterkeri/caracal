@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupBar } from "@/components/setup-steps";
 import { useEffect, useState } from "react";
 import { bindIfStillSignedIn, followAccount, readSignInState } from "@/lib/auth/account";
 import {
@@ -608,6 +609,7 @@ export default function WalletPage() {
 
   return (
     <main className="page">
+      <SetupBar step={1} done={state.kind === "connected"} />
       <h1 className="h1">Your Caracal wallet</h1>
       {account && (
         <p className="small muted -mt-2">

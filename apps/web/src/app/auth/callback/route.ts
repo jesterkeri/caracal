@@ -35,5 +35,6 @@ export async function GET(request: Request) {
     console.error("sign-in code exchange failed:", error.code ?? error.message);
     return back(exchangeErrorCode(error));
   }
-  return NextResponse.redirect(new URL("/wallet", url.origin));
+  // Signed in: the guided setup works out what is left, and sends someone already set up to Home.
+  return NextResponse.redirect(new URL("/setup", url.origin));
 }

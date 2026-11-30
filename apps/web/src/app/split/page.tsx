@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupBar } from "@/components/setup-steps";
 import { useEffect, useState } from "react";
 import { prefillOf } from "@/lib/split/prefill";
 import { followAccount } from "@/lib/auth/account";
@@ -368,6 +369,7 @@ export default function SplitPage() {
 
   return (
     <main className="page">
+      <SetupBar step={2} done={view.kind === "ready" && view.loaded.kind === "present"} />
       <h1 className="h1">Your split and pots</h1>
       <p className="lead">
         Each payment you receive is divided on Stellar testnet into three pots, Tax, Goal and Spend, by a contract that only your passkey can move money out of.
