@@ -734,6 +734,9 @@ function PayDetail({ pay: p, onClose }: { pay: Pay; onClose: () => void }) {
         ) : p.rateUnread ? (
           // The list was not read, so what CBN published is not known here (adversary d21).
           "CBN's rate list could not be read just now, so this payment has no naira value here. Reload the page to try again."
+        ) : p.rateUnclear ? (
+          // CBN's list holds that day with no single readable rate, so no rate is taken from an earlier day (adversary d34).
+          `CBN's rate list has no single readable rate for ${shortDay(p.rateUnclear)}, so this payment has no naira value here.`
         ) : (
           "No CBN rate was published within 10 days before this payment, so it has no naira value here."
         )}

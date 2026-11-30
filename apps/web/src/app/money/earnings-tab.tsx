@@ -33,6 +33,18 @@ export type EarningsProps = {
 };
 
 /** A regular payer not heard from this month after its usual day, or not for two months. */
+/** Why some of this year's payments have no naira value, each cause as the payment's own sheet words it (adversary d29, d34). */
+function whyUnvalued(yk: { unvalued: number; unread: number; unclear: number }): string {
+  const none = yk.unvalued - yk.unread - yk.unclear;
+  const causes = [
+    yk.unread > 0 ? "the CBN rate list could not be read" : "",
+    yk.unclear > 0 ? "CBN's list has no single readable rate for the day that would value them" : "",
+    none > 0 ? "CBN published no rate within 10 days before them" : "",
+  ].filter((c) => c !== "");
+  if (causes.length === 1) return `${causes[0]}.`;
+  return `for some ${causes.slice(0, -1).join(", for some ")}, and for the rest ${causes[causes.length - 1]}.`;
+}
+
 function watchOf(payers: (Payer & { okd?: string })[], today: string): { p: Payer; stopped: boolean } | null {
   const now = monthKey(today);
   const prev = monthBack(today, 1);
@@ -142,15 +154,11 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           )}
         </span>
       </span>
-      {/* Why, as the payment's sheet says it: the list unread, or read with no rate near the payment (adversary d29). */}
+      {/* Why, as the payment's sheet says it: the list unread, a day it holds with no single rate, or no rate near the payment (adversary d29, d34). */}
       {yk.unvalued > 0 && (
         <p className="mo-sub">
           {yk.unvalued} of them could not be valued in naira:{" "}
-          {yk.unread === yk.unvalued
-            ? "the CBN rate list could not be read."
-            : yk.unread === 0
-              ? "CBN published no rate within 10 days before them."
-              : "for some the CBN rate list could not be read, and for the rest CBN published no rate within 10 days before them."}
+          {whyUnvalued(yk)}
         </p>
       )}
       {!x.complete && <p className="mo-sub">Caracal can read payments from {shortDay(lagosDayOf(x.coverageFrom))} on. Earlier ones need a payment indexer.</p>}

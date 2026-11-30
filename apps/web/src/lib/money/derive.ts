@@ -131,10 +131,10 @@ export const goalThisMonth = (pays: Pay[], today: string) => sum(pays.filter((p)
  * Naira for the year, each payment at its CBN rate, and how many could not be valued: `unread` of them because CBN's
  * list could not be read, the rest because the list read holds no rate within 10 days before them (adversary d29).
  */
-export function yearKobo(pays: Pay[], today: string): { kobo: bigint; unvalued: number; unread: number } {
+export function yearKobo(pays: Pay[], today: string): { kobo: bigint; unvalued: number; unread: number; unclear: number } {
   const ps = pays.filter((p) => inYearSoFar(p, today));
   const none = ps.filter((p) => p.kobo === null);
-  return { kobo: sum(ps.map((p) => p.kobo ?? ZERO)), unvalued: none.length, unread: none.filter((p) => p.rateUnread).length };
+  return { kobo: sum(ps.map((p) => p.kobo ?? ZERO)), unvalued: none.length, unread: none.filter((p) => p.rateUnread).length, unclear: none.filter((p) => !p.rateUnread && p.rateUnclear).length };
 }
 
 /** Two letters for a payer's icon from its address: the first two after the type letter. */

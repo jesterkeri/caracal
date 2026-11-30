@@ -4,6 +4,7 @@
 // This is display, not the tax estimate. A payment made on a day CBN published no rate (a weekend or holiday) is
 // valued at the latest rate CBN published before it, and the rate's own day is returned beside it, so the page
 // always says which day's rate it used. The tax estimate never does this: it refuses such a day (lib/tax/pipeline.ts).
+// A day CBN's list holds with no single readable rate is not passed over: the payment is not valued (rateLookup).
 
 import { SPLIT, TOKENS } from "@/lib/stellar/config";
 import { splitAddressFor } from "@/lib/stellar/split-address";
@@ -32,6 +33,8 @@ export type EarningPayment = {
   rate: DayRate | null;
   /** True when CBN's list could not be read, so `rate` is null for that reason and not because CBN published none (adversary d21). */
   rateUnread?: true;
+  /** The Lagos day CBN's list holds with no single readable rate, which stopped the search, so `rate` is null for that reason (adversary d34). */
+  rateUnclear?: string;
 };
 
 export type EarningsOutcome =
@@ -56,17 +59,27 @@ export type EarningsDeps = {
   now: () => Date;
 };
 
-/** The latest single readable CBN rate on or before `day`, looking back at most `maxDays` days. */
-export function rateOnOrBefore(table: RateTable, day: string, maxDays = 10): DayRate | null {
+/**
+ * The latest CBN rate on or before `day`, looking back at most `maxDays` days. A day with no row (a weekend or holiday)
+ * is passed over. A day CBN's list holds with no single readable rate (two different rates, or a rate that cannot be
+ * read) stops the search: CBN did publish for it, so an earlier day's rate is not "the latest CBN published", and the
+ * answer is no rate, with `unclear` naming that day, as the tax side refuses such a day (adversary d34).
+ */
+export function rateLookup(table: RateTable, day: string, maxDays = 10): { rate: DayRate | null; unclear?: string } {
   const t = Date.parse(`${day}T00:00:00Z`);
-  if (Number.isNaN(t)) return null;
+  if (Number.isNaN(t)) return { rate: null };
   for (let k = 0; k <= maxDays; k++) {
     const d = new Date(t - k * 86_400_000).toISOString().slice(0, 10);
-    if (table.conflicting.has(d)) continue;
+    if (table.conflicting.has(d)) return { rate: null, unclear: d };
     const rate = table.byDate.get(d);
-    if (rate !== undefined) return { rate, day: d };
+    if (rate !== undefined) return { rate: { rate, day: d } };
   }
-  return null;
+  return { rate: null };
+}
+
+/** The latest single readable CBN rate on or before `day`, or null (see rateLookup). */
+export function rateOnOrBefore(table: RateTable, day: string, maxDays = 10): DayRate | null {
+  return rateLookup(table, day, maxDays).rate;
 }
 
 export function parseEarningsRequest(body: unknown): { ok: true; wallet: string } | { ok: false; message: string } {
@@ -99,6 +112,11 @@ export async function readEarnings(wallet: string, deps: EarningsDeps, networkPa
     // Without CBN's list, no payment is valued; the page says so and shows USDC only.
   }
   const today = lagosDate(deps.now().toISOString());
+  const valued = (t: RateTable | null, date: string): Pick<EarningPayment, "rate" | "rateUnread" | "rateUnclear"> => {
+    if (!t) return { rate: null, rateUnread: true };
+    const { rate, unclear } = rateLookup(t, date);
+    return unclear ? { rate, rateUnclear: unclear } : { rate };
+  };
   return {
     status: "ok",
     splitContract,
@@ -114,8 +132,7 @@ export async function readEarnings(wallet: string, deps: EarningsDeps, networkPa
         tax: unitsToDecimal(p.taxUnits),
         from: p.from,
         invoiceRef: p.invoiceRef,
-        rate: table ? rateOnOrBefore(table, date) : null,
-        ...(table ? {} : { rateUnread: true as const }),
+        ...valued(table, date),
       };
     }),
     today: table ? rateOnOrBefore(table, today) : null,
