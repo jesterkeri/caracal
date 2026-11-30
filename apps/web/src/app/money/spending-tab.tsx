@@ -14,6 +14,13 @@ import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
 import { Big, Msg, N, StackCard } from "./parts";
 
+/** What bills and subscriptions hold back: their monthly share, never more than the Spend pot holds (adversary d14). */
+const billsHeld = (s: SafeResult): bigint => {
+  const need = s.billsKobo + s.subsKobo;
+  const pot = s.spendKobo > BigInt(0) ? s.spendKobo : BigInt(0);
+  return need < pot ? need : pot;
+};
+
 const ZERO = BigInt(0);
 
 export type SpendingProps = {
@@ -98,9 +105,9 @@ export function SpendingTab(x: SpendingProps) {
         <span className="mo-row">
           <span className="mo-stat">
             <b className="num">
-              <Both k={s.billsKobo + s.subsKobo} rate={r.rate} />
+              <Both k={billsHeld(s)} rate={r.rate} />
             </b>
-            held back for bills and subscriptions
+            {s.billsKobo + s.subsKobo > billsHeld(s) ? "held back for bills and subscriptions, all of your Spend pot" : "held back for bills and subscriptions"}
           </span>
         </span>
         <div className="mo-acts">

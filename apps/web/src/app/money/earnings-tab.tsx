@@ -58,6 +58,9 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const yk = yearKobo(x.pays, x.today);
   const empty = x.pays.length === 0;
   const reg = regularMonthly(x.payers);
+  // Regular clients are known only from payments Caracal can read (about 7 days when the history is not whole), so the
+  // figure names that day instead of passing a client it cannot see as none (adversary d14).
+  const seenSince = x.complete ? "" : ` paid since ${shortDay(x.coverageFrom.slice(0, 10))}`;
   const rate = x.rate?.rate ?? null;
   const prizeMonth = (key: string) => x.payers.some((p) => p.kind === "prize" && (p.byMonth.get(key) ?? ZERO) > ZERO);
   const max = months.reduce((a, m) => (m.units > a ? m.units : a), ZERO);
@@ -113,18 +116,18 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
                   <b className="num">
                     <N kobo={kobo(reg, rate)} />
                   </b>
-                  a month from regular clients
+                  a month from regular clients{seenSince}
                 </>
               }
               usdc={
                 <>
-                  <b className="num">{unitsText(reg)}</b>USDC a month from regular clients
+                  <b className="num">{unitsText(reg)}</b>USDC a month from regular clients{seenSince}
                 </>
               }
             />
           ) : (
             <>
-              <b className="num">{unitsText(reg)}</b>USDC a month from regular clients
+              <b className="num">{unitsText(reg)}</b>USDC a month from regular clients{seenSince}
             </>
           )}
         </span>
@@ -342,7 +345,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         amt={
           <>
             <span className="ms-big">{unitsText(reg)}</span>
-            <small>regular a month</small>
+            <small>regular a month{x.complete ? "" : `, clients${seenSince}`}</small>
           </>
         }
       >
@@ -432,7 +435,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
             <h3 className="mo-grp-h">What if a regular client stopped?</h3>
             <Chips label="Which client stops" value={stopped ? whatIf : ""} options={[["", "Neither"], ...regs.map((p): [string, string] => [p.from, who(p)])]} onChange={setWhatIf} />
             <p className="mo-answer num">
-              {stopped ? `Without ${who(stopped)}, your regular income is about ` : "Your regular income is about "}
+              {x.complete ? "" : `Counting only clients${seenSince}: `}
+              {stopped ? `${x.complete ? "Without" : "without"} ${who(stopped)}, your regular income is about ` : `${x.complete ? "Your" : "your"} regular income is about `}
               <b>{unitsText(left)} USDC</b> a month. {covers ? `That covers your bills and subscriptions ${(Number(coverTenths) / 10).toFixed(1)} times.` : `That covers ${coverPct}% of your bills and subscriptions.`}
             </p>
             <p className="mo-note">Leaves out tax you still owe. Caracal only sees money that comes to this wallet.</p>
