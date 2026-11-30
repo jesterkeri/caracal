@@ -42,7 +42,7 @@ import { refusalText } from "@/lib/relay/refusal";
 import { Keypair, rpc, xdr } from "@stellar/stellar-sdk";
 import { NETWORK, SMART_ACCOUNT, SPLIT_CALLABLE_WASM } from "@/lib/stellar/config";
 import { CARACAL_POLICY } from "@/lib/relay/caracal-policy";
-import { checkPayload, clientKey, readBounded, WindowLimiter } from "@/lib/relay/policy";
+import { actorOf, checkPayload, clientKey, readBounded, WindowLimiter } from "@/lib/relay/policy";
 import { REFUSED_BEFORE_SUBMIT, channelsClient, codeOf, isTxHash, safeTransactionId, submitToChannels, type Submitter } from "@/lib/relay/channels";
 import { buildSponsoredTx, serial, type SponsorDeps } from "@/lib/relay/sponsor";
 import { isLoopback, rpcContractLookup } from "@/lib/relay/wasm-lookup";
@@ -118,7 +118,11 @@ function sponsor(): SponsorDeps | null {
     maxResourceFee: MAX_RESOURCE_FEE,
   });
 }
-const perIp = new WindowLimiter(10, 60_000);
+// Guests on one Wi-Fi share one address, so the count that matters is per address and wallet (10 a minute, checked
+// once the request is read and passes the policy); the per-address count only stops one address flooding the policy's
+// lookups, and the per-process count bounds everything.
+const perIp = new WindowLimiter(60, 60_000);
+const perWallet = new WindowLimiter(10, 60_000);
 const perInstance = new WindowLimiter(120, 60_000);
 
 const fail = (error: string, status: number) =>
@@ -136,7 +140,8 @@ export async function POST(request: Request) {
       : performance.now() - arrived > SEND_DEADLINE_MS
         ? refuse("The fee sponsor is busy. Try again in a minute.", 503)
         : null;
-  if (!perIp.take(clientKey(request, process.env))) return refuse("Too many requests. Wait a minute.", 429);
+  const client = clientKey(request, process.env);
+  if (!perIp.take(client)) return refuse("Too many requests. Wait a minute.", 429);
   const closeBy = closeByOf(request.url);
   if (closeBy === "invalid") return refuse("The wallet creation's last ledger is not a valid ledger number", 400);
   if (!perInstance.take("all")) return refuse("The fee sponsor is busy. Try again shortly.", 429);
@@ -165,6 +170,7 @@ export async function POST(request: Request) {
   // was sent": the wallet page needs it to offer creation again, and the
   // invoice and split pages need it to tell a refusal from a lost answer.
   if (!verdict.ok) return refuse(verdict.error, verdict.status);
+  if (!perWallet.take(`${client} ${actorOf(verdict.body)}`)) return refuse("Too many requests for this wallet. Wait a minute.", 429);
 
   // Only the shared deployer's wallet deployment goes to SDF's proxy as
   // { func, auth }: it names its exact code hash and no existing contract's

@@ -436,6 +436,33 @@ export class WindowLimiter {
 }
 
 /**
+ * Who a request that passed checkPayload acts for, so the relay can count requests per wallet as well as per
+ * address (guests on one Wi-Fi share one address). It is the passkey wallet that signs it; for a wallet creation
+ * signed by the kit's shared deployer, it is that deployer and the creation's salt, which name the new wallet. Only
+ * a key for counting: nothing is allowed or refused by it beyond the count.
+ */
+export function actorOf(body: { func: string; auth: string[] }): string {
+  for (const a of body.auth) {
+    const cr = xdr.SorobanAuthorizationEntry.fromXDR(a, "base64").credentials();
+    const name = cr.switch().name;
+    if (name !== "sorobanCredentialsAddressV2" && name !== "sorobanCredentialsAddress") continue;
+    const signer = Address.fromScAddress((name === "sorobanCredentialsAddressV2" ? cr.addressV2() : cr.address()).address()).toString();
+    if (signer.startsWith("C")) return signer;
+  }
+  const fn = xdr.HostFunction.fromXDR(body.func, "base64");
+  const kind = fn.switch().name;
+  if (kind === "hostFunctionTypeCreateContract" || kind === "hostFunctionTypeCreateContractV2") {
+    const pre = (kind === "hostFunctionTypeCreateContractV2" ? fn.createContractV2() : fn.createContract()).contractIdPreimage();
+    if (pre.switch().name === "contractIdPreimageFromAddress") {
+      const from = pre.fromAddress();
+      return `${Address.fromScAddress(from.address()).toString()}/${from.salt().toString("hex")}`;
+    }
+  }
+  if (kind === "hostFunctionTypeInvokeContract") return Address.fromScAddress(fn.invokeContract().contractAddress()).toString();
+  return kind;
+}
+
+/**
  * The client address to rate-limit by. Forwarded headers are trusted only
  * behind a proxy that overwrites them: on Vercel (VERCEL=1) or when
  * RELAY_TRUSTED_PROXY=1 is set. Otherwise every caller shares one bucket,

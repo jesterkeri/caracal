@@ -10,13 +10,18 @@ import { ESTIMATE_DEADLINE_MS, deadlineSignal, fetchUntil } from "@/lib/tax/dead
 import { parseEarningsRequest, readEarnings } from "@/lib/money/earnings";
 
 const MAX_BODY_BYTES = 1_000;
-const perClient = new WindowLimiter(6, 60_000);
-const perInstance = new WindowLimiter(60, 60_000);
+// Guests on one Wi-Fi share one address, so the count that matters is per address and wallet (6 a minute, checked once
+// the request is read); the per-address count only stops one address flooding the route, and the per-process count
+// bounds everything.
+const perClient = new WindowLimiter(60, 60_000);
+const perWallet = new WindowLimiter(6, 60_000);
+const perInstance = new WindowLimiter(120, 60_000);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
 export async function POST(request: Request): Promise<Response> {
-  if (!perClient.take(clientKey(request, process.env))) return json({ error: "Too many requests came from this address. Wait a minute and try again." }, 429);
+  const client = clientKey(request, process.env);
+  if (!perClient.take(client)) return json({ error: "Too many requests came from this address. Wait a minute and try again." }, 429);
   if (!perInstance.take("all")) return json({ error: "Caracal is answering too many requests right now. Try again in a minute." }, 429);
   const deadline = deadlineSignal();
   const stop = AbortSignal.any([request.signal, deadline.signal]);
@@ -43,6 +48,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     const parsed = parseEarningsRequest(body);
     if (!parsed.ok) return json({ error: parsed.message }, 400);
+    if (!perWallet.take(`${client} ${parsed.wallet}`)) return json({ error: "Too many requests came for this wallet from this address. Wait a minute and try again." }, 429);
     if (!/^https:\/\//i.test(NETWORK.rpcUrl)) return json({ error: "This server's Stellar RPC setting must be an https address." }, 500);
     const outcome = await readEarnings(parsed.wallet, {
       chain: rpcChainReader(NETWORK.rpcUrl, until),

@@ -47,11 +47,11 @@ describe("adv r3i: the rate limiter after the clock steps back", () => {
     vi.setSystemTime(t0);
     const { POST } = await import("../src/app/api/relay/route");
     const call = () => POST(new Request("https://caracal.test/api/relay", { method: "POST", body: "not json" }));
-    // Burn the shared (untrusted proxy) bucket of 10 per minute.
+    // Burn the shared (untrusted proxy) bucket of 60 per minute (10 until the per-wallet count, 30 Nov).
     const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) statuses.push((await call()).status);
-    expect(statuses.slice(0, 10).every((s) => s === 400)).toBe(true);
-    expect(statuses[10]).toBe(429);
+    for (let i = 0; i < 61; i++) statuses.push((await call()).status);
+    expect(statuses.slice(0, 60).every((s) => s === 400)).toBe(true);
+    expect(statuses[60]).toBe(429);
     // The clock is set back 10 minutes, then a full minute passes.
     vi.setSystemTime(t0 - 10 * 60_000 + 61_000);
     expect((await call()).status).toBe(400); // a fresh window: answered (bad body), not rate limited
