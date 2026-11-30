@@ -431,56 +431,66 @@ export default function InvoicesPage() {
     const details = checkDetails(client, description);
     if (!details.ok) return setNotice(details.why);
     const ref = newInvoiceRef();
-    setBusy("Opening the invoice on Stellar. Approve it with your passkey.");
-    let kit: Awaited<ReturnType<typeof getKit>>;
-    try {
-      kit = await getKit();
-    } catch (e) {
-      setBusy(null);
-      return setNotice(`Caracal could not load the wallet kit, so nothing was opened. ${e instanceof Error ? e.message : String(e)}`);
-    }
-    // The details go into the rows of whoever is signed in at the moment they are saved (supabase-js reads the
-    // session shared by every tab), so the account is read again here: another tab may have switched it.
-    // Bounded: a database that never answers ends in "could not verify", not an endless busy page (adversary i15).
-    const now: SignInState = await bounded(readSignInState(supabaseBrowser().auth), "Checking your sign-in").catch(() => ({ kind: "unverified" }) as const);
-    if (now.kind !== "verified" || now.id !== ready.account) {
-      setBusy(null);
-      if (now.kind === "unverified") return setNotice("Caracal could not verify your sign-in, so nothing was opened. Check your connection and try again.");
-      setNotice(ACCOUNT_CHANGED);
-      return accountChanged();
-    }
-    // The opening cannot land after this ledger (its passkey signature expires), which is saved with the details,
-    // so any device can tell when an entry that never reached the chain is safe to remove (Codex invoices R1 #2).
-    let opensBy: number;
-    try {
-      opensBy = (await latestLedger(kit.rpc)) + OPENING_LEDGERS;
-    } catch (e) {
-      setBusy(null);
-      return setNotice(`Caracal could not read the Stellar network, so nothing was opened. Try again. ${e instanceof Error ? e.message : String(e)}`);
-    }
-    try {
-      // The details are saved first, so an invoice that reached the chain always has its client name here. The
-      // account checked above is sent as the owner, so a session switched since then is refused by the database.
-      // Bounded (adversary i15). A save that answers late may still add the entry: it then shows as never opened,
-      // and can be removed once the network passes its last ledger, like any opening that did not finish.
-      await bounded(saveDetails(db(), { owner_id: ready.account, invoice_ref: ref, split: ready.split, client_name: details.name, description: details.description, opens_by_ledger: opensBy }), "Saving the client's name");
-    } catch (e) {
-      setBusy(null);
-      return setNotice(`Caracal could not save the client's name, so nothing was opened. If an entry for it appears in the list, it was never opened and can be removed. ${e instanceof Error ? e.message : String(e)}`);
-    }
-    // Recorded before anything is sent and renewed while the opening is on its way, so a reload or a closed tab
-    // mid-send still holds back "Remove this entry" until the opening can no longer land.
+    // Recorded at the press, before the slow steps (the sign-in check, the ledger read, the details save), and renewed
+    // while the opening is prepared and on its way, so another tab's Create holds back from the start, and a reload or
+    // a closed tab mid-send still holds back Create and "Remove this entry" until the opening can no longer land
+    // (adversary i34). Let go again at once if nothing was sent.
     rememberUnknownOpening(ref);
     const beat = setInterval(() => rememberUnknownOpening(ref), OPENING_HEARTBEAT_MS);
     const leaving = () => rememberUnknownOpening(ref);
     window.addEventListener?.("pagehide", leaving);
-    let outcome: Awaited<ReturnType<typeof createInvoice>>;
+    const prepareAndOpen = async (): Promise<WriteOutcome | void> => {
+      setBusy("Opening the invoice on Stellar. Approve it with your passkey.");
+      let kit: Awaited<ReturnType<typeof getKit>>;
+      try {
+        kit = await getKit();
+      } catch (e) {
+        setBusy(null);
+        return setNotice(`Caracal could not load the wallet kit, so nothing was opened. ${e instanceof Error ? e.message : String(e)}`);
+      }
+      // The details go into the rows of whoever is signed in at the moment they are saved (supabase-js reads the
+      // session shared by every tab), so the account is read again here: another tab may have switched it.
+      // Bounded: a database that never answers ends in "could not verify", not an endless busy page (adversary i15).
+      const now: SignInState = await bounded(readSignInState(supabaseBrowser().auth), "Checking your sign-in").catch(() => ({ kind: "unverified" }) as const);
+      if (now.kind !== "verified" || now.id !== ready.account) {
+        setBusy(null);
+        if (now.kind === "unverified") return setNotice("Caracal could not verify your sign-in, so nothing was opened. Check your connection and try again.");
+        setNotice(ACCOUNT_CHANGED);
+        return accountChanged();
+      }
+      // The opening cannot land after this ledger (its passkey signature expires), which is saved with the details,
+      // so any device can tell when an entry that never reached the chain is safe to remove (Codex invoices R1 #2).
+      let opensBy: number;
+      try {
+        opensBy = (await latestLedger(kit.rpc)) + OPENING_LEDGERS;
+      } catch (e) {
+        setBusy(null);
+        return setNotice(`Caracal could not read the Stellar network, so nothing was opened. Try again. ${e instanceof Error ? e.message : String(e)}`);
+      }
+      try {
+        // The details are saved first, so an invoice that reached the chain always has its client name here. The
+        // account checked above is sent as the owner, so a session switched since then is refused by the database.
+        // Bounded (adversary i15). A save that answers late may still add the entry: it then shows as never opened,
+        // and can be removed once the network passes its last ledger, like any opening that did not finish.
+        await bounded(saveDetails(db(), { owner_id: ready.account, invoice_ref: ref, split: ready.split, client_name: details.name, description: details.description, opens_by_ledger: opensBy }), "Saving the client's name");
+      } catch (e) {
+        setBusy(null);
+        return setNotice(`Caracal could not save the client's name, so nothing was opened. If an entry for it appears in the list, it was never opened and can be removed. ${e instanceof Error ? e.message : String(e)}`);
+      }
+      sending = true;
+      return await createInvoice(kit, ready.split, ref, stroops, opensBy);
+    };
+    // Set just before the send: from then on the record is kept unless the outcome says otherwise, even if a step throws.
+    let sending = false;
+    let outcome: WriteOutcome | void;
     try {
-      outcome = await createInvoice(kit, ready.split, ref, stroops, opensBy);
+      outcome = await prepareAndOpen();
     } finally {
       clearInterval(beat);
       window.removeEventListener?.("pagehide", leaving);
+      if (!sending) forgetOpening(ref);
     }
+    if (!outcome) return;
     if (outcome.kind === "not-sent" || outcome.kind === "failed") {
       // Nothing is on chain: the saved details are removed again.
       try {

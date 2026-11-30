@@ -137,7 +137,11 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
     if (!wallet || view.kind !== "invoice") return;
     // An earlier payment from this browser (this page before a reload, or another tab) may still land.
     const slot = paySlot(split, invoiceRef);
-    const earlier = attemptIn(slot)?.by ?? pending;
+    // The shared record decides, not this tab's copy of it: an attempt removes its record only once its outcome is
+    // certain, so a record gone since this tab copied it no longer holds Pay (adversary i34). beginAttempt below checks
+    // again under the invoice's Web Lock, and sends nothing when storage will not keep a record.
+    const earlier = attemptIn(slot)?.by ?? null;
+    if (earlier === null && pending !== null) setPending(null);
     if (earlier !== null) {
       setPending(earlier);
       return setPay({ kind: "message", checkFirst: true, text: PENDING_TEXT(earlier) });
@@ -242,7 +246,9 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
     // The attempt this check is about, read now: it settles that one only, never a newer one begun meanwhile (R4 #1).
     const slot = paySlot(split, invoiceRef);
     const checked = attemptIn(slot);
-    const earlier = checked?.by ?? pending;
+    // As in payNow: with no record left, the earlier payment's own tab has settled it (adversary i34).
+    const earlier = checked?.by ?? null;
+    if (checked === null) setPending(null);
     // The invoice, with the ledger the network read it at: an open invoice read past the earlier payment's last
     // ledger proves that payment can no longer land; read at or before it, it still may (Codex invoices R3 #1).
     // The status and the ledger must come from the same answer: two requests may reach RPC nodes a few ledgers
