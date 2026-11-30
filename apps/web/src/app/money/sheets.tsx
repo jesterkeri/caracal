@@ -43,6 +43,9 @@ type Common = {
   onClose: () => void;
 };
 
+/** An item as text, to tell whether another tab changed it since a sheet opened (adversary d23). */
+const asText = (v: unknown) => JSON.stringify(v ?? null, (_k, y: unknown) => (typeof y === "bigint" ? `${y}n` : y));
+const CHANGED_ELSEWHERE = "This was changed or deleted in another tab, so nothing changed here. Close this and open it again.";
 const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 /** Commas and spaces are read only as thousands separators (1,000.5); anything else, like a decimal comma (1,5), is left for the parser to refuse rather than read as 15 (adversary d5). */
 const clean = (v: string) => {
@@ -111,6 +114,8 @@ export function MoneySheets(x: Common & { open: Open; goalPotUnits: bigint; goal
 
 function BillForm(x: Common & { id: string | null; safeShown: boolean }) {
   const b = x.id ? x.plans.bills.find((y) => y.id === x.id) : undefined;
+  // The bill as it was when the sheet opened: a save never puts back fields another tab changed since (adversary d23).
+  const [opened] = useState(() => asText(b));
   const [amt, setAmt] = useState(b ? koboText(b.kobo).replace(/,/g, "") : "");
   const [name, setName] = useState(b?.name ?? "");
   const [every, setEvery] = useState<Every>(b?.every ?? "month");
@@ -125,8 +130,8 @@ function BillForm(x: Common & { id: string | null; safeShown: boolean }) {
     const bad = { amt: k ? undefined : "Enter an amount", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this bill for?", due: isDay(due) ? undefined : "Pick the date it is next due" };
     setErr(bad);
     if (bad.amt || bad.name || bad.due || !k) return;
-    // Opened on a bill another tab has since deleted: never add it back as new (adversary d6).
-    if (x.id && !b) return setErr({ save: "This was changed or deleted in another tab, so nothing changed here. Close this and open it again." });
+    // Opened on a bill another tab has since deleted (adversary d6) or changed (adversary d23): nothing is saved over it.
+    if (x.id && (!b || asText(b) !== opened)) return setErr({ save: CHANGED_ELSEWHERE });
     const bill: Bill = { id: b?.id ?? newId("b"), name: n, kobo: k, every, due };
     const bills = b ? x.plans.bills.map((y) => (y.id === b.id ? bill : y)) : [...x.plans.bills, bill];
     if (bills.length > 50) return setErr({ save: "You can keep up to 50 bills." });
@@ -189,6 +194,7 @@ function BillForm(x: Common & { id: string | null; safeShown: boolean }) {
 
 function SubForm(x: Common & { id: string | null }) {
   const s = x.id ? x.plans.subs.find((y) => y.id === x.id) : undefined;
+  const [opened] = useState(() => asText(s));
   const [cur, setCur] = useState<"usd" | "ngn">(s?.cur ?? "usd");
   const [amt, setAmt] = useState(s ? s.cur === "usd" ? unitsPlain(s.amount) : koboText(s.amount).replace(/,/g, "") : "");
   const [name, setName] = useState(s?.name ?? "");
@@ -206,7 +212,7 @@ function SubForm(x: Common & { id: string | null }) {
     const bad = { amt: amount ? undefined : "Enter the price", name: n ? (n.length > 80 ? "Keep the name under 80 characters" : undefined) : "What is this subscription?", renew: isDay(renew) ? undefined : "Pick the date it next renews" };
     setErr(bad);
     if (bad.amt || bad.name || bad.renew || !amount) return;
-    if (x.id && !s) return setErr({ save: "This was changed or deleted in another tab, so nothing changed here. Close this and open it again." });
+    if (x.id && (!s || asText(s) !== opened)) return setErr({ save: CHANGED_ELSEWHERE });
     const sub: Sub = { id: s?.id ?? newId("s"), name: n, cur, amount, every, renew };
     const subs = s ? x.plans.subs.map((y) => (y.id === s.id ? sub : y)) : [...x.plans.subs, sub];
     if (subs.length > 50) return setErr({ save: "You can keep up to 50 subscriptions." });
@@ -278,6 +284,10 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
   });
   const isNew = mode.isNew;
   const g = isNew ? undefined : goals.find((y) => y.id === mode.id);
+  // The goal as it was when the sheet opened (or last saved here): a save never puts back what another tab changed since,
+  // its target, date, name or share (adversary d23).
+  const [opened, setOpened] = useState(() => asText(g));
+  const changed = () => !isNew && (!g || asText(g) !== opened);
   const choices = goalDates(x.today);
   if (g && !choices.includes(g.by)) choices.unshift(g.by);
   const [amt, setAmt] = useState(g ? unitsPlain(g.target) : "");
@@ -312,7 +322,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
     }
     setErr(bad);
     if (bad.amt || bad.name || bad.q || !t) return;
-    if ((!isNew && !g) || (isNew && goals.length >= MAX_GOALS)) return setErr({ save: "Your goals were changed in another tab, so nothing changed here. Close this and open it again." });
+    if (changed() || (isNew && goals.length >= MAX_GOALS)) return setErr({ save: "Your goals were changed in another tab, so nothing changed here. Close this and open it again." });
     setBusy(true);
     try {
       // Read again at the press: another tab may have set or changed the questions, or paused, since this sheet opened.
@@ -339,6 +349,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
       if (!x.savePlans({ ...x.plans, goals: next, gi: i })) return setErr({ save: NOT_KEPT });
       // From here the goal exists: a retry after a refused question write edits it, never adds it again (adversary d8).
       if (isNew) setMode({ isNew: false, id: goal.id });
+      setOpened(asText(next[i]));
       if (made && !writeQuestions(browserStore, x.wallet, made)) return setErr({ save: current ? `${nm} is saved, but this browser did not keep your new questions, so your earlier ones still apply.` : `${nm} is saved, but this browser did not keep your security questions. Try again.` });
       x.onClose();
       x.toast(`${nm} saved.`);
