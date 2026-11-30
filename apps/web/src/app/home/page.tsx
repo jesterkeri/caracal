@@ -297,7 +297,7 @@ export default function HomePage() {
       const on = open === id;
       return (
         <div className={`pcard ${cls}`} data-pot={id} data-open={on} key={id}>
-          <button className="pc-toggle sl" type="button" aria-expanded={on} aria-controls={`pot-${id}`} onClick={() => setOpen(id)}>
+          <button className="pc-toggle sl" type="button" aria-expanded={on} aria-controls={`pot-${id}`} onClick={() => setOpen((o) => (o === id ? null : id))}>
             <Shape shape={shape} icon={icon} />
             <span className="pc-title">
               <b>{name}</b>
@@ -419,7 +419,7 @@ export default function HomePage() {
           </span>
           <span className="ct-mini" aria-hidden="true">
             {months.map((m, i) => (
-              <span key={m.key} style={{ height: `${pays.length === 0 || readOf(m.key) === "none" ? 20 : Math.max(18, pctOf(m.units))}%` }} className={i === 5 ? "on" : ""} />
+              <span key={m.key} style={{ height: `${readOf(m.key) === "none" ? 0 : Math.max(4, pctOf(m.units))}%` }} className={i === 5 ? "on" : ""} />
             ))}
           </span>
           <span className="chip ct-chip">Last 6 months</span>
@@ -442,7 +442,7 @@ export default function HomePage() {
               <>
                 <div className="bars grow" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${barWords(m, "")}`).join(", ")}`}>
                   {months.map((m, i) => (
-                    <div key={m.key} className={`bar-col ${i === 5 ? "" : "past-col"}`} style={{ "--h": `${readOf(m.key) !== "none" && max > ZERO ? Math.max(24, pctOf(m.units)) : 0}%`, "--i": i } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
+                    <div key={m.key} className={`bar-col ${i === 5 ? "" : "past-col"}`} style={{ "--h": `${readOf(m.key) !== "none" && max > ZERO ? Math.max(4, pctOf(m.units)) : 0}%`, "--i": i } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
                       <div className={`bar ${i === 5 ? "now" : "past"}`}>
                         <span className="bar-lbl">{mo(m.key)}</span>
                       </div>
@@ -615,7 +615,7 @@ function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { sa
               <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(safeUnitsOf(spendUnits, safe, rate) ?? ZERO)} /><span className="cur-u">USDC</span></>} />
             </span>
             <span className="sts-sub">
-              {both(safe.safeKobo, true)} at <R rate={rate} />, CBN {shortDay(rateDay)}
+              <Amt swap ngn={<N kobo={safe.safeKobo} />} usdc={<>{unitsText(safeUnitsOf(spendUnits, safe, rate) ?? ZERO)} USDC</>} /> at <R rate={rate} />, CBN {shortDay(rateDay)}
             </span>
           </div>
           <div className="sts-ring" role="img" aria-label={`${share}% of your Spend pot is free to spend`}>
