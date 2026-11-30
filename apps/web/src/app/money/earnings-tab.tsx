@@ -57,6 +57,9 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const yu = months.reduce((a, m) => a + m.units, ZERO);
   const yk = yearKobo(x.pays, x.today);
   const empty = x.pays.length === 0;
+  // With nothing readable and a history that is not whole, only "nothing since the day Caracal can read from" is known
+  // (adversary d20): earlier payments are past the RPC's window, and a year it cannot see is not "nothing".
+  const blind = empty && !x.complete ? shortDay(lagosDayOf(x.coverageFrom)) : null;
   const reg = regularMonthly(x.payers);
   // Regular clients are known only from payments Caracal can read (about 7 days when the history is not whole), so the
   // figure names that day instead of passing a client it cannot see as none (adversary d14).
@@ -67,7 +70,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
 
   const hero = (
     <section className="card-hero mo-hero" aria-label="Summary">
-      <span className="mo-k">Earned in {year}</span>
+      <span className="mo-k">{blind ? `Earned since ${blind}` : `Earned in ${year}`}</span>
       <span className="mo-big num">
         <Amt
           ngn={
@@ -90,7 +93,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
       </span>
       <span className="mo-sub num">
         {empty ? (
-          "Nothing received yet"
+          blind ? `Nothing since ${blind}` : "Nothing received yet"
         ) : (
           <Amt
             swap
@@ -139,7 +142,11 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
 
   const chart = empty ? (
     <section className="card">
-      <Msg icon="i-chart" h="No money in yet" p="When someone pays into your split, the money lands in your pots and shows up here month by month." />
+      {blind ? (
+        <Msg icon="i-chart" h={`Nothing in since ${blind}`} p="Earlier payments cannot be read yet. New ones show up here month by month." />
+      ) : (
+        <Msg icon="i-chart" h="No money in yet" p="When someone pays into your split, the money lands in your pots and shows up here month by month." />
+      )}
     </section>
   ) : (
     <section className="card" aria-labelledby="ch-h">

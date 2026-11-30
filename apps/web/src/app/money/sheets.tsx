@@ -599,7 +599,9 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
       </div>
       {ok && up !== null && vK !== null && g && (
         <p className="small num" aria-live="polite">
-          {up < vK ? (
+          {/* Three roundings (the move, the pot before and after it) can differ by a kobo with no change in the goal's
+              need, so only a larger gap means something extra is held back (adversary d20). */}
+          {vK - up > BigInt(1) ? (
             <>
               Safe to spend goes up by about <b><N kobo={up} /></b>, not the full <N kobo={vK} />. {g.name} will then need more each month, and the extra is held back.
             </>
