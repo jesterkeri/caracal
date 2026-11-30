@@ -17,14 +17,30 @@ const EXCHANGE_EXPIRED = new Set(["flow_state_expired", "flow_state_not_found", 
 /**
  * The message code for a failed code exchange. Only causes the error shows are
  * named: an expired or foreign sign-in attempt, or Supabase not answering
- * (auth-js reports that as AuthRetryableFetchError: no answer, the request
- * deadline, or a gateway status). An answer Supabase did give, such as a 500,
- * is not "could not reach": it gets the generic message.
+ * (no answer, the request deadline, or a 502, 503 or 504 gateway status). An
+ * answer Supabase did give, such as a 500, is not "could not reach", even
+ * though auth-js reports it as AuthRetryableFetchError: it gets the generic
+ * message.
  */
 export function exchangeErrorCode(error: { code?: string; name?: string; status?: number }): SigninErrorCode {
   if (error.code && EXCHANGE_EXPIRED.has(error.code)) return "expired";
-  if (error.name === "AuthRetryableFetchError" || error.status === 0) return "unreachable";
+  if (noAnswer(error)) return "unreachable";
   return "failed";
+}
+
+/** Gateway statuses: something between the browser and Supabase answered, not Supabase. */
+const GATEWAY = new Set([502, 503, 504]);
+
+/**
+ * Whether auth-js reported that Supabase gave no usable answer. auth-js also
+ * throws AuthRetryableFetchError, with the real status, for a 500 Supabase did
+ * answer (adversary s2), so its name alone is not enough: only no status,
+ * status 0 (no answer, the request deadline) or a gateway status counts.
+ */
+function noAnswer(error: { name?: string; status?: unknown }): boolean {
+  if (error.status === 0) return true;
+  if (error.name !== "AuthRetryableFetchError") return false;
+  return typeof error.status !== "number" || GATEWAY.has(error.status);
 }
 
 /**
@@ -34,7 +50,8 @@ export function exchangeErrorCode(error: { code?: string; name?: string; status?
  */
 export function thrownExchangeErrorCode(e: unknown): SigninErrorCode {
   const name = e instanceof Error || e instanceof DOMException ? e.name : "";
-  if (name === "TimeoutError" || name === "AbortError" || name === "AuthRetryableFetchError") return "unreachable";
+  if (name === "TimeoutError" || name === "AbortError") return "unreachable";
+  if (name === "AuthRetryableFetchError") return noAnswer(e as { name?: string; status?: unknown }) ? "unreachable" : "failed";
   if (e instanceof TypeError && /fetch failed|Failed to fetch|NetworkError|Load failed/i.test(e.message)) return "unreachable";
   return "failed";
 }
