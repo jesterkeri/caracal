@@ -95,6 +95,18 @@ const settledCancels = new Set<string>();
  */
 const settledKey = (ref: string, a: { id: string; by: number }) => JSON.stringify([ref, a.id, a.by]);
 
+/** Whether this browser saw the invoice paid or cancelled: its own confirmed cancellation, or the shared final record. */
+function finalSeen(split: string, ref: string): "paid" | "cancelled" | null {
+  if (confirmedOf(ref) === "cancelled") return "cancelled";
+  const kept = confirmedOf(payKey(split, ref));
+  return kept === "paid" || kept === "cancelled" ? kept : null;
+}
+
+const FINAL_TEXT = {
+  paid: "This invoice is paid. There is nothing left to share or cancel.",
+  cancelled: "This invoice was cancelled. Its pay link no longer works.",
+} as const;
+
 const CANCELLING_TEXT = (by: number) =>
   `Cancelling: Caracal could not confirm the cancellation, and it may still go through until the network passes ledger ${by} (about 5 minutes after it was sent). Do not share its pay link meanwhile: it may stop working. Reload the page in a few minutes.`;
 
@@ -435,9 +447,11 @@ export default function InvoicesPage() {
   async function cancel(ready: Ready, ref: string) {
     // Read again at the press, as copy() does: another tab may have confirmed this cancellation since the row was drawn,
     // and a second one would only be refused (Codex invoices R7, the lower-impact note).
-    if (confirmedOf(ref) === "cancelled") {
+    // The shared final record too: this browser's pay page, or another tab, may have seen it paid or cancelled (adversary i30).
+    const seen = finalSeen(ready.split, ref);
+    if (seen !== null) {
       setRecorded((n) => n + 1);
-      return setNotice("This invoice was cancelled. Its pay link no longer works.", "bad");
+      return setNotice(FINAL_TEXT[seen], seen === "paid" ? "good" : "bad");
     }
     setNotice(null);
     setBusy("Cancelling the invoice. Approve it with your passkey.");
@@ -519,12 +533,18 @@ export default function InvoicesPage() {
     return (e: unknown) => setNotice(`${said} The invoice list could not be refreshed, so it may be out of date. Reload the page. ${e instanceof Error ? e.message : String(e)}`, "unsure");
   }
 
-  async function copy(link: string, ref: string) {
-    // Read again at the press: another tab may have recorded or confirmed a cancellation since this row was drawn (adversary i23).
-    const cancelBy = cancelPendingOf(ref);
-    if (cancelBy !== null || confirmedOf(ref) === "cancelled") {
+  async function copy(link: string, split: string, ref: string) {
+    // Read again at the press: another tab may have recorded or confirmed a cancellation since this row was drawn
+    // (adversary i23), or this browser may have seen the invoice paid or cancelled (the shared final record, adversary i30).
+    const seen = finalSeen(split, ref);
+    if (seen !== null) {
       setRecorded((n) => n + 1);
-      return setNotice(cancelBy !== null ? CANCELLING_TEXT(cancelBy) : "This invoice was cancelled. Its pay link no longer works.", cancelBy !== null ? "unsure" : "bad");
+      return setNotice(FINAL_TEXT[seen], seen === "paid" ? "good" : "bad");
+    }
+    const cancelBy = cancelPendingOf(ref);
+    if (cancelBy !== null) {
+      setRecorded((n) => n + 1);
+      return setNotice(CANCELLING_TEXT(cancelBy), "unsure");
     }
     try {
       await navigator.clipboard.writeText(link);
@@ -616,7 +636,7 @@ export default function InvoicesPage() {
                     <>
                       <p className="addr addr-box">{link}</p>
                       <p className="flex flex-wrap gap-2">
-                        <button className="btn btn-secondary btn-sm" onClick={() => void copy(link, r.invoice_ref)}>
+                        <button className="btn btn-secondary btn-sm" onClick={() => void copy(link, load.split, r.invoice_ref)}>
                           {copied === r.invoice_ref ? "Link copied" : "Copy pay link"}
                         </button>
                         <button className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => void cancel(load, r.invoice_ref)}>
