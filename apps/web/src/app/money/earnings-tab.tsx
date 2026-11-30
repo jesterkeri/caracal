@@ -232,7 +232,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         ? "same as last month"
         : `${pct === 0 ? "under 1" : Math.abs(pct)}% ${ch < ZERO ? "down" : "up"}`;
   const nMonths = BigInt(Math.max(1, Number(x.today.slice(5, 7))));
-  const avg = yu / nMonths;
+  const avg = divRound(yu, nMonths); // half up, as every figure (adversary d37)
   const NOW = Number(x.today.slice(5, 7)) - 1;
   const PREV = (NOW + 11) % 12;
   const ds = x.payers

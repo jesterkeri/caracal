@@ -428,7 +428,12 @@ export class WindowLimiter {
     const newKeys = fresh.filter((k) => !this.hits.has(k)).length;
     if (newKeys > 0 && this.hits.size + newKeys > this.maxKeys) this.sweep(now);
     if (newKeys > 0 && this.hits.size + newKeys > this.maxKeys) return false;
-    for (const k of unique) this.take(k, now);
+    // Recorded here, not through take(), so every key is counted once the check above has passed.
+    for (const k of unique) {
+      const h = this.hits.get(k);
+      if (fresh.includes(k)) this.hits.set(k, { start: now, n: 1 });
+      else h!.n += 1;
+    }
     return true;
   }
 

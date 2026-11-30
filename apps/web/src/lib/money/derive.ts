@@ -2,7 +2,7 @@
 // person's labels. Months and days are Lagos calendar ones, as the tax estimate uses.
 
 import type { EarningPayment } from "./earnings";
-import { unitsToKobo } from "./math";
+import { divRound, unitsToKobo } from "./math";
 import { unitsOf } from "./format";
 import type { Kind, Source } from "./plans";
 
@@ -106,7 +106,7 @@ export function payersOf(pays: Pay[], sources: Record<string, Source>, today: st
     const byMonth = new Map<string, bigint>();
     for (const p of ps) byMonth.set(monthKey(p.date), (byMonth.get(monthKey(p.date)) ?? ZERO) + p.units);
     const paid4 = last4.map((k) => byMonth.get(k) ?? ZERO).filter((v) => v > ZERO);
-    const typical = paid4.length ? sum(paid4) / BigInt(paid4.length) : ZERO;
+    const typical = paid4.length ? divRound(sum(paid4), BigInt(paid4.length)) : ZERO; // half up (adversary d37)
     const latest = ps[0]!;
     return {
       from,
