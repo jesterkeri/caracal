@@ -128,6 +128,20 @@ const toJson = (p: Plans) =>
     sources: p.sources,
   });
 
+/** True when two plans hold the same items, whatever order their fields were built in. */
+export function samePlans(a: Plans, b: Plans): boolean {
+  const norm = (p: Plans) => {
+    const r = parsePlans(toJson(p));
+    return r.ok ? toJson(r.plans) : null;
+  };
+  const x = norm(a);
+  return x !== null && x === norm(b);
+}
+
+/** What savePlans answers: true when kept, false when this browser did not keep it, "changed" when another tab saved first. */
+export type SaveResult = boolean | "changed";
+export const PLANS_CHANGED = "Your plans were changed in another tab, so nothing changed here. They now show as that tab left them: check them and try again.";
+
 /** Saves the plans and reads them back. False when this browser did not keep them exactly. */
 export function writePlans(store: Store, wallet: string, plans: Plans): boolean {
   const text = toJson(plans);

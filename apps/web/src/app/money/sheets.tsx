@@ -10,7 +10,7 @@ import { Icon } from "@/components/icons";
 import { Sheet } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, goalDates, goalMonth, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
-import { MAX_GOALS, isDay, reshare, type Kind, type Plans } from "@/lib/money/plans";
+import { MAX_GOALS, PLANS_CHANGED, isDay, reshare, type Kind, type Plans, type SaveResult } from "@/lib/money/plans";
 import { MAX_TRIES, QLIST, answersMatch, keepsTries, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
 import { payerInitials, type Pay, type Payer } from "@/lib/money/derive";
 import type { DayRate } from "@/lib/money/earnings";
@@ -38,13 +38,15 @@ type Common = {
   wallet: string;
   today: string;
   rate: DayRate | null;
-  savePlans: (p: Plans) => boolean;
+  savePlans: (p: Plans) => SaveResult;
   toast: (t: string) => void;
   onClose: () => void;
 };
 
 /** An item as text, to tell whether another tab changed it since a sheet opened (adversary d23). */
 const asText = (v: unknown) => JSON.stringify(v ?? null, (_k, y: unknown) => (typeof y === "bigint" ? `${y}n` : y));
+/** Why a save did not happen, or null when it did (adversary d25: another tab saved first). */
+const notSaved = (r: SaveResult) => (r === true ? null : r === "changed" ? PLANS_CHANGED : NOT_KEPT);
 const CHANGED_ELSEWHERE = "This was changed or deleted in another tab, so nothing changed here. Close this and open it again.";
 const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 /** Commas and spaces are read only as thousands separators (1,000.5); anything else, like a decimal comma (1,5), is left for the parser to refuse rather than read as 15 (adversary d5). */
@@ -135,7 +137,8 @@ function BillForm(x: Common & { id: string | null; safeShown: boolean }) {
     const bill: Bill = { id: b?.id ?? newId("b"), name: n, kobo: k, every, due };
     const bills = b ? x.plans.bills.map((y) => (y.id === b.id ? bill : y)) : [...x.plans.bills, bill];
     if (bills.length > 50) return setErr({ save: "You can keep up to 50 bills." });
-    if (!x.savePlans({ ...x.plans, bills })) return setErr({ save: NOT_KEPT });
+    const no = notSaved(x.savePlans({ ...x.plans, bills }));
+    if (no) return setErr({ save: no });
     x.onClose();
     // Safe to spend is named only when it is shown, on a current tax estimate (adversary d19).
     const share = `₦${koboText(monthlyOf(k, EVERY_MONTHS[every]))} a month`;
@@ -143,7 +146,8 @@ function BillForm(x: Common & { id: string | null; safeShown: boolean }) {
   };
   const del = () => {
     if (!b) return;
-    if (!x.savePlans({ ...x.plans, bills: x.plans.bills.filter((y) => y.id !== b.id) })) return setErr({ save: NOT_KEPT });
+    const no = notSaved(x.savePlans({ ...x.plans, bills: x.plans.bills.filter((y) => y.id !== b.id) }));
+    if (no) return setErr({ save: no });
     x.onClose();
     x.toast(`${b.name} deleted.`);
   };
@@ -216,13 +220,15 @@ function SubForm(x: Common & { id: string | null }) {
     const sub: Sub = { id: s?.id ?? newId("s"), name: n, cur, amount, every, renew };
     const subs = s ? x.plans.subs.map((y) => (y.id === s.id ? sub : y)) : [...x.plans.subs, sub];
     if (subs.length > 50) return setErr({ save: "You can keep up to 50 subscriptions." });
-    if (!x.savePlans({ ...x.plans, subs })) return setErr({ save: NOT_KEPT });
+    const no = notSaved(x.savePlans({ ...x.plans, subs }));
+    if (no) return setErr({ save: no });
     x.onClose();
     x.toast(`${n} saved.`);
   };
   const del = () => {
     if (!s) return;
-    if (!x.savePlans({ ...x.plans, subs: x.plans.subs.filter((y) => y.id !== s.id) })) return setErr({ save: NOT_KEPT });
+    const no = notSaved(x.savePlans({ ...x.plans, subs: x.plans.subs.filter((y) => y.id !== s.id) }));
+    if (no) return setErr({ save: no });
     x.onClose();
     x.toast(`${s.name} deleted.`);
   };
@@ -346,7 +352,8 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
       const i = isNew ? next.length - 1 : next.findIndex((y) => y.id === goal.id);
       next = reshare(next, i, next.length === 1 ? 100 : share);
       // The goal first, then the questions, so a refused save changes nothing and a refused question write is named.
-      if (!x.savePlans({ ...x.plans, goals: next, gi: i })) return setErr({ save: NOT_KEPT });
+      const no = notSaved(x.savePlans({ ...x.plans, goals: next, gi: i }));
+      if (no) return setErr({ save: no });
       // From here the goal exists: a retry after a refused question write edits it, never adds it again (adversary d8).
       if (isNew) setMode({ isNew: false, id: goal.id });
       setOpened(asText(next[i]));
@@ -659,7 +666,8 @@ function SourceForm(x: Common & { payer: Payer }) {
   const [opened] = useState(() => JSON.stringify(x.plans.sources[p.from] ?? null));
   const put = (src: Plans["sources"][string], said: string) => {
     if (JSON.stringify(x.plans.sources[p.from] ?? null) !== opened) return setErr("This was changed in another tab, so nothing changed here. Close this and open it again.");
-    if (!x.savePlans({ ...x.plans, sources: { ...x.plans.sources, [p.from]: src } })) return setErr(NOT_KEPT);
+    const no = notSaved(x.savePlans({ ...x.plans, sources: { ...x.plans.sources, [p.from]: src } }));
+    if (no) return setErr(no);
     x.onClose();
     x.toast(said);
   };

@@ -12,7 +12,7 @@ import { goalThisMonth, lagosDayOf, lagosToday, monthKey, payersOf, paysOf, read
 import { shortDay } from "@/lib/money/format";
 import { useLagosToday } from "@/lib/money/use-today";
 import { safeToSpend } from "@/lib/money/math";
-import { EMPTY_PLANS, taxBasis, taxWaitText, writePlans, type TaxBasis } from "@/lib/money/plans";
+import { EMPTY_PLANS, PLANS_CHANGED, taxBasis, taxWaitText, writePlans, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { browserStore } from "@/lib/auth/wallet-binding";
 import { EarningsTab } from "./earnings-tab";
@@ -66,7 +66,8 @@ export default function MoneyPage() {
     if (!plans.ok) return toast("Your saved plans could not be read, so nothing changed.");
     const cur = p.sources[py.from] ?? { kind: py.kind };
     const next = act === "okd" ? { ...cur, okd: monthKey(today) } : { ...cur, ended: true };
-    if (!savePlans({ ...p, sources: { ...p.sources, [py.from]: next } })) return toast("This browser did not keep it, so nothing changed.");
+    const r = savePlans({ ...p, sources: { ...p.sources, [py.from]: next } });
+    if (r !== true) return toast(r === "changed" ? PLANS_CHANGED : "This browser did not keep it, so nothing changed.");
     toast(act === "okd" ? "Got it. Caracal will check again next month." : "Marked as ended. It no longer counts as regular income.");
   };
 
@@ -189,7 +190,10 @@ export default function MoneyPage() {
             pays={pays}
             onGoal={(isNew) => setOpen({ kind: "goal", isNew })}
             onMove={() => setOpen({ kind: "move" })}
-            onPickGoal={(i) => savePlans({ ...p, gi: i }) || toast("This browser did not keep it, so nothing changed.")}
+            onPickGoal={(i) => {
+              const r = savePlans({ ...p, gi: i });
+              if (r !== true) toast(r === "changed" ? PLANS_CHANGED : "This browser did not keep it, so nothing changed.");
+            }}
           />
         ) : (
           <SpendingTab today={today} rate={rate} plans={p} spendUnits={pots.spend} safe={safe} taxSeen={taxSeen} taxWait={taxWait} onBill={(id) => setOpen({ kind: "bill", id })} onSub={(id) => setOpen({ kind: "sub", id })} />

@@ -16,7 +16,7 @@ import { loadSplit, type Loaded } from "@/lib/split/actions";
 import { restoreWallet, type Account } from "@/lib/split/restore";
 import type { EarningsOutcome } from "./earnings";
 import { lagosToday } from "./derive";
-import { readPlans, readTaxSeen, writePlans, type Plans, type PlansRead, type TaxSeen } from "./plans";
+import { readPlans, readTaxSeen, samePlans, writePlans, type Plans, type PlansRead, type SaveResult, type TaxSeen } from "./plans";
 
 export const WALLET_UNCHECKED = "Caracal could not load your wallet. Check your connection and reload the page.";
 export const SIGN_IN_UNCHECKED = "Caracal could not verify your sign-in. Check your connection and reload the page, or open the wallet page to sign out and in again.";
@@ -121,15 +121,25 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
     return () => window.removeEventListener("storage", f);
   }, [wallet]);
 
-  /** Saves new plans; false (and nothing changed on screen) when this browser did not keep them. */
+  /**
+   * Saves new plans; false (and nothing changed on screen) when this browser did not keep them. "changed" when the stored
+   * plans are no longer the ones this tab shows: another tab saved, and this one has not heard (a frozen phone tab, or one
+   * restored from the back/forward cache). Nothing is written over them; the tab shows them as they are now (adversary d25).
+   */
   const savePlans = useCallback(
-    (next: Plans): boolean => {
+    (next: Plans): SaveResult => {
       // Never over a record this browser could not read: that is cleared only by the page's own Clear button (adversary d9).
-      if (!wallet || !plans.ok || !writePlans(browserStore, wallet, next)) return false;
+      if (!wallet || !plans.ok) return false;
+      const now = readPlans(browserStore, wallet);
+      if (!now.ok || !samePlans(now.plans, plans.plans)) {
+        setPlansState(now);
+        return now.ok ? "changed" : false;
+      }
+      if (!writePlans(browserStore, wallet, next)) return false;
       setPlansState({ ok: true, plans: next });
       return true;
     },
-    [wallet, plans.ok],
+    [wallet, plans],
   );
 
   const retry = useCallback(() => {
