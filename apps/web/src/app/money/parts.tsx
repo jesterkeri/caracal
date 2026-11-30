@@ -5,11 +5,13 @@
 import type { ReactNode } from "react";
 import { Icon, type IconId } from "@/components/icons";
 import { Naira } from "@/components/ui";
-import { koboText, unitsText } from "@/lib/money/format";
+import { koboText, rateText, unitsText } from "@/lib/money/format";
 import { unitsToKobo } from "@/lib/money/math";
 
 /** Naira from kobo, drawn sign. */
 export const N = ({ kobo }: { kobo: bigint }) => <Naira text={koboText(kobo)} />;
+/** A CBN rate in naira per USD, as CBN wrote it (adversary d28). */
+export const R = ({ rate }: { rate: string }) => <Naira text={rateText(rate)} />;
 /** "12.30 USDC". */
 export const U = ({ units }: { units: bigint }) => <>{unitsText(units)} USDC</>;
 /** Kobo at a rate, or zero when it cannot be read (only used once the rate was checked). */

@@ -17,7 +17,7 @@ import type { DayRate } from "@/lib/money/earnings";
 import { browserStore } from "@/lib/auth/wallet-binding";
 import { explorerLink } from "@/lib/stellar/config";
 import { splitMoveHref } from "@/lib/split/prefill";
-import { Chips, N } from "./parts";
+import { Chips, N, R } from "./parts";
 
 const ZERO = BigInt(0);
 const EVERY_LABEL: Record<Every, string> = { month: "Every month", quarter: "Every 3 months", year: "Every year" };
@@ -725,7 +725,7 @@ function PayDetail({ pay: p, onClose }: { pay: Pay; onClose: () => void }) {
       <p className="small num">
         {p.kobo !== null && p.rate ? (
           <>
-            <N kobo={p.kobo} /> on {shortDay(p.date)} at <N kobo={unitsToKobo(BigInt(10_000_000), p.rate.rate) ?? ZERO} /> per USD,{" "}
+            <N kobo={p.kobo} /> on {shortDay(p.date)} at <R rate={p.rate.rate} /> per USD,{" "}
             <a className="link" href="https://www.cbn.gov.ng/rates/ExchRateByCurrency.html" target="_blank" rel="noopener noreferrer">
               CBN official rate
             </a>

@@ -22,6 +22,15 @@ export const koboText = (kobo: bigint) => grouped(kobo, 2);
 /** Smallest USDC units as "12.30". */
 export const unitsText = (units: bigint) => grouped(units, 7);
 /** Smallest USDC units as "12.30 USDC". */
+/**
+ * A CBN rate as CBN wrote it ("1387.8883" reads "1,387.8883"), with at least two decimals: the rate the naira beside it
+ * was worked out at, never one rounded to the kobo (adversary d28).
+ */
+export function rateText(rate: string): string {
+  const [i = "0", d = ""] = rate.split(".");
+  return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${d.replace(/0+$/, "").padEnd(2, "0")}`;
+}
+
 export const usdcText = (units: bigint) => `${unitsText(units)} USDC`;
 /** A plain number with two decimals, for amounts that are already only for display (chart labels). */
 export const num2 = (v: number) => fmt.format(v);

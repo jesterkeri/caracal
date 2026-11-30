@@ -12,12 +12,12 @@ import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, shortDay, unitsText } from "@/lib/money/format";
 import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
-import { UNITS_PER_USDC, safeToSpend, safeUnitsOf, shareOf, unitsToKobo } from "@/lib/money/math";
+import { safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
 import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
 import { explorerLink } from "@/lib/stellar/config";
-import { Big, Msg, N, StackCard, kobo } from "../money/parts";
+import { Big, Msg, N, R, StackCard, kobo } from "../money/parts";
 
 const ZERO = BigInt(0);
 
@@ -153,7 +153,7 @@ export default function HomePage() {
               <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(safeUnitsOf(pots.spend, safe, r) ?? ZERO)} /><small>USDC</small></>} />
             </span>
             <span className="mo-sub num">
-              at <N kobo={unitsToKobo(UNITS_PER_USDC, r) ?? ZERO} />, CBN {shortDay(rate!.day)}
+              at <R rate={r} />, CBN {shortDay(rate!.day)}
             </span>
             {empty || !forWhat || kept === ZERO ? (
               <p className="mo-sub">
@@ -471,7 +471,7 @@ function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf }: { safe: NonNu
         </div>
       </div>
       <p className="mo-note">
-        Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <N kobo={unitsToKobo(UNITS_PER_USDC, rate) ?? ZERO} /> per USD, CBN official rate, {shortDay(rateDay)}.{" "}
+        Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <R rate={rate} /> per USD, CBN official rate, {shortDay(rateDay)}.{" "}
         {taxAsOf ? `Tax is your estimate of ${shortDay(lagosToday(new Date(taxAsOf)))}, an estimate, not tax advice.` : "Tax is an estimate, not tax advice."}
       </p>
     </div>

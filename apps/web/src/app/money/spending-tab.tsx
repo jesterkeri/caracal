@@ -9,10 +9,10 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
 import { koboText, shortDay, unitsText } from "@/lib/money/format";
-import { EVERY_MONTHS, UNITS_PER_USDC, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, unitsToKobo, type SafeResult } from "@/lib/money/math";
+import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
-import { Big, Msg, N, StackCard } from "./parts";
+import { Big, Msg, N, R, StackCard } from "./parts";
 import { lagosToday } from "@/lib/money/derive";
 
 /** What bills and subscriptions hold back: their monthly share, never more than the Spend pot holds (adversary d14). */
@@ -49,8 +49,6 @@ function Both({ k, rate, units: exact }: { k: bigint; rate: string; units?: bigi
 }
 
 const koboUnits = koboToUnits;
-/** The rate itself as kobo per USD, for the line that names it. */
-const rateKobo = (rate: string) => unitsToKobo(UNITS_PER_USDC, rate) ?? ZERO;
 
 export function SpendingTab(x: SpendingProps) {
   const [open, setOpen] = useState<string | null>(null);
@@ -158,7 +156,7 @@ export function SpendingTab(x: SpendingProps) {
               <span className="mo-lt" role="cell">
                 <b>Spend pot</b>
                 <span>
-                  {unitsText(x.spendUnits)} USDC at <N kobo={rateKobo(r.rate)} />
+                  {unitsText(x.spendUnits)} USDC at <R rate={r.rate} />
                 </span>
               </span>
               <span className="v" role="cell">
@@ -222,7 +220,7 @@ export function SpendingTab(x: SpendingProps) {
             </div>
           </div>
           <p className="mo-note">
-            Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <N kobo={rateKobo(r.rate)} /> per USD, CBN official rate, {shortDay(r.day)}
+            Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <R rate={r.rate} /> per USD, CBN official rate, {shortDay(r.day)}
             {r.day !== x.today ? " (the latest CBN published)" : ""}.{" "}
             {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
           </p>
