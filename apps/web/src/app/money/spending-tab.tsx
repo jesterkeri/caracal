@@ -13,6 +13,7 @@ import { EVERY_MONTHS, UNITS_PER_USDC, billMonthly, daysBetween, monthlyOf, safe
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
 import { Big, Msg, N, StackCard } from "./parts";
+import { lagosToday } from "@/lib/money/derive";
 
 /** What bills and subscriptions hold back: their monthly share, never more than the Spend pot holds (adversary d14). */
 const billsHeld = (s: SafeResult): bigint => {
@@ -209,7 +210,7 @@ export function SpendingTab(x: SpendingProps) {
           <p className="mo-note">
             Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <N kobo={rateKobo(r.rate)} /> per USD, CBN official rate, {shortDay(r.day)}
             {r.day !== x.today ? " (the latest CBN published)" : ""}.{" "}
-            {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(x.taxSeen.asOf.slice(0, 10))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
+            {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
           </p>
         </div>
       </section>

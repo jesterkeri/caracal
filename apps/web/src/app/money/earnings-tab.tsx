@@ -209,7 +209,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
     .sort((p, q) => (p.d < q.d ? -1 : p.d > q.d ? 1 : 0));
   const who = (p: Payer) => `${p.from.slice(0, 4)}…${p.from.slice(-4)}`;
   const why = (d: (typeof ds)[number]) => (d.b === ZERO ? `${who(d.p)} paid nothing` : d.a === ZERO ? `${who(d.p)} paid this month` : `${who(d.p)} paid ${d.d < ZERO ? "less" : "more"}`);
-  const lead = ds.length ? why(ch < ZERO ? ds[0]! : ds[ds.length - 1]!) : `Same as ${monthName(PREV)}`;
+  // Who changed against last month is said only when last month was read whole (adversary d16), as the headline is.
+  const lead = !prevKnown ? "Earlier payments cannot be read yet" : ds.length ? why(ch < ZERO ? ds[0]! : ds[ds.length - 1]!) : `Same as ${monthName(PREV)}`;
   const signed = (v: bigint) => <span className={v < ZERO ? "mo-neg" : "mo-pos"}>{`${v < ZERO ? "−" : "+"}${unitsText(v < ZERO ? -v : v)}`}</span>;
   const watch = watchOf(
     x.payers.map((p) => ({ ...p, okd: x.okd(p.from) === nowK ? nowK : undefined })),

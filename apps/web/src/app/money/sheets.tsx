@@ -626,7 +626,10 @@ function SourceForm(x: Common & { payer: Payer }) {
   const p = x.payer;
   const [kind, setKind] = useState<Kind>(p.kind);
   const [err, setErr] = useState<string | undefined>();
+  // What this client's record was when the sheet opened: if another tab changed it since, nothing is saved over it (adversary d16).
+  const [opened] = useState(() => JSON.stringify(x.plans.sources[p.from] ?? null));
   const put = (src: Plans["sources"][string], said: string) => {
+    if (JSON.stringify(x.plans.sources[p.from] ?? null) !== opened) return setErr("This was changed in another tab, so nothing changed here. Close this and open it again.");
     if (!x.savePlans({ ...x.plans, sources: { ...x.plans.sources, [p.from]: src } })) return setErr(NOT_KEPT);
     x.onClose();
     x.toast(said);

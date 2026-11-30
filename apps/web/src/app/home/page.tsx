@@ -10,7 +10,7 @@ import "../money/money.css";
 import { Icon } from "@/components/icons";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, shortDay, unitsText } from "@/lib/money/format";
-import { goalThisMonth, inYearSoFar, lastMonths, payerInitials, paysOf } from "@/lib/money/derive";
+import { goalThisMonth, inYearSoFar, lagosToday, lastMonths, payerInitials, paysOf } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
 import { UNITS_PER_USDC, safeToSpend, safeUnitsOf, shareOf, unitsToKobo } from "@/lib/money/math";
 import { EMPTY_PLANS } from "@/lib/money/plans";
@@ -442,7 +442,7 @@ function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf }: { safe: NonNu
       </div>
       <p className="mo-note">
         Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <N kobo={unitsToKobo(UNITS_PER_USDC, rate) ?? ZERO} /> per USD, CBN official rate, {shortDay(rateDay)}.{" "}
-        {taxAsOf ? `Tax is your estimate of ${shortDay(taxAsOf.slice(0, 10))}, an estimate, not tax advice.` : "Tax is an estimate, not tax advice."}
+        {taxAsOf ? `Tax is your estimate of ${shortDay(lagosToday(new Date(taxAsOf)))}, an estimate, not tax advice.` : "Tax is an estimate, not tax advice."}
       </p>
     </div>
   );
