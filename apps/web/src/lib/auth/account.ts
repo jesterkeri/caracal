@@ -115,3 +115,22 @@ export async function bindIfStillSignedIn(store: KeyValue, auth: AccountAuth, ki
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
+
+/**
+ * For a page that could not verify its session (no account to compare): call
+ * onChange once when supabase-js reports a sign-in or a sign-out, from this tab
+ * or another. Token refreshes and the first session read are not changes.
+ * Returns the unsubscribe.
+ */
+export function followSignInOrOut(auth: AccountAuth, onChange: () => void, ownChange: () => boolean = () => false): () => void {
+  let fired = false;
+  const { data } = auth.onAuthStateChange((event) => {
+    if (fired || ownChange() || (event !== "SIGNED_IN" && event !== "SIGNED_OUT")) return;
+    fired = true;
+    onChange();
+  });
+  return () => {
+    fired = true;
+    data.subscription.unsubscribe();
+  };
+}

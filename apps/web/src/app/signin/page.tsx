@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CaracalMark from "@/components/caracal-mark";
-import { followAccount, readSignInState, type SignInState } from "@/lib/auth/account";
+import { followAccount, followSignInOrOut, readSignInState, type SignInState } from "@/lib/auth/account";
 import { logSafe } from "@/lib/auth/log-safe";
 import { SIGNIN_ERRORS, signinErrorMessage, upstreamErrorCode, type SigninErrorCode } from "@/lib/auth/signin-errors";
 import { SIGN_OUT_FAILED, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
@@ -43,7 +43,12 @@ export default function SignIn() {
         const fromHash = upstreamErrorCode(hash);
         if (fromHash) console.error("sign-in error from Supabase (in the address fragment):", logSafe(hash.get("error_code")));
         fragmentCause = fromHash ? { code: fromHash, search: window.location.search, at: Date.now() } : null;
-        history.replaceState(null, "", window.location.pathname + window.location.search);
+        // A browser may refuse (a sandboxed frame, a rate limit): the cause is already kept, so the page still shows it (adversary s3).
+        try {
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+        } catch (e) {
+          console.error("could not clear the address fragment:", e instanceof Error ? e.name : "unknown");
+        }
       }
       if (fragmentCause && fragmentCause.search === window.location.search && Date.now() - fragmentCause.at < 5_000) code = fragmentCause.code;
     }
@@ -63,9 +68,12 @@ export default function SignIn() {
         if (signOutsHere !== signOutsAtStart) return;
         setSignIn(now);
         // A sign-in or sign-out in another tab: show the page for the new state.
-        if (now.kind !== "unverified") {
-          unfollow = followAccount(auth, now.kind === "verified" ? now.id : null, () => window.location.reload(), () => signingOutHere);
-        }
+        // A page that could not verify has no account to compare, so it reloads on a sign-in or sign-out another tab
+        // reports, which shows the page for the new state (adversary s3).
+        unfollow =
+          now.kind === "unverified"
+            ? followSignInOrOut(auth, () => window.location.reload(), () => signingOutHere)
+            : followAccount(auth, now.kind === "verified" ? now.id : null, () => window.location.reload(), () => signingOutHere);
       });
     return () => {
       gone = true;
