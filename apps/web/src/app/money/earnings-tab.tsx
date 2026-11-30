@@ -139,7 +139,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
 
   const chart = empty ? (
     <section className="card">
-      <Msg icon="i-chart" h="No money in yet" p="Send an invoice. When your client pays, the money lands in your wallet and shows up here month by month." />
+      <Msg icon="i-chart" h="No money in yet" p="When someone pays into your split, the money lands in your pots and shows up here month by month." />
     </section>
   ) : (
     <section className="card" aria-labelledby="ch-h">

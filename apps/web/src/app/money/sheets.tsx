@@ -97,7 +97,7 @@ export function MoneySheets(x: Common & { open: Open; goalPotUnits: bigint; goal
     o?.kind === "bill" ? (o.id ? "Edit bill" : "Add a bill") : o?.kind === "sub" ? (o.id ? "Edit subscription" : "Add a subscription") : o?.kind === "goal" ? (o.isNew ? "Add a goal" : x.plans.goals.length ? "Edit goal" : "Set a goal") : o?.kind === "move" ? "Move to Spend" : o?.kind === "source" ? `${payerInitials(o.payer.from)}, ${o.payer.from.slice(0, 4)}…${o.payer.from.slice(-4)}` : undefined;
   return (
     <Sheet open={o !== null} onClose={x.onClose} title={o?.kind === "pay" ? undefined : title} labelledBy={o?.kind === "pay" ? "pay-h" : undefined}>
-      {o?.kind === "bill" && <BillForm key={o.id ?? "new"} {...x} id={o.id} />}
+      {o?.kind === "bill" && <BillForm key={o.id ?? "new"} {...x} id={o.id} safeShown={x.safeNow !== null} />}
       {o?.kind === "sub" && <SubForm key={o.id ?? "new"} {...x} id={o.id} />}
       {o?.kind === "goal" && <GoalForm {...x} isNew={o.isNew} />}
       {o?.kind === "move" && <MoveForm {...x} />}
@@ -109,7 +109,7 @@ export function MoneySheets(x: Common & { open: Open; goalPotUnits: bigint; goal
 
 /* ---------- bill ---------- */
 
-function BillForm(x: Common & { id: string | null }) {
+function BillForm(x: Common & { id: string | null; safeShown: boolean }) {
   const b = x.id ? x.plans.bills.find((y) => y.id === x.id) : undefined;
   const [amt, setAmt] = useState(b ? koboText(b.kobo).replace(/,/g, "") : "");
   const [name, setName] = useState(b?.name ?? "");
@@ -132,7 +132,9 @@ function BillForm(x: Common & { id: string | null }) {
     if (bills.length > 50) return setErr({ save: "You can keep up to 50 bills." });
     if (!x.savePlans({ ...x.plans, bills })) return setErr({ save: NOT_KEPT });
     x.onClose();
-    x.toast(`${n} saved. Safe to spend now sets aside ₦${koboText(monthlyOf(k, EVERY_MONTHS[every]))} a month for it.`);
+    // Safe to spend is named only when it is shown, on a current tax estimate (adversary d19).
+    const share = `₦${koboText(monthlyOf(k, EVERY_MONTHS[every]))} a month`;
+    x.toast(x.safeShown ? `${n} saved. Safe to spend now sets aside ${share} for it.` : `${n} saved. Its share is ${share}; Safe to spend will set it aside once it can be shown.`);
   };
   const del = () => {
     if (!b) return;
@@ -396,7 +398,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
           </span>
           <span className="gm-ot">
             <b>Flexible</b>
-            <small>You can take money out before the date. First you answer your security questions and use your passkey.</small>
+            <small>You can take money out before the date. From here you answer your security questions first, a pause to think twice in this browser; your passkey protects the money, and the Split page can move it too.</small>
           </span>
         </p>
         {editQ ? (
