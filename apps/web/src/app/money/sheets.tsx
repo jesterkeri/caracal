@@ -464,7 +464,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
 
 /* ---------- move Goal to Spend ---------- */
 
-function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: bigint) => bigint | null; safeNow: bigint | null }) {
+function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint; safeAfterMove: (units: bigint) => bigint | null; safeNow: bigint | null }) {
   const pot = x.goalPotUnits;
   const g = x.plans.goals[x.plans.gi] ?? x.plans.goals[0];
   const [amt, setAmt] = useState(unitsPlain(pot));
@@ -481,6 +481,10 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
   const after = ok ? x.safeAfterMove(v) : null;
   // Never shown as going down: two roundings of the same money can differ by a kobo (adversary d7 suspicion).
   const up = after !== null && x.safeNow !== null ? (after > x.safeNow ? after - x.safeNow : ZERO) : null;
+  // The goals whose shortfall this month grows with the move, by the same figure Safe to spend holds back for them. A
+  // smaller gain with none of them growing is held back for bills, subscriptions or tax instead (adversary d21).
+  const shortOf = (goal: Goal, p: bigint) => goalMonth(goal, p, x.goalThisMonthUnits, x.today).short;
+  const shorter = ok ? x.plans.goals.filter((goal) => shortOf(goal, pot - v) > shortOf(goal, pot)).map((goal) => goal.name) : [];
   const go = () => window.location.assign(splitMoveHref(unitsPlain(v!)));
 
   const next = (e: FormEvent) => {
@@ -601,9 +605,14 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
         <p className="small num" aria-live="polite">
           {/* Three roundings (the move, the pot before and after it) can differ by a kobo with no change in the goal's
               need, so only a larger gap means something extra is held back (adversary d20). */}
-          {vK - up > BigInt(1) ? (
+          {vK - up > BigInt(1) && shorter.length > 0 ? (
             <>
-              Safe to spend goes up by about <b><N kobo={up} /></b>, not the full <N kobo={vK} />. {g.name} will then need more each month, and the extra is held back.
+              Safe to spend goes up by about <b><N kobo={up} /></b>, not the full <N kobo={vK} />. {shorter.join(" and ")} will then need more each month, and the extra is held back.
+            </>
+          ) : vK - up > BigInt(1) ? (
+            // The goals need no more, so the rest goes first to what Safe to spend sets aside (adversary d21).
+            <>
+              Safe to spend goes up by about <b><N kobo={up} /></b>, not the full <N kobo={vK} />: the rest first covers what Safe to spend sets aside for your bills, subscriptions or tax.
             </>
           ) : (
             // The pot still covers the goal after the move, so nothing extra is held back (adversary d8).
@@ -700,6 +709,9 @@ function PayDetail({ pay: p, onClose }: { pay: Pay; onClose: () => void }) {
             </a>
             {p.rate.day !== p.date ? ` of ${shortDay(p.rate.day)}, the latest CBN published on or before that day` : ""}
           </>
+        ) : p.rateUnread ? (
+          // The list was not read, so what CBN published is not known here (adversary d21).
+          "CBN's rate list could not be read just now, so this payment has no naira value here. Reload the page to try again."
         ) : (
           "No CBN rate was published within 10 days before this payment, so it has no naira value here."
         )}

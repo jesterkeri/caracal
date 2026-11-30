@@ -30,6 +30,8 @@ export type EarningPayment = {
   invoiceRef: string;
   /** The CBN rate it is valued at, or null when CBN published none on or before its day in the list read. */
   rate: DayRate | null;
+  /** True when CBN's list could not be read, so `rate` is null for that reason and not because CBN published none (adversary d21). */
+  rateUnread?: true;
 };
 
 export type EarningsOutcome =
@@ -111,6 +113,7 @@ export async function readEarnings(wallet: string, deps: EarningsDeps, networkPa
         from: p.from,
         invoiceRef: p.invoiceRef,
         rate: table ? rateOnOrBefore(table, date) : null,
+        ...(table ? {} : { rateUnread: true as const }),
       };
     }),
     today: table ? rateOnOrBefore(table, today) : null,

@@ -339,7 +339,8 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           )}
         </ul>
         <p className="mo-note">
-          {x.payers.some((p) => p.kind === "prize" && (p.byMonth.get(prevK) ?? ZERO) > ZERO) ? "" : "No prize or bounty in either month. "}Prizes and bounties are one-off, so a month with one looks higher than usual.
+          {/* Both months are checked, and last month only when it can be read whole (adversary d21). */}
+          {x.payers.some((p) => p.kind === "prize" && ((p.byMonth.get(prevK) ?? ZERO) > ZERO || (p.byMonth.get(nowK) ?? ZERO) > ZERO)) ? "" : prevKnown ? "No prize or bounty in either month. " : "No prize or bounty this month. "}Prizes and bounties are one-off, so a month with one looks higher than usual.
         </p>
       </StackCard>
 
