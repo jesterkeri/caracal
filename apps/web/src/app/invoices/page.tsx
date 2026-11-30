@@ -272,12 +272,13 @@ function mayStillOpen(ref: string): boolean {
 function openingMayStillLand(rows: readonly ShownRow[]): boolean {
   // An entry the network has not shown, and has not yet read past the last ledger its opening could land at, may
   // still open: from this browser or any other device, whatever this browser's storage kept (adversary i33).
-  if (rows.some((r) => r.chain === null && !cannotOpenAnyMore(r))) return true;
+  // One this browser saw confirmed as opened has landed, whatever a lagging read shows, so it holds nothing (adversary i38).
+  if (rows.some((r) => r.chain === null && r.ahead !== "opened" && !cannotOpenAnyMore(r))) return true;
   // One the network could not be asked about just now, started in the last few minutes: the same (adversary i35).
   // Older ones are weighed against the ledger read at the press (unreadableMayLand).
   if (rows.some((r) => r.chain === "unreadable" && startedRecently(r.created_at))) return true;
   const refs = new Set([...openingUnknown.keys(), ...Object.keys(savedOpenings())]);
-  const onChain = new Set(rows.filter((r) => r.chain !== null && r.chain !== "unreadable").map((r) => r.invoice_ref));
+  const onChain = new Set(rows.filter((r) => (r.chain !== null && r.chain !== "unreadable") || r.ahead === "opened").map((r) => r.invoice_ref));
   return [...refs].some((ref) => !onChain.has(ref) && mayStillOpen(ref));
 }
 
