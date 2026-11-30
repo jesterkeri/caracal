@@ -203,7 +203,7 @@ body {
   .chip-bad { background: var(--c-bad-soft); color: var(--c-on-bad-soft); }
   .chip-unsure { background: var(--c-unsure-soft); color: var(--c-on-unsure-soft); }
   /* Guided setup (components/setup-steps.tsx, app/setup/page.tsx). */
-  .setup-bar { margin-bottom: 1rem; }
+
   .setup-list { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
   .setup-overview { gap: 0.875rem; padding: 1.25rem; } /* .setup-list zeroes padding; this list is also a .card */
   .setup-item { display: flex; align-items: center; gap: 0.625rem; font-size: 0.9375rem; color: var(--c-muted); }
@@ -356,4 +356,32 @@ body {
   .m3-loader path { fill: currentColor; }
   @keyframes m3-turn { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .m3-loader svg, .sheet[open] { animation: none; } .snackbar { transition: none; } }
+}
+
+/* =================== Guided setup: a step page's frame (components/setup-steps.tsx) ===================
+   Top: a slim strip, one segment per step (where the person is). Bottom: a bar pinned to the screen with what this
+   step left done and what comes next, Back on the left and the way on at the bottom right (Joshua, 30 Nov). The phone
+   tab bar is hidden while it shows, so the step's own way on is the only thing at the bottom. */
+@layer components {
+  .setup-strip { display: flex; flex-direction: column; gap: 0.625rem; }
+  .setup-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+  .setup-row .setup-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 0.375rem; row-gap: 0.5rem; font-size: 0.75rem; line-height: 1.35; }
+  .setup-row .setup-item::before { content: ""; grid-column: 1 / -1; height: 4px; border-radius: 999px; background: var(--c-line-strong); }
+  .setup-row .setup-item.now::before { background: color-mix(in srgb, var(--c-green) 45%, var(--c-line-strong)); }
+  .setup-row .setup-item.done::before { background: var(--c-green); }
+  .setup-row .setup-item.done { color: var(--c-green-text); font-weight: 600; }
+  .setup-row .setup-dot { width: 20px; height: 20px; font-size: 0.6875rem; }
+  .setup-tag { grid-column: 2; font-size: 0.6875rem; font-weight: 600; }
+  .setup-foot { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--c-page) 90%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); box-shadow: 0 -1px 0 var(--c-line); }
+  .setup-foot-in { margin-inline: auto; display: flex; max-width: 26rem; flex-direction: column; gap: 0.625rem; }
+  .setup-foot .setup-acts { flex-wrap: nowrap; }
+  .setup-next:not(:disabled)::after { content: "\2192"; }
+  html:has(.setup-foot) .tabbar { display: none; }
+  /* /wallet's Disconnect would out-weigh the bar's Next during setup: a small muted link there. */
+  html:has(.setup-foot) .wallet-disconnect { min-height: 0; width: auto; align-self: flex-start; padding: 0; background: none; box-shadow: none; font-size: 0.875rem; font-weight: 500; color: var(--c-muted); text-decoration: underline; text-underline-offset: 3px; }
+  html:has(.setup-foot) body { padding-bottom: 10rem; }
+  @media (min-width: 1024px) {
+    .setup-foot { left: 264px; }
+  }
 }

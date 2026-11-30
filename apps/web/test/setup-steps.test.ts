@@ -52,7 +52,7 @@ describe("SetupBar", () => {
     const { SetupBar } = await import("../src/components/setup-steps");
     const t = expand(SetupBar({ step: 1, done: false }));
     expect(text(t)).toContain("Step 1 of 3");
-    expect(text(t)).toContain("Finish this step to go on.");
+    expect(text(t)).toContain("Create your wallet above to go on.");
     expect(links(t)).toEqual([["Back", "/setup?steps=1"]]);
   });
 

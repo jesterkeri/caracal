@@ -735,7 +735,8 @@ export default function WalletPage() {
               This browser did not record this wallet as your account&apos;s (its storage refused, or your sign-in could not be checked just now), so your other pages and a reload will not find it. Allow this site to store data, then reload this page and connect it again.
             </p>
           )}
-          <button className="btn btn-secondary btn-block" onClick={disconnect}>
+          {/* In setup the way on is the bottom bar's Next, so globals.css draws this as a small link there (an outside review). */}
+          <button className="btn btn-secondary btn-block wallet-disconnect" onClick={disconnect}>
             Disconnect
           </button>
         </div>
