@@ -23,7 +23,9 @@ let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null 
  * The address this page keeps: its path, and the query's `error` only as one of the fixed codes (any other value becomes
  * "failed", the message signinErrorMessage shows for it). Every other query key and value, and the fragment, are
  * dropped, since any of them may carry a token (Codex sign-in R6). /signin never exchanges a sign-in code: the callback
- * does, and the site root forwards a code there, so a `code` here is dropped too, before the Supabase client is made.
+ * does, and the site root forwards a code there, so a `code` here is dropped too. This runs before the Supabase client is
+ * made; only when history.replaceState is refused is the client made while the page is already loading again at the
+ * kept address (adversary s11).
  */
 function keptSignInAddress(): string {
   const error = new URLSearchParams(window.location.search).get("error");
