@@ -44,7 +44,7 @@ export default function HomePage() {
   const config = loaded?.kind === "present" ? loaded.config : null;
   // Safe to spend stands only on a current tax estimate: none, or one older than a payment, is never counted as zero
   // tax (Codex design R1 #1).
-  const basis: TaxBasis = outcome?.status === "ok" ? taxBasis(taxSeen, { payments: outcome.payments, coverageFrom: outcome.coverage.from, complete: outcome.complete }) : { kind: "none" };
+  const basis: TaxBasis = outcome?.status === "ok" ? taxBasis(taxSeen, { payments: outcome.payments, coverageFrom: outcome.coverage.from, complete: outcome.complete, unclassified: outcome.unclassified }) : { kind: "none" };
   const safe =
     pots && rate && plans.ok && basis.kind === "current"
       ? safeToSpend({ spendUnits: pots.spend, goalPotUnits: pots.goal, taxPotUnits: pots.tax, goalThisMonthUnits: goalThisMonth(pays, today), goals: p.goals, bills: p.bills, subs: p.subs, taxEstimateKobo: basis.seen.totalKobo, rate: rate.rate, today })
@@ -188,7 +188,7 @@ export default function HomePage() {
           </>
         ) : (
           <>
-            <span className="mo-big mo-na">{plans.ok && r && basis.kind !== "current" ? "Needs a tax estimate" : "Not loaded"}</span>
+            <span className="mo-big mo-na">{plans.ok && r && basis.kind !== "current" ? (basis.kind === "unclassified" ? "On hold" : "Needs a tax estimate") : "Not loaded"}</span>
             <span className="mo-sub">
               {!plans.ok
                 ? "The plans saved in this browser could not be read. Open Money to see why."
@@ -200,7 +200,8 @@ export default function HomePage() {
             </span>
             {/* Cash out never waits on Safe to spend: /cashout reads its own balance (adversary d27). */}
             <div className="mo-acts">
-              {plans.ok && r && basis.kind !== "current" && (
+              {/* No estimate can be made over USDC that is not a recorded payment, so no link to try (Codex design R2). */}
+              {plans.ok && r && basis.kind !== "current" && basis.kind !== "unclassified" && (
                 <a className="btn btn-secondary btn-sm" href="/tax">
                   Estimate your tax
                 </a>

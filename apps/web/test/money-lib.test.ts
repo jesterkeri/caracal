@@ -160,9 +160,9 @@ describe("the last tax estimate kept in this browser", () => {
   it("is read only with the ISO time the Tax page writes; other date text is refused, never sliced", async () => {
     const { readTaxSeen, writeTaxSeen } = await import("../src/lib/money/plans");
     const s = mem();
-    writeTaxSeen(s, W, { totalKobo: B(5_000_000), asOf: "2026-11-28T10:00:00.000Z" });
-    expect(readTaxSeen(s, W)).toEqual({ totalKobo: B(5_000_000), asOf: "2026-11-28T10:00:00.000Z" });
-    s.m.set(`caracal-tax-seen-v1:${W}`, JSON.stringify({ totalKobo: "5000000", asOf: "Nov 28, 2026" }));
+    writeTaxSeen(s, W, { totalKobo: B(5_000_000), asOf: "2026-11-28T10:00:00.000Z", taxYear: 2026 });
+    expect(readTaxSeen(s, W)).toEqual({ totalKobo: B(5_000_000), asOf: "2026-11-28T10:00:00.000Z", taxYear: 2026 });
+    s.m.set(`caracal-tax-seen-v1:${W}`, JSON.stringify({ totalKobo: "5000000", asOf: "Nov 28, 2026", taxYear: 2026 }));
     expect(readTaxSeen(s, W)).toBeNull();
   });
 });

@@ -74,7 +74,7 @@ function moneyTab(hash: string, name: string) {
   return text(mount(tab.type as (p: unknown) => unknown, tab.props)());
 }
 
-const SEEN = (asOf: string): TaxSeen => ({ totalKobo: BigInt(0), asOf, through: asOf });
+const SEEN = (asOf: string): TaxSeen => ({ totalKobo: BigInt(0), asOf, through: asOf, taxYear: 2026 });
 
 beforeEach(() => {
   state.today = "2026-11-30";
@@ -100,14 +100,14 @@ describe("Codex design R1 P1: the tax basis Safe to spend stands on", () => {
     expect(taxBasis(SEEN("2026-11-25T00:00:00.000Z"), read([], { from: "2026-11-23T00:00:00Z", complete: false })).kind).toBe("current");
   });
   it("adversary d18: a record with no 'through' (what it counted) is never current", () => {
-    expect(taxBasis({ totalKobo: BigInt(0), asOf: "2026-11-29T12:00:00.000Z" }, read([])).kind).toBe("outdated");
+    expect(taxBasis({ totalKobo: BigInt(0), asOf: "2026-11-29T12:00:00.000Z", taxYear: 2026 }, read([])).kind).toBe("outdated");
   });
   it("adversary d18: 'through' is kept and read back, and a bad one is dropped", () => {
     const m = new Map<string, string>();
     const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-    expect(writeTaxSeen(store, WALLET, { totalKobo: BigInt(5), asOf: "2026-11-29T12:00:00.000Z", through: "2026-11-29T11:59:30Z" })).toBe(true);
-    expect(readTaxSeen(store, WALLET)).toEqual({ totalKobo: BigInt(5), asOf: "2026-11-29T12:00:00.000Z", through: "2026-11-29T11:59:30Z" });
-    m.set(`caracal-tax-seen-v1:${WALLET}`, JSON.stringify({ totalKobo: "5", asOf: "2026-11-29T12:00:00.000Z", through: "Nov 29" }));
+    expect(writeTaxSeen(store, WALLET, { totalKobo: BigInt(5), asOf: "2026-11-29T12:00:00.000Z", through: "2026-11-29T11:59:30Z", taxYear: 2026 })).toBe(true);
+    expect(readTaxSeen(store, WALLET)).toEqual({ totalKobo: BigInt(5), asOf: "2026-11-29T12:00:00.000Z", through: "2026-11-29T11:59:30Z", taxYear: 2026 });
+    m.set(`caracal-tax-seen-v1:${WALLET}`, JSON.stringify({ totalKobo: "5", asOf: "2026-11-29T12:00:00.000Z", through: "Nov 29", taxYear: 2026 }));
     expect(readTaxSeen(store, WALLET)?.through).toBeUndefined();
   });
   it("a payment time that cannot be read: outdated, never current", () => {
@@ -204,7 +204,7 @@ describe("Codex design R1 P1: the Tax page forgets an estimate a later attempt d
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
     const { KNOWN_WALLETS_KEY } = await import("../src/lib/auth/wallet-binding");
-    const old = JSON.stringify({ totalKobo: "123400", asOf: "2026-11-20T09:00:00.000Z" });
+    const old = JSON.stringify({ totalKobo: "123400", asOf: "2026-11-20T09:00:00.000Z", taxYear: 2026 });
     const store = new Map<string, string>([
       [KNOWN_WALLETS_KEY, JSON.stringify({ A: TW })],
       [`caracal-tax-seen-v1:${TW}`, old],

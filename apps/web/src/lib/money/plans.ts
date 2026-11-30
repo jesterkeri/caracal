@@ -2,6 +2,7 @@
 // They are the person's own notes, never signed and never on chain, kept in this browser for this wallet. Nothing
 // here moves money. A record that cannot be read is reported, never guessed at or silently replaced.
 
+import type { Unclassified } from "@/lib/tax/chain-payments";
 import type { Bill, Every, Goal, Sub } from "./math";
 
 export type Kind = "regular" | "project" | "prize";
@@ -14,7 +15,7 @@ export type Source = { kind: Kind; ended?: boolean; okd?: string };
  * after `through` is in no estimate, even one before `asOf`, so it makes the estimate outdated (adversary d18). A record
  * without `through` cannot show what it counted, so it is never current.
  */
-export type TaxSeen = { totalKobo: bigint; asOf: string; through?: string };
+export type TaxSeen = { totalKobo: bigint; asOf: string; through?: string; taxYear: number };
 
 export type Plans = {
   goals: Goal[];
@@ -163,7 +164,10 @@ export function readTaxSeen(store: Store, wallet: string): TaxSeen | null {
     // Only the ISO time the Tax page writes: the pages slice its date, so any other Date.parse-able text is refused (adversary d5).
     if (k === null || typeof v.asOf !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(v.asOf) || Number.isNaN(Date.parse(v.asOf))) return null;
     const through = typeof v.through === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v.through) && !Number.isNaN(Date.parse(v.through)) ? v.through : undefined;
-    return { totalKobo: k, asOf: v.asOf, ...(through === undefined ? {} : { through }) };
+    // The tax year the estimate is for, as the Tax page answered it: a record without one (written before Codex design R2)
+    // cannot show which year it counts, so it is refused, never read as this year's.
+    if (typeof v.taxYear !== "number" || !Number.isInteger(v.taxYear) || v.taxYear < 2000 || v.taxYear > 9999) return null;
+    return { totalKobo: k, asOf: v.asOf, ...(through === undefined ? {} : { through }), taxYear: v.taxYear };
   } catch {
     return null;
   }
@@ -175,9 +179,12 @@ export function readTaxSeen(store: Store, wallet: string): TaxSeen | null {
  * the payments read cannot show there was none since (its history starts after the estimate and is not whole). "After" means
  * after the newest ledger it read (`through`), not after the moment it was made (adversary d18).
  */
-export type TaxBasis = { kind: "current"; seen: TaxSeen } | { kind: "none" } | { kind: "outdated"; seen: TaxSeen };
+export type TaxBasis = { kind: "current"; seen: TaxSeen } | { kind: "none" } | { kind: "outdated"; seen: TaxSeen } | { kind: "unclassified"; what: Unclassified };
 
-export function taxBasis(seen: TaxSeen | null, read: { payments: readonly { occurredAt: string }[]; coverageFrom: string; complete: boolean }): TaxBasis {
+export function taxBasis(seen: TaxSeen | null, read: { payments: readonly { occurredAt: string }[]; coverageFrom: string; complete: boolean; unclassified?: Unclassified }): TaxBasis {
+  // USDC in the split that is not a recorded payment: whether tax is owed on it cannot be told, and a fresh estimate would
+  // refuse it, so no estimate stands, however recent (Codex design R2).
+  if (read.unclassified) return { kind: "unclassified", what: read.unclassified };
   if (!seen) return { kind: "none" };
   // What it counted runs to `through`, not to when it was made (adversary d18); without it, nothing can be shown current.
   const at = seen.through === undefined ? NaN : Date.parse(seen.through);
@@ -190,6 +197,10 @@ export function taxBasis(seen: TaxSeen | null, read: { payments: readonly { occu
 /** What Safe to spend says while it waits for a current estimate, with the estimate's Lagos day when there is one. */
 export function taxWaitText(b: Exclude<TaxBasis, { kind: "current" }>, day: (iso: string) => string): string {
   if (b.kind === "none") return "Safe to spend waits for a tax estimate, so tax money is never counted as yours to spend. Make one on the Tax page.";
+  if (b.kind === "unclassified")
+    return b.what.kind === "held"
+      ? "Your split holds USDC that arrived without a recorded payment. Caracal cannot tell whether tax is owed on it, so Safe to spend waits, and a tax estimate cannot be made while it is there."
+      : `USDC sent straight to your split was added to your pots${b.what.at ? ` on ${day(b.what.at)}` : ""}. Caracal cannot tell whether tax is owed on it, so Safe to spend waits, and a tax estimate cannot be made while that shows in the payments Caracal can read.`;
   return `Your tax estimate of ${day(b.seen.asOf)} may not count every payment since, so Safe to spend waits for a fresh one. Refresh it on the Tax page.`;
 }
 
@@ -204,7 +215,7 @@ export function clearTaxSeen(store: Store, wallet: string): void {
 
 /** Kept by the Tax page after an estimate, so Money can hold back tax still owed. False when it was not kept. */
 export function writeTaxSeen(store: Store, wallet: string, seen: TaxSeen): boolean {
-  const text = JSON.stringify({ totalKobo: seen.totalKobo.toString(), asOf: seen.asOf, ...(seen.through === undefined ? {} : { through: seen.through }) });
+  const text = JSON.stringify({ totalKobo: seen.totalKobo.toString(), asOf: seen.asOf, ...(seen.through === undefined ? {} : { through: seen.through }), taxYear: seen.taxYear });
   try {
     store.setItem(taxKey(wallet), text);
     return store.getItem(taxKey(wallet)) === text;

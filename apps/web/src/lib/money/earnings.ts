@@ -7,7 +7,7 @@
 
 import { SPLIT, TOKENS } from "@/lib/stellar/config";
 import { splitAddressFor } from "@/lib/stellar/split-address";
-import { ChainReadError, isContractId, readSplitPayments, type ChainReader, type Coverage } from "@/lib/tax/chain-payments";
+import { ChainReadError, isContractId, readSplitPayments, type ChainReader, type Coverage, type Unclassified } from "@/lib/tax/chain-payments";
 import { RateSourceError, type RateTable } from "@/lib/tax/cbn-rates";
 import { lagosDate, unitsToDecimal } from "@/lib/tax/pipeline";
 
@@ -44,6 +44,8 @@ export type EarningsOutcome =
       coverage: Coverage;
       /** True when the contract's creation is in the window, so every payment it ever recorded is in `payments`. */
       complete: boolean;
+      /** USDC in the split that is not a recorded payment: no tax estimate stands while it shows (Codex design R2). */
+      unclassified?: Unclassified;
     }
   | { status: "no-contract"; splitContract: string; message: string }
   | { status: "unavailable"; message: string };
@@ -119,5 +121,6 @@ export async function readEarnings(wallet: string, deps: EarningsDeps, networkPa
     today: table ? rateOnOrBefore(table, today) : null,
     coverage: read.coverage,
     complete: read.created !== null,
+    ...(read.unclassified ? { unclassified: read.unclassified } : {}),
   };
 }

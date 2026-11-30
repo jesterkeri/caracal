@@ -121,7 +121,7 @@ export default function TaxPage() {
       // It keeps the newest ledger it read (coverage.to) as the last instant it counted payments through (adversary d18).
       if (body.status === "ok") {
         const totalKobo = scaled(body.estimate.totalTaxNgn, 2);
-        if (totalKobo === null || !writeTaxSeen(browserStore, who.wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to })) clearTaxSeen(browserStore, who.wallet);
+        if (totalKobo === null || !writeTaxSeen(browserStore, who.wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to, taxYear: body.context.taxYear })) clearTaxSeen(browserStore, who.wallet);
       } else if (body.status === "refused") clearTaxSeen(browserStore, who.wallet);
       setRun({ kind: "done", outcome: body });
     } catch {

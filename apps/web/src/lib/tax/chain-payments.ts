@@ -96,6 +96,13 @@ export type Coverage = {
 /** The contract's `created` event: when its constructor ran. */
 export type CreatedEvent = { eventId: string; txHash: string; ledger: number; occurredAt: string };
 
+/**
+ * USDC in the split that is not a recorded payment, which only a display read (`forDisplay`) lets through: held above the
+ * pots now ("held"), or credited to the pots by a `reconciled` event in the window ("reconciled", at its ledger's close
+ * time when readable). Caracal cannot tell whether tax is owed on it, so no estimate stands while it shows (Codex design R2).
+ */
+export type Unclassified = { kind: "held" } | { kind: "reconciled"; at?: string };
+
 export type PaymentRead =
   | {
       kind: "read";
@@ -103,6 +110,8 @@ export type PaymentRead =
       coverage: Coverage;
       /** Exactly one valid `created` event in the window, or null when there is none (the contract is older than the window). */
       created: CreatedEvent | null;
+      /** Set only by a display read, when it let unrecorded USDC through. */
+      unclassified?: Unclassified;
     }
   | { kind: "no-contract" };
 
@@ -332,7 +341,8 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
     if (ledger < tail.latestLedger) {
       throw new ChainReadError("The Stellar RPC read the split contract's USDC at an older ledger than its payments, so Caracal cannot tell whether they agree. Try again.");
     }
-    if (held > pots && !want.forDisplay) {
+    const heldAbove = held > pots;
+    if (heldAbove && !want.forDisplay) {
       throw new ChainReadError(
         "The split contract holds more USDC than its tax, goal and spend pots add up to, so some USDC arrived that was never recorded as a payment (it was sent straight to the contract and not reconciled). Caracal cannot tell what that USDC was, so it cannot show a tax estimate.",
       );
@@ -344,7 +354,9 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
       kept();
       continue;
     }
-    return finish(chain, want, health, decoded, { toLedger: tail.latestLedger, to: isoFromUnix(tail.latestLedgerCloseTime) });
+    // A display read says what it let through, so no tax estimate is treated as standing over it (Codex design R2).
+    const unclassified: Unclassified | undefined = heldAbove ? { kind: "held" } : decoded.reconciled ? { kind: "reconciled", ...(decoded.reconciled.at ? { at: decoded.reconciled.at } : {}) } : undefined;
+    return finish(chain, want, health, decoded, { toLedger: tail.latestLedger, to: isoFromUnix(tail.latestLedgerCloseTime) }, unclassified);
   }
 }
 
@@ -406,21 +418,21 @@ async function readOn(page: EventsPage, readTo: number, next: (cursor: string) =
   return { events, last, cursor: last.cursor };
 }
 
-type Decoded = { payments: Payment[]; createdEvents: CreatedEvent[] };
+type Decoded = { payments: Payment[]; createdEvents: CreatedEvent[]; reconciled: { id: string; at?: string } | null };
 
 function decodeScan(scan: Scanned, want: SplitExpectation, startLedger: number): Decoded {
   const { events, last } = scan;
   const seen = new Set<string>();
   const payments: Payment[] = [];
   const createdEvents: CreatedEvent[] = [];
-  let reconciledId: string | null = null;
+  let reconciled: { id: string; at?: string } | null = null;
   for (const e of events) {
     if (e.type !== "contract" || e.contractId !== want.contract) throw new ChainReadError("The RPC returned an event from another contract.");
     if (!Number.isSafeInteger(e.ledger) || e.ledger < startLedger || e.ledger > last.latestLedger) throw new ChainReadError("The RPC returned an event outside the ledgers asked for.");
     if (typeof e.id !== "string" || seen.has(e.id)) throw new ChainReadError("The RPC returned the same event twice.");
     seen.add(e.id);
     if (e.inSuccessfulContractCall === false) continue;
-    if (isReconciledEvent(e)) reconciledId ??= e.id;
+    if (isReconciledEvent(e)) reconciled ??= { id: e.id, ...(ISO_Z.test(e.ledgerClosedAt) ? { at: e.ledgerClosedAt } : {}) };
     const p = decodeSplitEvent(e, want);
     if (p) payments.push(p);
     const c = decodeCreatedEvent(e, want);
@@ -428,15 +440,15 @@ function decodeScan(scan: Scanned, want: SplitExpectation, startLedger: number):
   }
   // reconcile() credits USDC that was sent straight to the contract. Caracal cannot tell what that USDC was
   // (income, a transfer from the owner, a refund), so a number that leaves it out or counts it would be a guess.
-  if (reconciledId !== null && !want.forDisplay) {
+  if (reconciled !== null && !want.forDisplay) {
     throw new ChainReadError(
-      `The split contract credited USDC that was sent to it directly (a "reconciled" event, ${reconciledId}). Caracal cannot tell what that USDC was, so it cannot show a tax estimate from this wallet's payments.`,
+      `The split contract credited USDC that was sent to it directly (a "reconciled" event, ${reconciled.id}). Caracal cannot tell what that USDC was, so it cannot show a tax estimate from this wallet's payments.`,
     );
   }
-  return { payments, createdEvents };
+  return { payments, createdEvents, reconciled };
 }
 
-async function finish(chain: ChainReader, want: SplitExpectation, health: Retention, d: Decoded, boundary: { toLedger: number; to: string }): Promise<PaymentRead> {
+async function finish(chain: ChainReader, want: SplitExpectation, health: Retention, d: Decoded, boundary: { toLedger: number; to: string }, unclassified?: Unclassified): Promise<PaymentRead> {
   const { payments, createdEvents } = d;
   if (payments.length > MAX_PAYMENTS) throw new ChainReadError(`There are more than ${MAX_PAYMENTS} payments, more than Caracal can check one by one today.`);
 
@@ -459,7 +471,7 @@ async function finish(chain: ChainReader, want: SplitExpectation, health: Retent
     }
   }
 
-  return { kind: "read", payments, created, coverage: { fromLedger: health.oldestLedger, from: isoFromUnix(health.oldestLedgerCloseTime), toLedger: boundary.toLedger, to: boundary.to } };
+  return { kind: "read", payments, created, coverage: { fromLedger: health.oldestLedger, from: isoFromUnix(health.oldestLedgerCloseTime), toLedger: boundary.toLedger, to: boundary.to }, ...(unclassified ? { unclassified } : {}) };
 }
 
 // ---- the real RPC ----

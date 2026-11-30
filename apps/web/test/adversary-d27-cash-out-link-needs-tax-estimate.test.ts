@@ -41,7 +41,7 @@ const WALLET = "CWALLETD27CASHOUTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const TODAY = "2026-11-30";
 const RATE = { rate: "1500.00", day: TODAY };
 const U = (usdc: number) => BigInt(usdc) * BigInt(10_000_000);
-const SEEN: TaxSeen = { totalKobo: BigInt(0), asOf: "2026-11-30T08:00:00.000Z", through: "2026-11-30T08:00:00.000Z" };
+const SEEN: TaxSeen = { totalKobo: BigInt(0), asOf: "2026-11-30T08:00:00.000Z", through: "2026-11-30T08:00:00.000Z", taxYear: 2026 };
 
 const cashOutLinks = (tree: unknown) => all(tree).filter((e) => e.type === "a" && e.props.href === "/cashout");
 

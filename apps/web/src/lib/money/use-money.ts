@@ -27,8 +27,12 @@ export type SplitRead = { kind: "loading" } | { kind: "read"; loaded: Loaded };
 
 const EARNINGS_TIMEOUT_MS = 120_000;
 
-/** Only this Lagos year's estimate counts: last year's tax is not held back from this year's Spend pot (adversary d1). */
-const thisYears = (seen: TaxSeen | null): TaxSeen | null => (seen && lagosToday(new Date(seen.asOf)).slice(0, 4) === lagosToday().slice(0, 4) ? seen : null);
+/**
+ * Only an estimate for this Lagos year counts: last year's tax is not held back from this year's Spend pot (adversary d1).
+ * The year is the one the estimate is for (its taxYear), not the year it was made: on 1 January a fresh estimate of the
+ * year before is not this year's (Codex design R2).
+ */
+export const thisYears = (seen: TaxSeen | null, today: string = lagosToday()): TaxSeen | null => (seen && seen.taxYear === Number(today.slice(0, 4)) ? seen : null);
 
 async function fetchEarnings(wallet: string, signal: AbortSignal): Promise<Earnings> {
   try {

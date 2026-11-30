@@ -34,6 +34,8 @@ export type SpendingProps = {
   taxSeen: TaxSeen | null;
   /** Why Safe to spend is not shown yet (no current tax estimate), or null. */
   taxWait?: string | null;
+  /** True when no estimate can stand at all (USDC in the split that is not a recorded payment): no link to make one. */
+  taxOnHold?: boolean;
   onBill: (id: string | null) => void;
   onSub: (id: string | null) => void;
 };
@@ -67,11 +69,11 @@ export function SpendingTab(x: SpendingProps) {
     x.spendUnits === null || !r || !s ? (
       <section className="mo-hero mo-hero-spend" aria-label="Summary">
         <span className="mo-k">Safe to spend</span>
-        <span className="mo-big mo-na">{x.spendUnits !== null && r && x.taxWait ? "Needs a tax estimate" : "Not loaded"}</span>
+        <span className="mo-big mo-na">{x.spendUnits !== null && r && x.taxWait ? (x.taxOnHold ? "On hold" : "Needs a tax estimate") : "Not loaded"}</span>
         <span className="mo-sub">{x.spendUnits === null ? "Your balances could not be read just now." : !r ? "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out." : (x.taxWait ?? "")}</span>
         {/* Cash out never waits on Safe to spend: /cashout reads its own balance (adversary d27). */}
         <div className="mo-acts">
-          {x.spendUnits !== null && r && x.taxWait && (
+          {x.spendUnits !== null && r && x.taxWait && !x.taxOnHold && (
             <a className="btn btn-secondary btn-sm" href="/tax">
               Estimate your tax
             </a>

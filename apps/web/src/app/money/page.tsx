@@ -56,7 +56,7 @@ export default function MoneyPage() {
   const config = loaded?.kind === "present" ? loaded.config : null;
   const goalMonth = goalThisMonth(pays, today);
   // Safe to spend stands only on a current tax estimate (Codex design R1 #1): none, or one older than a payment, is not zero tax.
-  const basis: TaxBasis = outcome?.status === "ok" ? taxBasis(taxSeen, { payments: outcome.payments, coverageFrom: outcome.coverage.from, complete: outcome.complete }) : { kind: "none" };
+  const basis: TaxBasis = outcome?.status === "ok" ? taxBasis(taxSeen, { payments: outcome.payments, coverageFrom: outcome.coverage.from, complete: outcome.complete, unclassified: outcome.unclassified }) : { kind: "none" };
   const taxWait = basis.kind === "current" ? null : taxWaitText(basis, (iso) => shortDay(lagosToday(new Date(iso))));
   const safeOf = (spendUnits: bigint, goalPotUnits: bigint) =>
     pots && rate && basis.kind === "current" ? safeToSpend({ spendUnits, goalPotUnits, taxPotUnits: pots.tax, goalThisMonthUnits: goalMonth, goals: p.goals, bills: p.bills, subs: p.subs, taxEstimateKobo: basis.seen.totalKobo, rate: rate.rate, today }) : null;
@@ -199,7 +199,7 @@ export default function MoneyPage() {
             }}
           />
         ) : (
-          <SpendingTab today={today} rate={rate} plans={p} spendUnits={pots.spend} safe={safe} taxSeen={taxSeen} taxWait={taxWait} onBill={(id) => setOpen({ kind: "bill", id })} onSub={(id) => setOpen({ kind: "sub", id })} />
+          <SpendingTab today={today} rate={rate} plans={p} spendUnits={pots.spend} safe={safe} taxSeen={taxSeen} taxWait={taxWait} taxOnHold={basis.kind === "unclassified"} onBill={(id) => setOpen({ kind: "bill", id })} onSub={(id) => setOpen({ kind: "sub", id })} />
         );
   }
 

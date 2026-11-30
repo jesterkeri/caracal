@@ -31,7 +31,7 @@ const RATE = "1500.00";
 function note(today: string, asOf: string): string {
   const spendUnits = BigInt(20_000_000_000);
   const safe = safeToSpend({ spendUnits, goalPotUnits: BigInt(0), taxPotUnits: BigInt(0), goalThisMonthUnits: BigInt(0), goals: [], bills: [], subs: [], taxEstimateKobo: BigInt(100_000_000), rate: RATE, today });
-  const tab = mount(SpendingTab, { today, rate: { rate: RATE, day: today }, plans: EMPTY_PLANS, spendUnits, safe, taxSeen: { totalKobo: BigInt(100_000_000), asOf }, onBill: () => {}, onSub: () => {} })();
+  const tab = mount(SpendingTab, { today, rate: { rate: RATE, day: today }, plans: EMPTY_PLANS, spendUnits, safe, taxSeen: { totalKobo: BigInt(100_000_000), asOf, taxYear: 2026 }, onBill: () => {}, onSub: () => {} })();
   const m = /Tax is your Tax page estimate of ([^,]+),/.exec(text(tab));
   if (!m) throw new Error("the tax estimate note is not on the page");
   return m[1]!;
