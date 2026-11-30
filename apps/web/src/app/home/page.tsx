@@ -243,6 +243,12 @@ export default function HomePage() {
     const prevM = months[4]!;
     const yearUnits = pays.filter((x) => inYearSoFar(x, today)).reduce((a, x) => a + x.units, ZERO);
     const yearCount = pays.filter((x) => inYearSoFar(x, today)).length;
+    // Only months Caracal read whole are named as such (adversary d13): older payments are past the RPC's window.
+    const readFrom = outcome.coverage.from.slice(0, 10);
+    const readWhole = (first: string) => outcome.complete || readFrom <= first;
+    const monthWhole = readWhole(`${nowM.key}-01`);
+    const prevWhole = readWhole(`${prevM.key}-01`);
+    const yearWhole = readWhole(`${today.slice(0, 4)}-01-01`);
     const mo = (key: string) => monthName(Number(key.slice(5)) - 1).slice(0, 3);
     const chart = (
       <section className="mo-hero" aria-labelledby="chart-h">
@@ -267,12 +273,12 @@ export default function HomePage() {
             <span className="mo-row num">
               <span className="mo-stat">
                 <b>{unitsText(nowM.units)} USDC</b>
-                this month
-                {prevM.units > ZERO ? `, ${nowM.units >= prevM.units ? "up" : "down"} ${Number(((nowM.units >= prevM.units ? nowM.units - prevM.units : prevM.units - nowM.units) * BigInt(100)) / prevM.units)}% on ${monthName(Number(prevM.key.slice(5)) - 1)}` : ""}
+                {monthWhole ? "this month" : `since ${shortDay(readFrom)}`}
+                {monthWhole && prevWhole && prevM.units > ZERO ? `, ${nowM.units >= prevM.units ? "up" : "down"} ${Number(((nowM.units >= prevM.units ? nowM.units - prevM.units : prevM.units - nowM.units) * BigInt(100)) / prevM.units)}% on ${monthName(Number(prevM.key.slice(5)) - 1)}` : ""}
               </span>
               <span className="mo-stat">
                 <b>{unitsText(yearUnits)} USDC</b>
-                so far in {today.slice(0, 4)}, {yearCount} {yearCount === 1 ? "payment" : "payments"}
+                {yearWhole ? `so far in ${today.slice(0, 4)}` : `since ${shortDay(readFrom)}`}, {yearCount} {yearCount === 1 ? "payment" : "payments"}
               </span>
             </span>
           </>

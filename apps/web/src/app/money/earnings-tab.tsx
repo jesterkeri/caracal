@@ -67,7 +67,16 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
       <span className="mo-k">Earned in {year}</span>
       <span className="mo-big num">
         <Amt
-          ngn={<Big naira text={koboText(empty ? ZERO : yk.kobo)} />}
+          ngn={
+            yk.unvalued > 0 ? (
+              <>
+                <Big text={unitsText(yu)} />
+                <small>USDC</small>
+              </>
+            ) : (
+              <Big naira text={koboText(empty ? ZERO : yk.kobo)} />
+            )
+          }
           usdc={
             <>
               <Big text={unitsText(yu)} />
@@ -83,9 +92,13 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           <Amt
             swap
             ngn={
-              <>
-                About <N kobo={yk.kobo} /> at each payment&apos;s CBN rate
-              </>
+              yk.unvalued > 0 ? (
+                <>{unitsText(yu)} USDC, no naira total without every payment&apos;s CBN rate</>
+              ) : (
+                <>
+                  About <N kobo={yk.kobo} /> at each payment&apos;s CBN rate
+                </>
+              )
             }
             usdc={<>{unitsText(yu)} USDC, each payment at its CBN rate</>}
           />
@@ -169,10 +182,12 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const readFrom = x.coverageFrom.slice(0, 10);
   const prevKnown = x.complete || readFrom <= `${prevK}-01`;
   const yearKnown = x.complete || readFrom <= `${year}-01-01`;
+  // Everything that arrived since the day Caracal can read from, last month's part included (adversary d13).
+  const sinceT = x.pays.filter((p) => p.date >= readFrom).reduce((a, p) => a + p.units, ZERO);
   const monthChange = !prevKnown
-    ? nowT === ZERO
+    ? sinceT === ZERO
       ? `nothing since ${shortDay(readFrom)}`
-      : `${unitsText(nowT)} USDC since ${shortDay(readFrom)}`
+      : `${unitsText(sinceT)} USDC since ${shortDay(readFrom)}`
     : prevT === ZERO
       ? nowT === ZERO
         ? "nothing yet"
@@ -238,7 +253,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
                   </span>
                   <span className="mo-end">
                     <b className="num">{unitsText(p.yearUnits)}</b>
-                    {tag ? <span className="mo-soon loss">{tag}</span> : <small>in {year}</small>}
+                    {tag ? <span className="mo-soon loss">{tag}</span> : <small>{yearKnown ? `in ${year}` : `since ${shortDay(readFrom)}`}</small>}
                   </span>
                 </button>
               </li>
@@ -267,7 +282,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
               </>
             ) : (
               <>
-                <span className="ms-big">{unitsText(nowT)}</span>
+                <span className="ms-big">{unitsText(sinceT)}</span>
                 <small>USDC since {shortDay(readFrom)}</small>
               </>
             )}
