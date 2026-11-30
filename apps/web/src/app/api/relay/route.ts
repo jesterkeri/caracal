@@ -118,9 +118,10 @@ function sponsor(): SponsorDeps | null {
     maxResourceFee: MAX_RESOURCE_FEE,
   });
 }
-// Guests on one Wi-Fi share one address, so the count that matters is per address and wallet (10 a minute, checked
-// once the request is read and passes the policy); the per-address count only stops one address flooding the policy's
-// lookups, and the per-process count bounds everything.
+// Guests on one Wi-Fi share one address, so the count that matters is per address and wallet (10 a minute). It is
+// taken once the request passes the policy and its simulation with every signature enforced, just before it is
+// sent (Codex design R3). The per-address count only stops one address flooding the policy's lookups and the
+// simulation, and the per-process count bounds everything.
 const perIp = new WindowLimiter(60, 60_000);
 const perWallet = new WindowLimiter(10, 60_000);
 const perInstance = new WindowLimiter(120, 60_000);
@@ -170,7 +171,6 @@ export async function POST(request: Request) {
   // was sent": the wallet page needs it to offer creation again, and the
   // invoice and split pages need it to tell a refusal from a lost answer.
   if (!verdict.ok) return refuse(verdict.error, verdict.status);
-  if (!perWallet.takeAll(actorsOf(verdict.body).map((a) => `${client} ${a}`))) return refuse("Too many requests for this wallet. Wait a minute.", 429);
 
   // Only the shared deployer's wallet deployment goes to SDF's proxy as
   // { func, auth }: it names its exact code hash and no existing contract's
@@ -232,6 +232,10 @@ export async function POST(request: Request) {
     }
     // Simulated with every signature enforced and every wasm checked; see sponsor.ts.
     if (!built.ok) return refuse(built.error, built.status);
+    // Counted per wallet only now, once the simulation has enforced every signature, so a request with a wallet's
+    // entry but not its signature cannot use up that wallet's count (Codex design R3). The per-address and
+    // per-process counts above still bound everything before the policy and the simulation run.
+    if (!perWallet.takeAll(actorsOf(verdict.body).map((a) => `${client} ${a}`))) return refuse("Too many requests for this wallet. Wait a minute.", 429);
     const late = tooLate();
     if (late) return late;
 
