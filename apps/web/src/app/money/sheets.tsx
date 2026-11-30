@@ -340,7 +340,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
         if (!(await answersMatch(current, old))) {
           const tries = readTries(browserStore, x.wallet).tries + 1;
           if (!writeTries(browserStore, x.wallet, tries)) return setErr({ old: "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so your questions cannot be changed here. Allow site data for Caracal and try again. Nothing changed." });
-          return setErr({ old: tries >= MAX_TRIES ? "That does not match, so taking money out early and changing your questions are paused for 24 hours. Nothing changed." : `That does not match your current answers. ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? "try" : "tries"} left. Nothing changed.` });
+          return setErr({ old: tries >= MAX_TRIES ? "That does not match, so taking money out early from here and changing your questions are paused for 24 hours. Nothing changed. Your passkey still controls your money." : `That does not match your current answers. ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? "try" : "tries"} left. Nothing changed.` });
         }
         // A pause may have begun (another tab, or the Move sheet) while the answers were being checked.
         if (readTries(browserStore, x.wallet).pausedUntil !== null) return setErr({ old: "Too many wrong answers, so your questions can be changed after the 24-hour pause. Nothing changed." });
