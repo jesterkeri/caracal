@@ -253,6 +253,25 @@ function mayStillOpen(ref: string): boolean {
   return now - at < OPENING_SETTLE_MS;
 }
 
+/**
+ * Whether an earlier opening from this browser may still land: its answer was lost (or the page sending it went away)
+ * less than OPENING_SETTLE_MS ago, in this tab or another (localStorage), and the list does not show it on chain.
+ * Create waits for it, since each press makes a fresh ref the contract cannot see as a repeat (adversary i32).
+ */
+function openingMayStillLand(rows: readonly ShownRow[]): boolean {
+  const refs = new Set(openingUnknown.keys());
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(OPENING_UNKNOWN_KEY) ?? "{}") as unknown;
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) for (const k of Object.keys(saved)) refs.add(k);
+  } catch {
+    // nothing saved, or storage blocked: this tab's own record still counts
+  }
+  const onChain = new Set(rows.filter((r) => r.chain !== null && r.chain !== "unreadable").map((r) => r.invoice_ref));
+  return [...refs].some((ref) => !onChain.has(ref) && mayStillOpen(ref));
+}
+
+const OPENING_PENDING = "An earlier invoice's opening has no answer yet and may still go through, so nothing was opened. Reload this page in a few minutes and check the list before opening another.";
+
 const STILL_OPENING = "Not on chain yet. Its opening's answer was lost, so it may still appear: reload the page in a few minutes before removing it.";
 
 const ACCOUNT_CHANGED = "The signed-in account changed in another tab, so nothing was opened. Reloading for the account signed in now.";
@@ -398,6 +417,7 @@ export default function InvoicesPage() {
 
   async function createOnce(ready: Ready) {
     setNotice(null);
+    if (openingMayStillLand(ready.rows)) return setNotice(OPENING_PENDING, "unsure");
     const stroops = parseUsdc(amount);
     if (stroops === null) return setNotice("Enter the amount in USDC as a number above 0, with at most 7 decimals, for example 150 or 150.50.");
     const details = checkDetails(client, description);
