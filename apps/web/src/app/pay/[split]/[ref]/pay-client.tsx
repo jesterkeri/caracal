@@ -12,7 +12,7 @@ import { formatUsdc } from "@/lib/invoices/amount";
 import { PAY_LEDGERS, bounded, findPaymentTx, isCaracalSplit, latestLedger, payInvoice, readConfig, readInvoice, readInvoiceAt, readUsdcBalance, type InvoiceOnChain } from "@/lib/invoices/chain";
 import { refBytes } from "@/lib/invoices/ref";
 import { attemptIn, beginAttempt, endAttempt, paySlot, refusedText } from "@/lib/invoices/attempt";
-import { confirmedOf, paidKey, updateConfirmed } from "@/lib/invoices/confirmed";
+import { confirmedOf, payKey, updateConfirmed } from "@/lib/invoices/confirmed";
 
 type View =
   | { kind: "loading" }
@@ -77,6 +77,9 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
 
   const linkOk = StrKey.isValidContract(split) && refBytes(invoiceRef) !== null;
 
+  /** Stores that this browser saw the invoice paid or cancelled; true once storage keeps it (confirmed.ts). */
+  const keepFinal = (status: "paid" | "cancelled") => updateConfirmed(payKey(split, invoiceRef), status);
+
   async function reload(): Promise<View> {
     if (!linkOk) return { kind: "bad-link" };
     try {
@@ -85,10 +88,11 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
       if (!cfg || !isCaracalSplit(split, cfg)) return { kind: "not-caracal" };
       const invoice = await readInvoice(server, split, invoiceRef);
       if (!invoice) return { kind: "unknown-invoice" };
-      // Paid is final. Once this browser has seen it paid, a read from a node still behind that shows it open is not
-      // believed, so Pay is not offered again (adversary i27).
-      if (invoice.status === "paid") void updateConfirmed(paidKey(split, invoiceRef), "paid");
-      const seen = invoice.status === "open" && confirmedOf(paidKey(split, invoiceRef)) === "paid" ? { ...invoice, status: "paid" as const } : invoice;
+      // Paid and cancelled are final. Once this browser has seen either, a read from a node still behind that shows the
+      // invoice open is not believed, so Pay is not offered again (adversary i27, i28).
+      if (invoice.status !== "open") void keepFinal(invoice.status);
+      const kept = confirmedOf(payKey(split, invoiceRef));
+      const seen = invoice.status === "open" && (kept === "paid" || kept === "cancelled") ? { ...invoice, status: kept } : invoice;
       const txHash = seen.status === "paid" ? await findPaymentTx(server, split, invoiceRef) : null;
       return { kind: "invoice", invoice: seen, txHash };
     } catch (e) {
@@ -190,7 +194,7 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
     // record until "paid" is stored, so a reload whose node is still behind holds back a second payment either way
     // (adversary i27, as Codex invoices R7 does for a cancellation).
     if (outcome.kind === "done") {
-      if (await updateConfirmed(paidKey(split, invoiceRef), "paid")) await endAttempt(slot, mine);
+      if (await keepFinal("paid")) await endAttempt(slot, mine);
     } else if (outcome.kind !== "unknown") await endAttempt(slot, mine);
     if (outcome.kind === "done") {
       setPay({ kind: "paid", hash: outcome.hash });
@@ -214,8 +218,10 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
     setView(after);
     // The receipt is the transaction the contract's events say paid the invoice: after a lost answer the
     // payer's own transaction may have failed while someone else's paid it.
+    // Its record goes only once the final status is stored, so a reload whose node is still behind holds back Pay
+    // either way (adversary i28, as the "done" branch does).
     if (after.kind === "invoice" && (after.invoice.status === "paid" || after.invoice.status === "cancelled")) {
-      await endAttempt(slot, mine);
+      if (await keepFinal(after.invoice.status)) await endAttempt(slot, mine);
       setPending(attemptIn(slot)?.by ?? null);
     }
     if (after.kind === "invoice" && after.invoice.status === "paid") return setPay({ kind: "paid", hash: after.txHash });
@@ -253,12 +259,16 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
     const v = await reload();
     setView(v);
     const settled = v.kind === "invoice" && (v.invoice.status !== "open" || openPast);
+    const final = v.kind === "invoice" && v.invoice.status !== "open" ? v.invoice.status : null;
     if (earlier !== null && settled) {
-      if (checked !== null) await endAttempt(slot, checked.id, undefined, checked.by);
-      // Another attempt recorded since (another tab), or this one's record that storage would not let go, still holds.
+      // A paid or cancelled read lets the record go only once that status is stored (adversary i28); an open read past
+      // the earlier payment's last ledger needs nothing stored.
+      if (checked !== null && (final === null || (await keepFinal(final)))) await endAttempt(slot, checked.id, undefined, checked.by);
+      // Another attempt recorded since (another tab), or this one's record that storage would not let go, still holds
+      // Pay back. On a paid or cancelled invoice it has nothing left to hold, and the page says what the invoice is.
       const now = attemptIn(slot);
       setPending(now?.by ?? null);
-      if (now !== null && !(v.kind === "invoice" && v.invoice.status === "paid")) return setPay({ kind: "message", checkFirst: true, text: PENDING_TEXT(now.by) });
+      if (now !== null && final === null) return setPay({ kind: "message", checkFirst: true, text: PENDING_TEXT(now.by) });
     }
     if (v.kind === "invoice" && v.invoice.status === "paid") return setPay({ kind: "paid", hash: v.txHash });
     if (earlier !== null && !settled) return setPay({ kind: "message", checkFirst: true, text: PENDING_TEXT(earlier) });

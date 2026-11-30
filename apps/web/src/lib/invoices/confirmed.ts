@@ -17,11 +17,11 @@ export type Confirmed = "opened" | "cancelled";
 /** What the map keeps: the invoices page's records, and the pay page's "paid" under paidKey. */
 export type Kept = Confirmed | "paid";
 /**
- * The pay page's record that this browser saw an invoice paid (adversary i27), kept under its own key so it never
- * meets the invoices page's refs. Like "cancelled", it is final and kept for good: the contract never unpays an
- * invoice and never creates one again under a used ref, so a later read showing it open comes from a node still behind.
+ * The pay page's record that this browser saw an invoice paid or cancelled (adversary i27, i28), kept under its own key
+ * so it never meets the invoices page's refs. Both are final and kept for good: the contract never unpays, reopens or
+ * creates again an invoice under a used ref, so a later read showing it open comes from a node still behind.
  */
-export const paidKey = (split: string, ref: string) => `pay:${split}:${ref}`;
+export const payKey = (split: string, ref: string) => `pay:${split}:${ref}`;
 const final = (v: unknown) => v === "cancelled" || v === "paid";
 const confirmedHere = new Map<string, Kept | null>();
 
