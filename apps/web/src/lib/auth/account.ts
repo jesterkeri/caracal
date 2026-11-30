@@ -10,7 +10,7 @@ type User = { id: string; email?: string | null };
 export type AccountAuth = {
   getUser(): Promise<{ data: { user: User | null }; error: unknown }>;
   getSession(): Promise<{ data: { session: unknown }; error?: unknown }>;
-  onAuthStateChange(cb: (event: string, session: { user: User } | null) => void): { data: { subscription: { unsubscribe(): void } } };
+  onAuthStateChange(cb: (event: string, session: { user: User; access_token?: string } | null) => void): { data: { subscription: { unsubscribe(): void } } };
 };
 
 /**
@@ -119,13 +119,23 @@ function errorText(e: unknown): string {
 /**
  * For a page that could not verify its session (no account to compare): call
  * onChange once when supabase-js reports a sign-in or a sign-out, from this tab
- * or another. Token refreshes and the first session read are not changes.
- * Returns the unsubscribe.
+ * or another. Token refreshes and the first session read are not changes, and
+ * neither is supabase-js announcing the session already stored here again as
+ * SIGNED_IN, which it does each time the tab comes back into view (adversary
+ * s4): the stored session is taken from the first event (INITIAL_SESSION) and
+ * each refresh, and a SIGNED_IN carrying that same session is not a sign-in.
+ * The session is held in memory only, never logged. Returns the unsubscribe.
  */
 export function followSignInOrOut(auth: AccountAuth, onChange: () => void, ownChange: () => boolean = () => false): () => void {
   let fired = false;
-  const { data } = auth.onAuthStateChange((event) => {
+  let stored: string | undefined;
+  const { data } = auth.onAuthStateChange((event, session) => {
+    if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
+      stored = session?.access_token;
+      return;
+    }
     if (fired || ownChange() || (event !== "SIGNED_IN" && event !== "SIGNED_OUT")) return;
+    if (event === "SIGNED_IN" && stored !== undefined && session?.access_token === stored) return;
     fired = true;
     onChange();
   });
