@@ -96,14 +96,18 @@ export function attemptIn(slot: Slot): Attempt | null {
   }
 }
 
-export type Begun = { ok: true; attempt: Attempt } | { ok: false; held: Attempt } | { ok: false; refused: "unsupported" | "busy" | "storage" };
+export type Refused = "unsupported" | "busy" | "storage" | "unreadable";
+export type Begun = { ok: true; attempt: Attempt } | { ok: false; held: Attempt } | { ok: false; refused: Refused };
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 /**
  * Records a new attempt with last ledger `by`, under the slot's Web Lock, before anything is signed or sent:
  * refused when an attempt is already recorded (`held`), when another tab holds the lock ("busy"), when this
- * browser has no Web Locks ("unsupported"), or when storage does not keep the record ("storage").
+ * browser has no Web Locks ("unsupported"), when storage does not keep the record ("storage"), or when the record
+ * cannot be read at all ("unreadable"): storage that throws is never taken as no record, which would write over an
+ * attempt that may still land (Codex invoices R10 #1, applied here). A stored value that reads but is not a ledger
+ * still counts as none (adversary i39): the contract's own checks stop a second payment or cancellation of one invoice.
  */
 export async function beginAttempt(slot: Slot, by: number, locks: Locks | undefined = browserLocks()): Promise<Begun> {
   if (!locks || typeof locks.request !== "function") return { ok: false, refused: "unsupported" };
@@ -112,6 +116,12 @@ export async function beginAttempt(slot: Slot, by: number, locks: Locks | undefi
   try {
     await locks.request(slot.lock, { ifAvailable: true }, async (lock) => {
       if (!lock) return;
+      try {
+        slot.get();
+      } catch {
+        out = { ok: false, refused: "unreadable" };
+        return;
+      }
       const held = attemptIn(slot);
       if (held) {
         out = { ok: false, held };
@@ -167,9 +177,10 @@ export async function endAttempt(slot: Slot, id: string, locks: Locks | undefine
 }
 
 /** What the page says when a new attempt is refused before anything is signed or sent. */
-export function refusedText(why: "unsupported" | "busy" | "storage", what: "payment" | "cancellation"): string {
+export function refusedText(why: Refused, what: "payment" | "cancellation"): string {
   const nothing = what === "payment" ? "nothing was sent" : "nothing was cancelled";
   if (why === "unsupported") return `This browser cannot keep two of its tabs from sending the same ${what}, so ${nothing}. Use an up-to-date browser.`;
   if (why === "busy") return `Another tab of this browser is starting a ${what} of this invoice, so ${nothing}. Wait a moment, then check again.`;
+  if (why === "unreadable") return `Caracal could not read this browser's record of an earlier ${what} of this invoice, so ${nothing}: an earlier one may still go through. Reload this page in a minute and check again. Allow this site to store data if it is blocked.`;
   return `This browser would not let Caracal keep a record of the ${what}, so ${nothing}: without it, a reload or another tab could send it again while it may still go through. Allow this site to store data, then try again.`;
 }
