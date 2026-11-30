@@ -52,11 +52,11 @@ function home(spend: number) {
 describe("adversary d12: Home says money is set aside only when some is", () => {
   it("control: a Spend pot that holds the rent says 50,000 naira is set aside for bills", () => {
     const tree = home(70);
-    const stat = all(tree).find((e) => e.type === "span" && e.props.className === "mo-stat" && text(e).includes("set aside in Spend"))!;
+    const stat = all(tree).find((e) => e.type === "li" && e.props.className === "hero-kept" && /set aside in Spend/i.test(text(e)))!;
     expect(all(stat).find((e) => typeof e.props.kobo === "bigint")!.props.kobo).toBe(BigInt(5_000_000));
   });
 
   it("an empty Spend pot (money only in Goal): Home does not say anything is 'set aside in Spend'", () => {
-    expect(text(home(0))).not.toContain("set aside in Spend");
+    expect(text(home(0))).not.toMatch(/set aside in Spend/i);
   });
 });

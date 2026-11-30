@@ -122,7 +122,7 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     money({ taxSeen: SEEN("2026-11-29T12:00:00.000Z"), payments: [pay("2026-11-20T10:00:00Z")] });
     const tree = home();
     expect(text(tree)).not.toContain("Needs a tax estimate");
-    expect(all(tree).some((e) => e.props.className === "mo-big num")).toBe(true);
+    expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(true);
   });
 
   it("no estimate: Home says it needs one, links to the Tax page, and shows no Safe to spend figure", () => {
@@ -131,7 +131,7 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     expect(text(tree)).toContain("Needs a tax estimate");
     expect(text(tree)).toContain("Safe to spend waits for a tax estimate");
     expect(taxLink(tree)).toBe(true);
-    expect(all(tree).some((e) => e.props.className === "mo-big num")).toBe(false);
+    expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(false);
   });
 
   it("new income after the estimate: Home says the estimate may not count it and waits for a fresh one", () => {
@@ -139,7 +139,7 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     const tree = home();
     expect(text(tree)).toContain("Needs a tax estimate");
     expect(text(tree)).toContain("may not count every payment since");
-    expect(all(tree).some((e) => e.props.className === "mo-big num")).toBe(false);
+    expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(false);
   });
 
   it("no estimate: the Spending tab shows the wait, not a figure", () => {
@@ -315,7 +315,7 @@ describe("Codex design R1 P2: a period is read whole only from the start of its 
     money({ taxSeen: null, from: "2026-11-01T10:00:00Z", complete: false, payments: [pay("2026-11-20T10:00:00Z")] });
     const words = text(home());
     expect(words).toContain(`since ${shortDay("2026-11-01")}`);
-    expect(words).not.toMatch(/this month/);
+    expect(words).not.toMatch(/this month/i);
   });
 
   it("the day a partial history is said to start from is its Lagos day", () => {

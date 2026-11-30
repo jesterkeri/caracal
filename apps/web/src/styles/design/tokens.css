@@ -1,0 +1,128 @@
+/* Caracal design tokens, v3 (26 Nov 2026).
+   Flat colour only: no gradients. Light mode is white, dark mode is black.
+   Accents are solid green (money that is yours, goals, active state) and solid brown (tax, the caracal's coat).
+   Blur is used only on surfaces that float over content (top bar, tab bar, sheet scrim).
+   Names match the Tailwind v4 @theme block for apps/web/src/app/globals.css. */
+
+:root {
+  color-scheme: light;
+
+  --color-surface: #ffffff;        /* page */
+  --color-card: #ffffff;           /* cards sit on the page with a hairline border */
+  --color-sunken: #f5f5f4;         /* chips, tracks, inputs */
+  --color-border: #ebebea;
+  --color-border-strong: #dcdcda;
+  --color-on-surface: #0a0a0a;
+  --color-muted: #66645f;
+  --color-faint: #6e6c67;   /* 4.8:1 on the wash, passes AA for small text */
+
+  --color-ink: #0a0a0a;            /* primary buttons */
+  --color-on-ink: #ffffff;
+
+  /* Green: deep emerald */
+  --color-green: #17613f;          /* fills (hero, active nav, goal) */
+  --color-on-green: #ffffff;
+  --color-on-green-muted: #b9dcc8;
+  --color-green-text: #17613f;     /* green text on white, 7.2:1 */
+  --color-green-soft: #e9f3ed;
+  --color-on-green-soft: #0e4a2f;
+
+  /* Brown: cognac */
+  --color-brown: #6e4426;
+  --color-on-brown: #ffffff;
+  --color-on-brown-muted: #e2c9b5;
+  --color-brown-text: #6e4426;     /* 8.4:1 on white */
+  --color-brown-soft: #f5eee8;
+  --color-on-brown-soft: #5a361d;
+
+  --color-error: #b3261e;
+  --color-error-soft: #fcebe9;
+  --color-on-error-soft: #5c0f0b;
+
+  /* Dark panel: the contrast block (wallet, desktop sidebar, spend pot) and the frosted tab bar */
+  --color-panel: #0a0a0a;
+  --color-on-panel: #ffffff;
+  --color-panel-muted: rgb(255 255 255 / 0.62);
+  --color-panel-line: rgb(255 255 255 / 0.1);
+  --color-bar: rgb(14 14 14 / 0.82);
+
+  /* Glass for floating surfaces */
+  --color-glass: rgb(255 255 255 / 0.74);
+  --color-glass-line: rgb(0 0 0 / 0.08);
+  --color-scrim: rgb(10 10 10 / 0.3);
+
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;   /* Poppins has tabular figures by default but no naira glyph: the UI draws it (see .ngn) */
+  --text-display: 3rem;     --text-display--line-height: 1;    --text-display--letter-spacing: -0.04em;
+  --text-h1: 1.75rem;       --text-h1--line-height: 1.15;      --text-h1--letter-spacing: -0.025em;
+  --text-title: 1rem;       --text-title--line-height: 1.35;   --text-title--letter-spacing: -0.01em;
+  --text-body: 0.875rem;    --text-body--line-height: 1.5;     --text-body--letter-spacing: 0;
+  --text-small: 0.78125rem; --text-small--line-height: 1.45;   --text-small--letter-spacing: 0;
+  --text-micro: 0.6875rem;  --text-micro--line-height: 1.3;    --text-micro--letter-spacing: 0.01em;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-full: 999px;
+
+  --spacing: 4px;
+  --gutter: 16px;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px -12px rgb(0 0 0 / 0.1);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.06), 0 16px 40px -12px rgb(0 0 0 / 0.22);
+
+  /* Motion: Material 3 (Expressive). Springs for things that move or change shape, effects curves for colour and opacity.
+     CSS linear() approximations of the M3 Expressive spring tokens. */
+  --spring-fast-spatial: linear(0, 0.32 8%, 0.74 18%, 0.96 28%, 1.03 37%, 1.02 48%, 1 64%, 1);         /* damping 0.9, stiffness 1400 */
+  --spring-fast-spatial-duration: 350ms;
+  --spring-default-spatial: linear(0, 0.15 6%, 0.5 15%, 0.82 26%, 0.99 37%, 1.04 46%, 1.02 60%, 1 78%, 1); /* damping 0.9, stiffness 700 */
+  --spring-default-spatial-duration: 500ms;
+  --spring-fast-effects: cubic-bezier(0.31, 0.94, 0.34, 1);
+  --spring-fast-effects-duration: 150ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);   /* entering */
+  --ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);   /* leaving */
+  --duration-short: 150ms;
+  --duration-medium: 300ms;
+  --duration-long: 500ms;
+  --state-hover: 0.08;
+  --state-focus: 0.1;
+  --state-press: 0.1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --color-surface: #000000; --color-card: #0c0c0c; --color-sunken: #161616;
+    --color-border: #1f1f1f; --color-border-strong: #2c2c2c;
+    --color-on-surface: #f5f5f4; --color-muted: #a3a19c; --color-faint: #8f8d88;
+    --color-ink: #ffffff; --color-on-ink: #000000;
+    --color-green: #1a6b46; --color-on-green: #ffffff; --color-on-green-muted: #b9dcc8;
+    --color-green-text: #74cf9c; --color-green-soft: #0e2219; --color-on-green-soft: #a8e3c1;
+    --color-brown: #7a4b2a; --color-on-brown: #ffffff; --color-on-brown-muted: #e2c9b5;
+    --color-brown-text: #d4a57d; --color-brown-soft: #20160e; --color-on-brown-soft: #e8cbb1;
+    --color-error: #f2b8b5; --color-error-soft: #2c0b0a; --color-on-error-soft: #f9dedc;
+    --color-panel: #171717; --color-on-panel: #ffffff; --color-panel-muted: rgb(255 255 255 / 0.6); --color-panel-line: rgb(255 255 255 / 0.09); --color-bar: rgb(34 34 34 / 0.72);
+    --color-panel: #171717; --color-on-panel: #ffffff; --color-panel-muted: rgb(255 255 255 / 0.6); --color-panel-line: rgb(255 255 255 / 0.09); --color-bar: rgb(34 34 34 / 0.72);
+  --color-glass: rgb(12 12 12 / 0.7); --color-glass-line: rgb(255 255 255 / 0.08); --color-scrim: rgb(0 0 0 / 0.6);
+    --shadow-card: none;
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.5), 0 16px 40px -12px rgb(0 0 0 / 0.8);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-surface: #000000; --color-card: #0c0c0c; --color-sunken: #161616;
+  --color-border: #1f1f1f; --color-border-strong: #2c2c2c;
+  --color-on-surface: #f5f5f4; --color-muted: #a3a19c; --color-faint: #8f8d88;
+  --color-ink: #ffffff; --color-on-ink: #000000;
+  --color-green: #1a6b46; --color-on-green: #ffffff; --color-on-green-muted: #b9dcc8;
+  --color-green-text: #74cf9c; --color-green-soft: #0e2219; --color-on-green-soft: #a8e3c1;
+  --color-brown: #7a4b2a; --color-on-brown: #ffffff; --color-on-brown-muted: #e2c9b5;
+  --color-brown-text: #d4a57d; --color-brown-soft: #20160e; --color-on-brown-soft: #e8cbb1;
+  --color-error: #f2b8b5; --color-error-soft: #2c0b0a; --color-on-error-soft: #f9dedc;
+  --color-panel: #171717; --color-on-panel: #ffffff; --color-panel-muted: rgb(255 255 255 / 0.6); --color-panel-line: rgb(255 255 255 / 0.09); --color-bar: rgb(34 34 34 / 0.72);
+  --color-glass: rgb(12 12 12 / 0.7); --color-glass-line: rgb(255 255 255 / 0.08); --color-scrim: rgb(0 0 0 / 0.6);
+  --shadow-card: none;
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.5), 0 16px 40px -12px rgb(0 0 0 / 0.8);
+}

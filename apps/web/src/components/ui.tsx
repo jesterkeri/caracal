@@ -49,7 +49,7 @@ export function Sheet({ open, onClose, title, children, labelledBy }: { open: bo
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={open ? "sheet open" : "sheet"}
       aria-labelledby={labelledBy ?? (title ? "sheet-h" : undefined)}
       onClose={onClose}
       onClick={(e) => {
@@ -140,22 +140,26 @@ export function useDisplayCurrency(): ["ngn" | "usdc", (c: "ngn" | "usdc") => vo
 
 export type Theme = "light" | "dark" | "system";
 
-/** Profile > Appearance: light, dark, or follow the system (Auto). */
+/** Profile > Appearance: light, dark, or follow the system (Auto). Saved as the design's prefs.js saves it; <html data-theme> gets light or dark. */
 export function useTheme(): [Theme, (t: Theme) => void] {
-  const [theme, setThemeState] = useState<Theme>("system");
+  const [theme, setThemeState] = useState<Theme>("light");
   useEffect(() => {
     const read = () => {
-      const t = document.documentElement.dataset.theme;
-      setThemeState(t === "light" || t === "dark" ? t : "system");
+      let t: Theme = "light";
+      try {
+        const s = localStorage.getItem("caracal-theme");
+        if (s === "dark" || s === "system") t = s;
+      } catch {
+        // Unreadable storage: the default, as layout.tsx applied it.
+      }
+      setThemeState(t);
     };
     read();
   }, []);
   const set = useCallback((t: Theme) => {
-    if (t === "system") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = t;
+    document.documentElement.dataset.theme = t === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
     try {
-      if (t === "system") localStorage.removeItem("caracal-theme");
-      else localStorage.setItem("caracal-theme", t);
+      localStorage.setItem("caracal-theme", t);
     } catch {
       // As above: lasts until the page is left.
     }

@@ -2,17 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import CaracalMark from "@/components/caracal-mark";
-import { Icon, type IconId } from "@/components/icons";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
 
-// The app's frame, as in the design: on phones a top bar (brand, avatar) and a floating tab bar; on laptops a left
-// rail (brand, links, testnet chip, account). The public client pages (/pay, /receipt), /signin and /privacy get none.
-// Only routes this build has are linked: Invoices lives on its feature branch and is added here when it is merged, so
-// the frame never links to a page that answers 404 (Codex Day 1 R8 #4). Cash out (merged from main) is reached from
-// Money's Spending tab, so Money is the link shown as current on /cashout.
-const LINKS: { href: string; label: string; icon: IconId; also?: string[] }[] = [
+// The app's frame, 1:1 with the Claude Design mockup (design/site/home.html: .sidebar, .tabbar, .fab, .fab-menu; styles in
+// src/styles/design/app.css). Laptops: the expanded navigation rail (brand, links, testnet chip, account). Phones: the
+// floating toolbar (icons, the current tab with its name) and the + button with its menu. The public client pages (/pay,
+// /receipt), /signin and /privacy get none. Only routes this build has are linked: Invoices lives on its feature branch and
+// is added here when it is merged, so the frame never links to a page that answers 404 (Codex Day 1 R8 #4). Cash out is
+// reached from Money's Spending tab and the + menu, so Money is the link shown as current on /cashout.
+const LINKS: { href: string; label: string; icon: string; also?: string[] }[] = [
   { href: "/home", label: "Home", icon: "i-home" },
   { href: "/money", label: "Money", icon: "i-money", also: ["/split", "/cashout"] },
   { href: "/tax", label: "Tax", icon: "i-tax" },
@@ -31,13 +30,12 @@ export function initials(me: Me): string {
   return chars(me.email ?? "").slice(0, 2).join("").toUpperCase();
 }
 
-/** Who is signed in, for the account chip and avatar. Display only: pages check the sign-in themselves. */
+/** Who is signed in, for the account chip. Display only: pages check the sign-in themselves. */
 function useMe(): Me | null {
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     if (!supabaseEnvOrNull()) return;
     let gone = false;
-    // Display only: who is signed in, for the account chip. Pages check the sign-in themselves.
     supabaseBrowser()
       .auth.getUser()
       .then(({ data }) => {
@@ -56,28 +54,73 @@ function useMe(): Me | null {
 
 const labelOf = (me: Me | null) => (me ? `Profile: ${me.name ? `${me.name}, ` : ""}${me.email ?? ""}` : "Profile");
 
-function RailAccount() {
+const I = ({ id, cls = "i" }: { id: string; cls?: string }) => (
+  <svg className={cls} aria-hidden="true">
+    <use href={`#${id}`} />
+  </svg>
+);
+
+/** The Caracal mark and name, as the mockup's .brand. */
+export function Brand() {
+  return (
+    <a className="brand" href="/home">
+      <svg className="mark" aria-hidden="true">
+        <use href="#mark" />
+      </svg>
+      Caracal
+    </a>
+  );
+}
+
+function Account() {
   const me = useMe();
   if (!me) return null;
   return (
-    <a className="rail-acct" href="/profile" aria-label={labelOf(me)}>
-      <span className="avatar-dot" aria-hidden="true">
+    <a className="acct sl" href="/profile" aria-label={labelOf(me)}>
+      <span className="acct-av" aria-hidden="true">
         {initials(me)}
       </span>
-      <span className="min-w-0">
-        {me.name && <b className="block truncate text-sm font-semibold">{me.name}</b>}
-        <small className="block truncate text-xs muted">{me.email}</small>
+      <span>
+        {me.name && <b className="name">{me.name}</b>}
+        <small>{me.email}</small>
       </span>
     </a>
   );
 }
 
-function TopAvatar() {
-  const me = useMe();
+/** The + button's menu on phones (the mockup's .fab-menu), with the actions this build has. */
+const FAB_ITEMS: { href: string; label: string; cls: string; disc: string; icon: string }[] = [
+  { href: "/split", label: "Edit split", cls: "fi-green", disc: "disc-green", icon: "i-goal" },
+  { href: "/cashout", label: "Cash out to naira", cls: "fi-brown", disc: "disc-brown", icon: "i-cashout" },
+];
+
+function Fab() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open]);
   return (
-    <a className="avatar-dot" href="/profile" aria-label={labelOf(me)}>
-      {me ? initials(me) : <Icon id="i-profile" className="ic-sm" />}
-    </a>
+    <>
+      <div className={open ? "fab-scrim open" : "fab-scrim"} onClick={() => setOpen(false)} />
+      <div className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="menu" aria-label="Quick actions">
+        {FAB_ITEMS.map((f) => (
+          <a key={f.href} className={`fab-item ${f.cls} sl`} role="menuitem" href={f.href} tabIndex={open ? 0 : -1}>
+            {f.label}
+            <span className={`disc ${f.disc}`}>
+              <I id={f.icon} cls="i-sm" />
+            </span>
+          </a>
+        ))}
+      </div>
+      <button className="fab sl" type="button" aria-expanded={open} aria-controls="fabmenu" aria-label="Quick actions" onClick={() => setOpen((o) => !o)}>
+        <svg aria-hidden="true">
+          <use href="#i-plus" />
+        </svg>
+      </button>
+    </>
   );
 }
 
@@ -87,39 +130,32 @@ export default function AppNav() {
   const on = (l: (typeof LINKS)[number]) => [l.href, ...(l.also ?? [])].some((h) => path.startsWith(h));
   return (
     <>
-      <aside className="rail" aria-label="Main">
-        <a className="brand" href="/home">
-          <CaracalMark className="h-7 w-auto text-[var(--c-green)]" />
-          Caracal
-        </a>
-        <nav className="rail-nav">
+      <aside className="sidebar" aria-label="Main">
+        <Brand />
+        <nav className="side-nav">
           {LINKS.map((l) => (
-            <a key={l.href} className="rail-link" href={l.href} aria-current={on(l) ? "page" : undefined}>
-              <Icon id={l.icon} className="ic" />
+            <a key={l.href} className="side-link sl" href={l.href} aria-current={on(l) ? "page" : undefined}>
+              <I id={l.icon} />
               {l.label}
             </a>
           ))}
         </nav>
-        <div className="rail-foot">
-          <span className="badge-testnet">Stellar testnet, test money</span>
-          <RailAccount />
+        <div className="side-foot">
+          <span className="chip chip-testnet">Stellar testnet, test money</span>
+          <Account />
         </div>
       </aside>
-      <header className="topbar">
-        <a className="brand" href="/home">
-          <CaracalMark className="h-7 w-auto text-[var(--c-green)]" />
-          Caracal
-        </a>
-        <span className="badge-testnet">Stellar testnet</span>
-        <TopAvatar />
-      </header>
       <nav className="tabbar" aria-label="Main">
         {LINKS.map((l) => (
-          <a key={l.href} className="tab" href={l.href} aria-current={on(l) ? "page" : undefined} aria-label={l.label}>
-            <Icon id={l.icon} className="ic" />
+          <a key={l.href} className="tab sl" href={l.href} aria-current={on(l) ? "page" : undefined} aria-label={l.label}>
+            <I id={l.icon} />
+            <span className="tl" aria-hidden="true">
+              {l.label}
+            </span>
           </a>
         ))}
       </nav>
+      <Fab />
     </>
   );
 }

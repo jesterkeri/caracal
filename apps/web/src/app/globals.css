@@ -7,99 +7,40 @@
   never text. Keep this file free of copy.
 */
 
+/* The old kit's colour names, pointed at the Claude Design tokens (src/styles/design/tokens.css), so every page shares
+   the design's colours, light and dark. The page background and its wash belong to the design's .shell (app.css). */
 :root {
-  --c-page: #f6f5f1;
-  --c-card: #ffffff;
-  --c-sunken: #efeee9;
-  --c-line: #e6e5e0;
-  --c-line-strong: #d6d5cf;
-  --c-text: #0a0a0a;
-  --c-muted: #66645f;
-  --c-ink: #0a0a0a;
-  --c-on-ink: #ffffff;
-  --c-green: #17613f;
-  --c-hero-hi: #538a71;
-  --c-hero-lo: #11482f;
-  --c-green-text: #17613f;
-  --c-green-soft: #e9f3ed;
-  --c-on-green-soft: #0e4a2f;
-  --c-brown: #6e4426;
-  --c-brown-soft: #f5eee8;
-  --c-on-brown-soft: #5a361d;
-  --c-bad: #b3261e;
-  --c-bad-soft: #fcebe9;
-  --c-on-bad-soft: #8c1d18;
+  --c-page: var(--color-surface);
+  --c-card: var(--color-card);
+  --c-sunken: var(--color-sunken);
+  --c-line: var(--color-border);
+  --c-line-strong: var(--color-border-strong);
+  --c-text: var(--color-on-surface);
+  --c-muted: var(--color-muted);
+  --c-ink: var(--color-ink);
+  --c-on-ink: var(--color-on-ink);
+  --c-green: var(--color-green);
+  --c-hero-hi: var(--hero-hi);
+  --c-hero-lo: var(--hero-lo);
+  --c-green-text: var(--color-green-text);
+  --c-green-soft: var(--color-green-soft);
+  --c-on-green-soft: var(--color-on-green-soft);
+  --c-brown: var(--color-brown);
+  --c-brown-soft: var(--color-brown-soft);
+  --c-on-brown-soft: var(--color-on-brown-soft);
+  --c-bad: var(--color-error);
+  --c-bad-soft: var(--color-error-soft);
+  --c-on-bad-soft: var(--color-on-error-soft);
   --c-unsure: #8a5a00;
   --c-unsure-soft: #fdf2d8;
   --c-on-unsure-soft: #6b4600;
-  --c-focus: #0a0a0a;
-  --c-wash: radial-gradient(120% 40% at 0% 0%, #dcecdf 0%, rgb(220 236 223 / 0) 70%),
-            radial-gradient(90% 30% at 100% 100%, rgb(214 178 146 / 0.35) 0%, rgb(214 178 146 / 0) 100%);
+  --c-focus: var(--color-on-surface);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --c-page: #050505;
-    --c-card: #121212;
-    --c-sunken: #1a1a1a;
-    --c-line: #222222;
-    --c-line-strong: #2e2e2e;
-    --c-text: #f5f5f4;
-    --c-muted: #a3a19c;
-    --c-ink: #f5f5f4;
-    --c-on-ink: #050505;
-    --c-green: #1a6b46;
-    --c-hero-hi: #2a7d55;
-    --c-hero-lo: #0f3d27;
-    --c-green-text: #74cf9c;
-    --c-green-soft: #0e2219;
-    --c-on-green-soft: #a8e3c1;
-    --c-brown: #7a4b2a;
-    --c-brown-soft: #20160e;
-    --c-on-brown-soft: #e8cbb1;
-    --c-bad: #f2b8b5;
-    --c-bad-soft: #2c0b0a;
-    --c-on-bad-soft: #f9dedc;
-    --c-unsure: #f4c46b;
-    --c-unsure-soft: #2a1f06;
-    --c-on-unsure-soft: #f8dca0;
-    --c-focus: #f5f5f4;
-    --c-wash: radial-gradient(120% 40% at 0% 0%, rgb(26 107 70 / 0.35) 0%, rgb(26 107 70 / 0) 70%),
-              radial-gradient(90% 30% at 100% 100%, rgb(122 75 42 / 0.3) 0%, rgb(122 75 42 / 0) 100%);
-  }
-}
-/* Profile > Appearance: a manual choice overrides the system setting (set on <html> before paint, see layout.tsx). */
 :root[data-theme="dark"] {
-  --c-page: #050505;
-  --c-card: #121212;
-  --c-sunken: #1a1a1a;
-  --c-line: #222222;
-  --c-line-strong: #2e2e2e;
-  --c-text: #f5f5f4;
-  --c-muted: #a3a19c;
-  --c-ink: #f5f5f4;
-  --c-on-ink: #050505;
-  --c-green: #1a6b46;
-  --c-hero-hi: #2a7d55;
-  --c-hero-lo: #0f3d27;
-  --c-green-text: #74cf9c;
-  --c-green-soft: #0e2219;
-  --c-on-green-soft: #a8e3c1;
-  --c-brown: #7a4b2a;
-  --c-brown-soft: #20160e;
-  --c-on-brown-soft: #e8cbb1;
-  --c-bad: #f2b8b5;
-  --c-bad-soft: #2c0b0a;
-  --c-on-bad-soft: #f9dedc;
   --c-unsure: #f4c46b;
   --c-unsure-soft: #2a1f06;
   --c-on-unsure-soft: #f8dca0;
-  --c-focus: #f5f5f4;
-  --c-wash: radial-gradient(120% 40% at 0% 0%, rgb(26 107 70 / 0.35) 0%, rgb(26 107 70 / 0) 70%),
-            radial-gradient(90% 30% at 100% 100%, rgb(122 75 42 / 0.3) 0%, rgb(122 75 42 / 0) 100%);
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 
 @theme inline {
   --color-background: var(--c-page);
@@ -108,16 +49,6 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-html { color-scheme: light dark; }
-body {
-  background: var(--c-page);
-  background-image: var(--c-wash);
-  background-attachment: fixed;
-  color: var(--c-text);
-  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
-  font-feature-settings: "tnum" 1;
-}
-:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
 
 @layer components {
   /* page frame */
@@ -284,42 +215,10 @@ body {
   }
 }
 
-/* =================== App frame (design/site app.css: .sidebar, .topbar, .tabbar) ===================
-   Phones: a top bar and a floating dark tab bar, icons only, the current page in a green circle.
-   Laptops: a left rail with the brand, links, testnet chip and account; the page sits to its right. */
+/* =================== Shared pieces (components/ui.tsx) =================== */
 @layer components {
   svg.ic { width: 22px; height: 22px; flex: none; }
   svg.ic-sm { width: 18px; height: 18px; flex: none; }
-  .rail { display: none; }
-  .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; height: 60px; padding: 0 1rem;
-    background: color-mix(in srgb, var(--c-page) 82%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
-  .avatar-dot { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 999px; background: var(--c-brown); color: #fff; font-size: 0.8125rem; font-weight: 600; }
-  .tabbar { position: fixed; z-index: 30; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 2px; padding: 6px; border-radius: 999px;
-    background: rgb(20 20 20 / 0.86); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08); }
-  .tab { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 999px; color: rgb(255 255 255 / 0.62); transition: border-radius 200ms ease, background-color 160ms ease, color 160ms ease; }
-  .tab:active { border-radius: 18px; }
-  .tab[aria-current="page"] { background: var(--c-green); color: #fff; }
-  html:has(.tabbar) body { padding-bottom: 96px; }
-  @media (min-width: 1024px) {
-    .topbar, .tabbar { display: none; }
-    html:has(.tabbar) body { padding-bottom: 0; }
-    html:has(.rail) body { padding-left: 264px; }
-    .rail { position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; display: flex; width: 248px; flex-direction: column; gap: 1.25rem; padding: 1.5rem 1rem;
-      background: color-mix(in srgb, var(--c-card) 70%, transparent); box-shadow: 1px 0 0 var(--c-line); }
-    .rail .brand { padding: 4px 8px; font-size: 1.125rem; }
-    .rail-nav { display: grid; gap: 2px; }
-    .rail-link { display: flex; align-items: center; gap: 0.875rem; min-height: 52px; padding: 0 1rem; border-radius: 999px; color: var(--c-muted); font-weight: 500; }
-    .rail-link[aria-current="page"] { background: var(--c-green-soft); color: var(--c-on-green-soft); font-weight: 600; }
-    .rail-link[aria-current="page"] svg { color: var(--c-green-text); }
-    .rail-foot { margin-top: auto; display: grid; gap: 10px; }
-    .rail-foot .badge-testnet { justify-self: start; margin-left: 8px; }
-    .rail-acct { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 20px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }
-}
-
-/* =================== Shared pieces (components/ui.tsx) =================== */
-@layer components {
   /* the drawn naira sign: an N with two bars (Poppins has no ₦) */
   .nw { white-space: nowrap; }
   .ngn { position: relative; display: inline-block; line-height: 1; --bar: 0.07em; }

@@ -7,17 +7,17 @@
 
 import { useMemo, useState } from "react";
 import "../money/money.css";
-import { Icon } from "@/components/icons";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, monthRead, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
-import { safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
+import { koboToUnits, safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
 import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
 import { explorerLink } from "@/lib/stellar/config";
-import { Big, Msg, N, R, StackCard, kobo } from "../money/parts";
+import { Big, N, R, kobo } from "../money/parts";
+import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, Wavy, dayPartOf, longDay } from "@/components/design/parts";
 
 const ZERO = BigInt(0);
 
@@ -32,7 +32,8 @@ export default function HomePage() {
   const { who, split, earnings, plans, taxSeen, retry } = useMoney();
   const [how, setHow] = useState(false);
   const [open, setOpen] = useState<string | null>("spend");
-  const [snack, toast] = useToast();
+  const [chartOpen, setChartOpen] = useState(false);
+  const [snack] = useToast();
   const today = useLagosToday() ?? "";
   const hello = useGreeting();
   const loaded = split.kind === "read" ? split.loaded : null;
@@ -51,34 +52,94 @@ export default function HomePage() {
       ? safeToSpend({ spendUnits: pots.spend, goalPotUnits: pots.goal, taxPotUnits: pots.tax, goalThisMonthUnits: goalThisMonth(pays, today), goals: p.goals, bills: p.bills, subs: p.subs, taxEstimateKobo: basis.seen.totalKobo, rate: rate.rate, today })
       : null;
 
+  const part = dayPartOf(hello);
+  // The page head (design/site/home.html .page-head): the greeting with its sun or moon, the date, and on a laptop the one
+  // tonal action, Cash out to naira. Cash out never waits on Safe to spend: /cashout reads its own balance (adversary d27).
   const head = (
-    <div className="flex flex-col gap-1">
-      <h1 className="h1">{hello ?? "Home"}</h1>
-      {who.kind === "ready" && who.account.email && <p className="small muted">{who.account.email}</p>}
+    <div className="page-head">
+      <div>
+        <h1 id="title">
+          <span id="greet">{hello ?? "Home"}</span>
+          {hello && <GreetIcon part={part} />}
+        </h1>
+        {today && <p className="date">{longDay(today)}</p>}
+      </div>
+      <a className="head-mark" href="/home" aria-label="Caracal home">
+        <svg className="mark" aria-hidden="true">
+          <use href="#mark" />
+        </svg>
+        <span>Caracal</span>
+      </a>
+      <div className="head-actions">
+        <a className="btn btn-tonal-brown sl" href="/cashout">
+          <Ic id="i-cashout" />
+          Cash out to naira
+        </a>
+      </div>
     </div>
+  );
+
+  /** A message in the design's folder card: a shape, a title, a line and the one way on. */
+  const note = (shape: string, icon: string, h: string, p: string, act: React.ReactNode) => (
+    <section className="folder a-pay" aria-label={h}>
+      <div className="fbody" style={{ borderTopLeftRadius: "var(--radius-2xl)" }}>
+        <div className="empty">
+          <Shape shape={shape} icon={icon} />
+          <h3>{h}</h3>
+          <p>{p}</p>
+          {act}
+        </div>
+      </div>
+    </section>
+  );
+  const failedNote = (message: string, act: React.ReactNode) => (
+    <section className="folder a-pay" aria-label="This did not load">
+      <div className="fbody" style={{ borderTopLeftRadius: "var(--radius-2xl)" }}>
+        <div className="err">
+          <Ic id="i-alert" cls="i" />
+          <div>
+            <h3>This did not load</h3>
+            <p>{message}</p>
+            {act}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 
   let body: React.ReactNode = null;
   if (who.kind === "checking" || (who.kind === "ready" && (split.kind === "loading" || earnings.kind === "loading")))
     body = (
-      <div className="flex flex-col items-center gap-3 py-10" role="status">
-        <Loader />
-        <span className="small muted">Reading your balance from Stellar testnet</span>
+      <div className="home">
+        <div className="hero-wrap a-hero">
+          <PeekingCat part={part} />
+          <section className="hero" aria-label="Safe to spend">
+            <HeroBg notch={false} />
+            <div className="hero-top">
+              <span className="hero-label">Safe to spend</span>
+            </div>
+            <Loader />
+            <p className="hero-sub" role="status">
+              Reading your balance from Stellar testnet
+            </p>
+          </section>
+        </div>
       </div>
     );
-  else if (who.kind === "problem") body = <p className="msg msg-bad">{who.message}</p>;
+  else if (who.kind === "problem") body = <div className="home">{failedNote(who.message, null)}</div>;
   else if (who.kind === "no-wallet")
     body = (
-      <Msg
-        icon="i-wallet"
-        h="Connect your wallet"
-        p="Caracal does not know your passkey wallet on this browser yet. Open your wallet page to create or connect it, then come back."
-        act={
-          <a className="btn btn-green btn-sm" href="/wallet">
+      <div className="home">
+        {note(
+          "s-clover4",
+          "i-wallet",
+          "Connect your wallet",
+          "Caracal does not know your passkey wallet on this browser yet. Open your wallet page to create or connect it, then come back.",
+          <a className="btn btn-ink btn-sm sl" href="/wallet">
             Open your wallet
-          </a>
-        }
-      />
+          </a>,
+        )}
+      </div>
     );
   else if (loaded && earnings.kind !== "loading") {
     // A failed payments read has no outcome; it is shown with Try again, never as a blank page.
@@ -87,43 +148,43 @@ export default function HomePage() {
     const failed = loaded.kind === "error" ? loaded.message : earnings.kind === "failed" ? earnings.message : outcome?.status === "unavailable" ? outcome.message : outcome?.status === "no-contract" && loaded.kind === "present" ? "Your split was read on Stellar testnet, but the payments service could not find it yet. Try again in a moment." : outcome?.status === "ok" && loaded.kind === "absent" ? "Caracal's payments service found your split, but this browser's read of the network did not yet. Try again in a moment." : null;
     if (failed)
       body = (
-        <Msg
-          icon="i-alert"
-          h="This did not load"
-          p={failed}
-          act={
-            <button className="btn btn-green btn-sm" type="button" onClick={retry}>
+        <div className="home">
+          {failedNote(
+            failed,
+            <button className="btn btn-ink btn-sm sl" type="button" onClick={retry}>
               Try again
-            </button>
-          }
-        />
+            </button>,
+          )}
+        </div>
       );
     else if (!outcome) body = null;
     else if (loaded.kind === "absent" || (outcome.status === "no-contract" && loaded.kind !== "archived"))
       body = (
-        <Msg
-          icon="i-money"
-          h="Set up your split"
-          p="Your split contract shares each payment between Tax, Goal and Spend. Set it up once, with your passkey, and payments start building your pots."
-          act={
-            <a className="btn btn-green btn-sm" href="/split">
+        <div className="home">
+          {note(
+            "s-clover4",
+            "i-pie",
+            "Set up your split",
+            "Your split contract shares each payment between Tax, Goal and Spend. Set it up once, with your passkey, and payments start building your pots.",
+            <a className="btn btn-ink btn-sm sl" href="/split">
               Set up your split
-            </a>
-          }
-        />
+            </a>,
+          )}
+        </div>
       );
     else if (loaded.kind === "archived")
       body = (
-        <Msg
-          icon="i-alert"
-          h="Your split needs restoring"
-          p="Your split contract's data expired on the network. Restore it on your split page; your money is still there."
-          act={
-            <a className="btn btn-green btn-sm" href="/split">
+        <div className="home">
+          {note(
+            "s-clover4",
+            "i-alert",
+            "Your split needs restoring",
+            "Your split contract's data expired on the network. Restore it on your split page; your money is still there.",
+            <a className="btn btn-ink btn-sm sl" href="/split">
               Open your split
-            </a>
-          }
-        />
+            </a>,
+          )}
+        </div>
       );
   }
 
@@ -140,131 +201,178 @@ export default function HomePage() {
           .join(", ")
           .replace(/, ([^,]*)$/, " and $1")
       : "";
+    // The wavy bar: how much of the Spend pot is free to spend.
+    const freeShare = safe && safe.spendKobo > ZERO ? Number((safe.safeKobo * BigInt(1000)) / safe.spendKobo) / 1000 : 0;
     const hero = (
-      <section className="mo-hero mo-hero-spend" aria-labelledby="sts">
-        <span className="flex items-center justify-between gap-2">
-          <span className="mo-k" id="sts">
-            Safe to spend
-          </span>
-          <span className="chip">{monthName(Number(today.slice(5, 7)) - 1)}</span>
-        </span>
-        {safe && r ? (
-          <>
-            <span className="mo-big num" aria-live="polite">
-              <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(safeUnitsOf(pots.spend, safe, r) ?? ZERO)} /><small>USDC</small></>} />
+      <div className="hero-wrap a-hero">
+        <PeekingCat part={part} droop={never} />
+        <section className="hero" aria-labelledby="sts">
+          <HeroBg notch={!!(safe && r)} />
+          <div className="hero-top">
+            <span className="hero-label" id="sts">
+              Safe to spend
             </span>
-            <span className="mo-sub num">
-              at <R rate={r} />, CBN {shortDay(rate!.day)}
-            </span>
-            {empty || !forWhat || kept === ZERO ? (
-              <p className="mo-sub">
-                {empty
-                  ? never
-                    ? "Nothing has arrived in your split yet. Your first payment starts your pots."
-                    : "Your pots are empty right now."
-                  : !forWhat
-                    ? "Nothing is set aside: add your bills, subscriptions and goals in Money and Safe to spend holds them back."
-                    : `Your Spend pot is empty, so nothing is set aside for ${forWhat} yet.`}
-              </p>
-            ) : (
-              <span className="mo-row">
-                <span className="mo-stat">
-                  <b className="num">
-                    <N kobo={kept ?? ZERO} />
-                  </b>
-                  set aside in Spend for {forWhat}
-                </span>
+            <span className="hero-chip">{monthName(Number(today.slice(5, 7)) - 1)}</span>
+          </div>
+          {safe && r ? (
+            <>
+              <span className="money-hero num" id="hero-num" aria-live="polite">
+                <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(safeUnitsOf(pots.spend, safe, r) ?? ZERO)} /><span className="cur-u">USDC</span></>} />
               </span>
-            )}
-            <div className="mo-acts">
-              <button className="btn btn-sm mo-ghost" type="button" onClick={() => setHow(true)}>
-                <Icon id="i-sum" className="ic-sm" />
-                How it adds up
-              </button>
-              <a className="btn btn-sm mo-ghost" href="/cashout">
-                <Icon id="i-cashout" className="ic-sm" />
-                Cash out
-              </a>
-            </div>
-          </>
-        ) : (
-          <>
-            <span className="mo-big mo-na">{plans.ok && r && basis.kind !== "current" ? (basis.kind === "unclassified" ? "On hold" : "Needs a tax estimate") : "Not loaded"}</span>
-            <span className="mo-sub">
-              {!plans.ok
-                ? "The plans saved in this browser could not be read. Open Money to see why."
-                : !r
-                  ? noRateText(rateUnclear)
-                  : basis.kind !== "current"
-                    ? taxWaitText(basis, (iso) => shortDay(lagosToday(new Date(iso))))
-                    : ""}
-            </span>
-            {/* Cash out never waits on Safe to spend: /cashout reads its own balance (adversary d27). */}
-            <div className="mo-acts">
+              <p className="hero-sub num">
+                <b>
+                  <Amt swap ngn={<N kobo={safe.safeKobo} />} usdc={<>{unitsText(safeUnitsOf(pots.spend, safe, r) ?? ZERO)} USDC</>} />
+                </b>{" "}
+                at <R rate={r} />, CBN {shortDay(rate!.day)}
+              </p>
+              {empty || !forWhat || kept === ZERO ? (
+                <p className="hero-empty num">
+                  {empty
+                    ? never
+                      ? "Nothing has arrived in your split yet. Your first payment starts your pots."
+                      : "Your pots are empty right now."
+                    : !forWhat
+                      ? "Nothing is set aside: add your bills, subscriptions and goals in Money and Safe to spend holds them back."
+                      : `Your Spend pot is empty, so nothing is set aside for ${forWhat} yet.`}
+                </p>
+              ) : (
+                <>
+                  <Wavy p={freeShare} />
+                  <ul className="hero-legend num">
+                    <li className="hero-kept">
+                      <span className="dot dot-bills" />
+                      Set aside in Spend for {forWhat}{" "}
+                      <b>
+                        <Amt ngn={<N kobo={kept ?? ZERO} />} usdc={<>{unitsText(pots.spend - (safeUnitsOf(pots.spend, safe, r) ?? pots.spend))} USDC</>} />
+                      </b>
+                    </li>
+                  </ul>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="money-hero hero-na">{plans.ok && r && basis.kind !== "current" ? (basis.kind === "unclassified" ? "On hold" : "Needs a tax estimate") : "Not loaded"}</span>
+              <p className="hero-sub">
+                {!plans.ok
+                  ? "The plans saved in this browser could not be read. Open Money to see why."
+                  : !r
+                    ? noRateText(rateUnclear)
+                    : basis.kind !== "current"
+                      ? taxWaitText(basis, (iso) => shortDay(lagosToday(new Date(iso))))
+                      : ""}
+              </p>
               {/* No estimate can be made over USDC that is not a recorded payment, so no link to try (Codex design R2). */}
               {plans.ok && r && basis.kind !== "current" && basis.kind !== "unclassified" && (
-                <a className="btn btn-secondary btn-sm" href="/tax">
+                <a className="btn btn-card btn-sm sl hero-act" href="/tax">
                   Estimate your tax
                 </a>
               )}
-              <a className="btn btn-sm mo-ghost" href="/cashout">
-                <Icon id="i-cashout" className="ic-sm" />
-                Cash out
-              </a>
-            </div>
-          </>
+            </>
+          )}
+        </section>
+        {safe && r && (
+          <button className="hero-fab sl" type="button" aria-label="See how safe to spend is worked out" onClick={() => setHow(true)}>
+            <Ic id="i-sum" />
+            <span className="hf-l" aria-hidden="true">
+              How?
+            </span>
+          </button>
         )}
-      </section>
+      </div>
     );
 
     const goal = p.goals[p.gi] ?? p.goals[0];
     const goalSaved = goal ? shareOf(pots.goal, goal.share) : ZERO;
-    const potAmt = (units: bigint) => (r ? <Amt ngn={<N kobo={kobo(units, r)} />} usdc={<>{unitsText(units)} USDC</>} /> : <>{unitsText(units)} USDC</>);
-    const potBig = (units: bigint) => <span className="ms-big">{r ? <Amt ngn={<Big naira text={koboText(kobo(units, r))} />} usdc={<Big text={unitsText(units)} />} /> : <Big text={unitsText(units)} />}</span>;
+    const goalPct = goal ? Math.min(100, Number((goalSaved * BigInt(100)) / goal.target)) : 0;
+    const mini = (units: bigint) => (r ? <Amt ngn={<N kobo={kobo(units, r)} />} usdc={<>{unitsText(units)} USDC</>} /> : <>{unitsText(units)} USDC</>);
+    const swapped = (units: bigint) => (r ? <Amt swap ngn={<N kobo={kobo(units, r)} />} usdc={<>{unitsText(units)} USDC</>} /> : null);
+    const bigAmt = (units: bigint) => (r ? <Amt ngn={<Big naira text={koboText(kobo(units, r))} />} usdc={<><Big text={unitsText(units)} /><span className="cur-u">USDC</span></>} /> : <><Big text={unitsText(units)} /><span className="cur-u">USDC</span></>);
     const spendBps = 10_000 - config.taxBps - config.goalBps;
+    const pot = (id: string, cls: string, shape: string, icon: string, name: string, bps: number, units: bigint, extra: React.ReactNode, foot: React.ReactNode) => {
+      const on = open === id;
+      return (
+        <div className={`pcard ${cls}`} data-pot={id} data-open={on} key={id}>
+          <button className="pc-toggle sl" type="button" aria-expanded={on} aria-controls={`pot-${id}`} onClick={() => setOpen(id)}>
+            <Shape shape={shape} icon={icon} />
+            <span className="pc-title">
+              <b>{name}</b>
+              <small>{bpsText(bps)}% of each payment</small>
+            </span>
+            <span className="pc-mini num">{mini(units)}</span>
+          </button>
+          <div className="pc-more" id={`pot-${id}`}>
+            <div>
+              <span className="pc-amt num">
+                <span className="big">{bigAmt(units)}</span>
+                <span>{swapped(units)}</span>
+              </span>
+              {extra}
+              <span className="pc-foot">{foot}</span>
+            </div>
+          </div>
+        </div>
+      );
+    };
     const potList = (
-      <section aria-labelledby="pots-h" className="flex flex-col gap-3">
-        <div className="mo-sec-h">
-          <h2 className="h2" id="pots-h">
-            Pots <span className="mo-count num">3</span>
+      <section className="a-pots" aria-labelledby="pots-h">
+        <div className="section-head">
+          <h2 id="pots-h">
+            Pots <span className="count">3</span>
           </h2>
-          <a className="link" href="/money#savings">
-            Edit split
+          <a className="link-btn sl" href="/money#savings">
+            Edit split <Ic id="i-chev" />
           </a>
         </div>
-        <div className="mo-stack">
-          <StackCard id="tax" open={open} onToggle={(id) => setOpen((o) => (o === id ? null : id))} icon="i-tax" name="Tax" sub={`${bpsText(config.taxBps)}% of each payment`} amt={potBig(pots.tax)}>
-            <p className="num">{potAmt(pots.tax)}</p>
-            <p className="mo-note">
-              An estimate, not tax advice.{" "}
-              <a className="link" href="/tax">
-                See tax estimate
+        <div className="stack">
+          {pot(
+            "tax",
+            "pc-tax",
+            "s-cookie9",
+            "i-tax",
+            "Tax",
+            config.taxBps,
+            pots.tax,
+            null,
+            <>
+              <span>An estimate, not tax advice</span>
+              <a className="pc-open" href="/tax">
+                See tax estimate <Ic id="i-chev" />
               </a>
-            </p>
-          </StackCard>
-          <StackCard id="goal" open={open} onToggle={(id) => setOpen((o) => (o === id ? null : id))} icon="i-goal" name="Goal" sub={`${bpsText(config.goalBps)}% of each payment`} amt={potBig(pots.goal)}>
-            <p className="num">{potAmt(pots.goal)}</p>
-            {goal && (
-              <span className="mo-progress" aria-hidden="true">
-                <i style={{ width: `${Math.min(100, Number((goalSaved * BigInt(100)) / goal.target))}%` }} />
-              </span>
-            )}
-            <p className="mo-note">
-              {!plans.ok ? "The plans saved in this browser could not be read. " : goal ? `${goal.name}, ${Math.min(100, Number((goalSaved * BigInt(100)) / goal.target))}% of ${unitsText(goal.target)} USDC. ` : "No goal yet. "}
-              <a className="link" href="/money#savings">
-                {!plans.ok ? "Open Money" : goal ? "Edit goal" : "Set a goal"}
+            </>,
+          )}
+          {pot(
+            "goal",
+            "pc-goal",
+            "s-clover4",
+            "i-goal",
+            "Goal",
+            config.goalBps,
+            pots.goal,
+            goal ? <Wavy p={goalPct / 100} /> : null,
+            <>
+              <span>{!plans.ok ? "The plans saved in this browser could not be read" : goal ? `${goal.name}, ${goalPct}% of ${unitsText(goal.target)} USDC` : "No goal yet"}</span>
+              <a className="pc-open" href="/money#savings">
+                {!plans.ok ? "Open Money" : goal ? "Edit goal" : "Set a goal"} <Ic id="i-chev" />
               </a>
-            </p>
-          </StackCard>
-          <StackCard id="spend" open={open} onToggle={(id) => setOpen((o) => (o === id ? null : id))} icon="i-wallet" name="Spend" sub={`${bpsText(spendBps)}% of each payment`} amt={potBig(pots.spend)}>
-            <p className="num">{potAmt(pots.spend)}</p>
-            <p className="mo-note">
-              {pots.spend === ZERO ? "Nothing here yet. " : ""}
-              <a className="link" href="/money#spending">
-                See Safe to spend
+            </>,
+          )}
+          {pot(
+            "spend",
+            "pc-spend",
+            "s-sunny8",
+            "i-wallet",
+            "Spend",
+            spendBps,
+            pots.spend,
+            null,
+            <>
+              <span>{pots.spend === ZERO ? "Nothing here yet" : ""}</span>
+              <a className="pc-open" href="/cashout">
+                Cash out <Ic id="i-chev" />
               </a>
-            </p>
-          </StackCard>
+            </>,
+          )}
         </div>
       </section>
     );
@@ -286,151 +394,162 @@ export default function HomePage() {
     const readOf = (key: string) => monthRead(key, outcome.complete, outcome.coverage.from);
     const barWords = (m: { key: string; units: bigint }, unit: string) =>
       readOf(m.key) === "none" ? "not read" : `${unitsText(m.units)}${unit}${readOf(m.key) === "part" ? ` since ${shortDay(lagosDayOf(outcome.coverage.from))}` : ""}`;
+    const pctOf = (units: bigint) => (max > ZERO ? Number((units * BigInt(100)) / max) : 0);
+    const change = monthWhole && prevWhole && prevM.units > ZERO ? monthChangeText(nowM.units, prevM.units) : null;
     const chart = (
-      <section className="mo-hero" aria-labelledby="chart-h">
-        <span className="flex items-center justify-between gap-2">
-          <b className="h3" id="chart-h">
-            Money in
-          </b>
-          <span className="chip">Last 6 months</span>
-        </span>
-        {pays.length === 0 ? (
-          <p className="small muted">{outcome.complete ? "No money in yet. Each payment you receive builds up here month by month." : `No payments since ${shortDay(lagosDayOf(outcome.coverage.from))}. Caracal cannot read older ones yet.`}</p>
-        ) : (
-          <>
-            <div className="mo-bars" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${barWords(m, "")}`).join(", ")}`}>
-              {months.map((m, i) => (
-                <div key={m.key} className={`mo-bar ${i === 5 ? "now" : ""}`} style={{ "--h": `${readOf(m.key) !== "none" && max > ZERO ? Math.max(4, Number((m.units * BigInt(100)) / max)) : 0}%` } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
-                  {i === 5 && <span className="mo-bar-tag num">{unitsText(m.units)}</span>}
-                  <span className="mo-bar-l">{mo(m.key)}</span>
-                </div>
-              ))}
+      <section className="chart-card glass a-chart is-fixed" data-open={chartOpen} aria-labelledby="chart-h">
+        <button className="chart-toggle sl" type="button" aria-expanded={chartOpen} aria-controls="chart-more" onClick={() => setChartOpen(!chartOpen)}>
+          <Shape shape="s-cookie6" icon="i-chart" cls="ct-icon" />
+          <span className="ct-text">
+            <b id="chart-h">Money in</b>
+            <small className="num">{pays.length === 0 ? "Nothing received yet" : `${unitsText(nowM.units)} USDC in ${monthName(Number(nowM.key.slice(5)) - 1)}`}</small>
+          </span>
+          <span className="ct-mini" aria-hidden="true">
+            {months.map((m, i) => (
+              <span key={m.key} style={{ height: `${pays.length === 0 || readOf(m.key) === "none" ? 20 : Math.max(18, pctOf(m.units))}%` }} className={i === 5 ? "on" : ""} />
+            ))}
+          </span>
+          <span className="chip ct-chip">Last 6 months</span>
+          <span className="ct-chev" aria-hidden="true">
+            <Ic id="i-chev" />
+          </span>
+        </button>
+        <div className="chart-more" id="chart-more">
+          <div>
+            <div className="chart-meta">
+              <span className="chip">Last 6 months</span>
             </div>
-            <span className="mo-row num">
-              <span className="mo-stat">
-                <b>{unitsText(nowM.units)} USDC</b>
-                {monthWhole ? "this month" : `since ${shortDay(readFrom)}`}
-                {monthWhole && prevWhole && prevM.units > ZERO ? `, ${monthChangeText(nowM.units, prevM.units)} ${monthName(Number(prevM.key.slice(5)) - 1)}` : ""}
-              </span>
-              <span className="mo-stat">
-                <b>{unitsText(yearUnits)} USDC</b>
-                {yearWhole ? `so far in ${today.slice(0, 4)}` : `since ${shortDay(readFrom)}`}, {yearCount} {yearCount === 1 ? "payment" : "payments"}
-              </span>
-            </span>
-          </>
-        )}
+            {pays.length === 0 ? (
+              <div className="chart-empty">
+                <Shape shape="s-clover4" icon="i-chart" />
+                {outcome.complete && <h3>No money in yet</h3>}
+                <p>{outcome.complete ? "Each payment you receive builds up here month by month." : `No payments since ${shortDay(lagosDayOf(outcome.coverage.from))}. Caracal cannot read older ones yet.`}</p>
+              </div>
+            ) : (
+              <>
+                <div className="bars grow" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${barWords(m, "")}`).join(", ")}`}>
+                  {months.map((m, i) => (
+                    <div key={m.key} className={`bar-col ${i === 5 ? "" : "past-col"}`} style={{ "--h": `${readOf(m.key) !== "none" && max > ZERO ? Math.max(24, pctOf(m.units)) : 0}%`, "--i": i } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
+                      <div className={`bar ${i === 5 ? "now" : "past"}`}>
+                        <span className="bar-lbl">{mo(m.key)}</span>
+                      </div>
+                      {i === 5 && (
+                        <>
+                          <span className="bar-stem" aria-hidden="true" />
+                          <span className="bar-tag num">
+                            <span className="disc disc-green">
+                              <Ic id="i-ne" />
+                            </span>
+                            {unitsText(m.units)} USDC
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="chart-stats num">
+                  <div>
+                    <small>{monthWhole ? "This month" : `Since ${shortDay(readFrom)}`}</small>
+                    <b>{unitsText(nowM.units)} USDC</b>
+                    {change && (
+                      <span className={`trend ${change.startsWith("down") ? "down" : "up"}`}>
+                        <Ic id={change.startsWith("down") ? "i-down" : "i-ne"} />
+                        {change} {monthName(Number(prevM.key.slice(5)) - 1)}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <small>{yearWhole ? `So far in ${today.slice(0, 4)}` : `Since ${shortDay(readFrom)}`}</small>
+                    <b>{unitsText(yearUnits)} USDC</b>
+                    <span className="trend up">
+                      <Ic id="i-ne" />
+                      {yearCount} {yearCount === 1 ? "payment" : "payments"}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </section>
     );
 
     const latest = pays.slice(0, 5);
     const paid = (
-      <section aria-labelledby="paid-h" className="flex flex-col gap-2">
-        <div className="mo-sec-h">
-          <h2 className="h2" id="paid-h">
-            Paid <span className="mo-count num">{pays.length}</span>
-          </h2>
+      <section className="folder a-pay" data-tab="paid" aria-label="Payments">
+        <div className="ftabs" role="tablist">
+          <button className="ftab" role="tab" type="button" aria-selected="true">
+            Paid <span className="count">{pays.length}</span>
+          </button>
           {pays.length > 0 && (
-            <a className="link" href="/money#earnings">
-              See all
+            <a className="link-btn sl" href="/money#earnings" aria-label="See all payments">
+              <span className="lbl">See all</span>
+              <Ic id="i-chev" />
             </a>
           )}
         </div>
-        {latest.length === 0 ? (
-          <p className="small muted">{outcome.complete ? "No payments yet. Payments into your split show here as they arrive." : `No payments since ${shortDay(lagosDayOf(outcome.coverage.from))}. Caracal cannot read older ones yet.`}</p>
-        ) : (
-          <ul className="list">
-            {latest.map((x) => (
-              <li key={x.id}>
-                <a className="mo-li" href={explorerLink("tx", x.txHash)} target="_blank" rel="noopener noreferrer">
-                  <span className="mo-lic green">{payerInitials(x.from)}</span>
-                  <span className="mo-lt">
-                    <b>
-                      {x.from.slice(0, 4)}…{x.from.slice(-4)}
-                    </b>
-                    <span>
-                      {x.invoiceRef ? `${x.invoiceRef}, ` : ""}
-                      {shortDay(x.date)}
-                    </span>
-                  </span>
-                  <span className="mo-end">
-                    <b className="num">+{x.kobo !== null ? <Amt ngn={<N kobo={x.kobo} />} usdc={<>{unitsText(x.units)} USDC</>} /> : `${unitsText(x.units)} USDC`}</b>
-                    <small>{unitsText(x.units)} USDC</small>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    );
-
-    const walletPanel = (
-      <section className="card flex flex-col gap-3" aria-labelledby="wal-h">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="h2" id="wal-h">
-            Wallet
-          </h2>
-          <span className="badge-testnet">Test money</span>
-        </div>
-        <dl className="flex flex-col gap-2 small">
-          {who.account.email && (
-            <div className="flex justify-between gap-3">
-              <dt className="muted">Signed in</dt>
-              <dd>{who.account.email}</dd>
+        <div className="fbody" role="tabpanel">
+          {latest.length === 0 ? (
+            <div className="empty">
+              <Shape shape="s-clover4" icon="i-invoice" />
+              {outcome.complete && <h3>No payments yet</h3>}
+              <p>{outcome.complete ? "Payments into your split show here as they arrive." : `No payments since ${shortDay(lagosDayOf(outcome.coverage.from))}. Caracal cannot read older ones yet.`}</p>
             </div>
+          ) : (
+            <>
+              <div className="pay-head" aria-hidden="true">
+                <span>Client</span>
+                <span>Invoice</span>
+                <span>Paid</span>
+                <span>Received</span>
+              </div>
+              <ul className="pay-list">
+                {latest.map((x) => (
+                  <li key={x.id}>
+                    <a className="pay-row sl" href={explorerLink("tx", x.txHash)} target="_blank" rel="noopener noreferrer">
+                      <span className="who" aria-hidden="true">
+                        {payerInitials(x.from)}
+                      </span>
+                      <span className="pay-main">
+                        <b>
+                          {x.from.slice(0, 4)}…{x.from.slice(-4)}
+                        </b>
+                        <span>
+                          {x.invoiceRef ? `${x.invoiceRef}, ` : ""}
+                          {shortDay(x.date)}
+                        </span>
+                      </span>
+                      <span className="pay-col">{x.invoiceRef ?? "No invoice"}</span>
+                      <span className="pay-col">{shortDay(x.date)}</span>
+                      <span className="pay-amt num">
+                        <b>+{x.kobo !== null ? <Amt ngn={<N kobo={x.kobo} />} usdc={<>{unitsText(x.units)} USDC</>} /> : `${unitsText(x.units)} USDC`}</b>
+                        <span>{x.kobo !== null ? <Amt swap ngn={<N kobo={x.kobo} />} usdc={<>{unitsText(x.units)} USDC</>} /> : null}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          <div className="flex items-center justify-between gap-3">
-            <dt className="muted">Address</dt>
-            <dd className="flex items-center gap-1.5">
-              <span className="addr num" title={who.wallet}>
-                {who.wallet.slice(0, 4)}…{who.wallet.slice(-4)}
-              </span>
-              <button
-                className="mo-x"
-                type="button"
-                aria-label="Copy wallet address"
-                onClick={() =>
-                  navigator.clipboard?.writeText(who.wallet).then(
-                    () => toast("Wallet address copied."),
-                    () => toast("Could not copy. Select the address on your wallet page instead."),
-                  ) ?? toast("Could not copy. Select the address on your wallet page instead.")
-                }
-              >
-                <Icon id="i-copy" className="ic-sm" />
-              </button>
-              <a className="mo-x" href={explorerLink("contract", who.wallet)} target="_blank" rel="noopener noreferrer" aria-label="View wallet on Stellar Expert (opens in a new tab)">
-                <Icon id="i-out" className="ic-sm" />
-              </a>
-            </dd>
-          </div>
-        </dl>
-        <p className="flex items-start gap-2 small">
-          <Icon id="i-shield" className="ic-sm" />
-          <span>Only your passkey can move money in this wallet. Google only identifies your account, and Caracal pays network fees and nothing else.</span>
-        </p>
+        </div>
       </section>
     );
 
     body = (
-      <div className="mo-panel">
-        <div className="mo-col">
-          {hero}
-          {potList}
-        </div>
-        <div className="mo-col">
-          {chart}
-          {paid}
-          {walletPanel}
-        </div>
+      <div className="home">
+        {hero}
+        {potList}
+        {chart}
+        {paid}
       </div>
     );
 
     return (
-      <main className="page mo-page">
+      <main className="main" id="main" tabIndex={-1}>
         {head}
         {body}
-        <Sheet open={how} onClose={() => setHow(false)} title="How it adds up">
-          {safe && r && <HowItAddsUp safe={safe} spendUnits={pots.spend} rate={r} rateDay={rate!.day} taxAsOf={taxSeen?.asOf ?? null} />}
+        <Sheet open={how} onClose={() => setHow(false)} labelledBy="sheet-title">
+          {safe && r && <HowItAddsUp safe={safe} spendUnits={pots.spend} rate={r} rateDay={rate!.day} taxAsOf={taxSeen?.asOf ?? null} onClose={() => setHow(false)} />}
         </Sheet>
         {snack}
       </main>
@@ -438,7 +557,7 @@ export default function HomePage() {
   }
 
   return (
-    <main className="page mo-page">
+    <main className="main" id="main" tabIndex={-1}>
       {head}
       {body}
       {snack}
@@ -446,40 +565,93 @@ export default function HomePage() {
   );
 }
 
-function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf }: { safe: NonNullable<ReturnType<typeof safeToSpend>>; spendUnits: bigint; rate: string; rateDay: string; taxAsOf: string | null }) {
-  const row = (name: string, sub: string | null, k: bigint, minus = true) => (
-    <div className="mo-rr" role="row">
-      <span className="mo-lt" role="cell">
+/** The "How it adds up" sheet (design/site/home.html #sheet: the answer first with its ring, then one calm breakdown). */
+function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { safe: NonNullable<ReturnType<typeof safeToSpend>>; spendUnits: bigint; rate: string; rateDay: string; taxAsOf: string | null; onClose: () => void }) {
+  const both = (k: bigint, swap = false) => {
+    const u = koboToUnits(k, rate);
+    return u === null ? <N kobo={k} /> : <Amt swap={swap} ngn={<N kobo={k} />} usdc={<>{unitsText(u)} USDC</>} />;
+  };
+  const share = safe.spendKobo > ZERO ? Math.max(0, Math.min(100, Number((safe.safeKobo * BigInt(100)) / safe.spendKobo))) : 0;
+  const C = 2 * Math.PI * 24;
+  const row = (href: string, icon: string, tint: string, name: string, sub: string, k: bigint) => (
+    <a className="sts-row sl" href={href}>
+      <span className={`sts-ic ${tint}`} aria-hidden="true">
+        <Ic id={icon} />
+      </span>
+      <span className="sts-lt">
         <b>{name}</b>
-        {sub && <span>{sub}</span>}
+        <small>{sub}</small>
       </span>
-      <span className="v" role="cell">
-        {minus ? "−" : ""}
-        <N kobo={k} />
-      </span>
-    </div>
+      <span className="sts-v">−{both(k)}</span>
+      <Ic id="i-chev" cls="i-sm sts-chev" />
+    </a>
   );
   return (
-    <div className="flex flex-col gap-3">
-      <div className="mo-rcpt num" role="table" aria-label="How Safe to spend is worked out">
-        {row("Spend pot", `${unitsText(spendUnits)} USDC`, safe.spendKobo, false)}
-        {row("Bills", "This month's share", safe.billsKobo)}
-        {safe.subsKobo > ZERO && row("Subscriptions", "This month's share", safe.subsKobo)}
-        {safe.goalGapKobo > ZERO && row("Your goals", `${unitsText(safe.goalGapUnits)} USDC still to save this month`, safe.goalGapKobo)}
-        {safe.taxGapKobo > ZERO && row("Tax", "What the Tax pot does not cover", safe.taxGapKobo)}
-        <div className="mo-rr mo-rt" role="row">
-          <span className="mo-lt" role="cell">
+    <>
+      <div className="sts-head">
+        <h2 id="sheet-title">How it adds up</h2>
+        <button className="sts-x sl" type="button" aria-label="Close" onClick={onClose}>
+          <Ic id="i-x" />
+        </button>
+      </div>
+      <div className="sts-top num">
+        <div className="sts-card">
+          <div className="sts-tx">
+            <span className="sts-k">Safe to spend</span>
+            <span className="sts-big">
+              <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(safeUnitsOf(spendUnits, safe, rate) ?? ZERO)} /><span className="cur-u">USDC</span></>} />
+            </span>
+            <span className="sts-sub">
+              {both(safe.safeKobo, true)} at <R rate={rate} />, CBN {shortDay(rateDay)}
+            </span>
+          </div>
+          <div className="sts-ring" role="img" aria-label={`${share}% of your Spend pot is free to spend`}>
+            <svg viewBox="0 0 60 60">
+              <circle cx="30" cy="30" r="24" className="rg-bg" />
+              <circle cx="30" cy="30" r="24" className="rg-fg" style={{ strokeDasharray: `${((share / 100) * C).toFixed(1)} ${C.toFixed(1)}` }} />
+            </svg>
+            <span>
+              <b>{share}%</b>free
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="sts-rcpt num">
+        <div className="sts-row sts-pot">
+          <span className="sts-ic t-ink" aria-hidden="true">
+            <Ic id="i-wallet" />
+          </span>
+          <span className="sts-lt">
+            <b>Spend pot</b>
+            <small>{unitsText(spendUnits)} USDC</small>
+          </span>
+          <span className="sts-v">
+            <N kobo={safe.spendKobo} />
+          </span>
+        </div>
+        <div className="sts-label">Held back</div>
+        {row("/money#spending", "i-home", "t-brown", "Bills", "This month's share", safe.billsKobo)}
+        {safe.subsKobo > ZERO && row("/money#spending", "i-repeat", "t-green", "Subscriptions", "This month's share", safe.subsKobo)}
+        {safe.goalGapKobo > ZERO && row("/money#savings", "i-goal", "t-green", "Your goals", `${unitsText(safe.goalGapUnits)} USDC still to save this month`, safe.goalGapKobo)}
+        {safe.taxGapKobo > ZERO && row("/tax", "i-tax", "t-brown", "Tax", "What the Tax pot does not cover", safe.taxGapKobo)}
+        <div className="sts-row sts-total">
+          <span className="sts-lt">
             <b>Safe to spend</b>
           </span>
-          <span className="v" role="cell">
+          <span className="sts-v">
             <N kobo={safe.safeKobo} />
           </span>
         </div>
       </div>
-      <p className="mo-note">
+      <p className="note sts-note">
         Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <R rate={rate} /> per USD, CBN official rate, {shortDay(rateDay)}.{" "}
         {taxAsOf ? `Tax is your estimate of ${shortDay(lagosToday(new Date(taxAsOf)))}, an estimate, not tax advice.` : "Tax is an estimate, not tax advice."}
       </p>
-    </div>
+      <div className="bgroup">
+        <button className="btn btn-ink btn-sm sl" type="button" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </>
   );
 }

@@ -1,0 +1,207 @@
+/* Client pay page: public, no app chrome. Invoice card (caracal peeking over it) + pay panel; side by side on wide windows. */
+
+.pay-page { min-height: 100dvh; }
+.pay-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 960px; margin: 0 auto; padding: 16px 16px 0; }
+.pay-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.0625rem; letter-spacing: -0.01em; }
+.pay-brand .mark { width: 28px; height: 28px; }
+.pay { max-width: 960px; margin: 0 auto; padding: 0 16px 48px; }
+.pay-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.pay-grid.one { max-width: 460px; margin: 72px auto 0; }
+
+/* invoice card: same green hero language as Home, white text */
+.pc-wrap { position: relative; margin-top: 104px; }
+.pc-wrap .cat { left: auto; right: 22px; top: -88px; width: 112px; height: 94px; }
+.pc-wrap .cat-paws { left: auto; right: 22px; top: -7.5px; width: 112px; height: 20px; }
+.pc { position: relative; z-index: 1; isolation: isolate; overflow: hidden; padding: 22px; border-radius: 28px; color: #fff;
+  background: linear-gradient(155deg, var(--hero-hi) 0%, var(--color-green) 48%, var(--hero-lo) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 18px 30px -16px rgb(23 97 63 / 0.55); }
+:root[data-theme="dark"] .pc { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); }
+.pc::before { content: ""; position: absolute; inset: -40%; z-index: -1; pointer-events: none; filter: blur(8px);
+  background: repeating-radial-gradient(circle at 90% 0%, transparent 0 46px, rgb(255 255 255 / 0.07) 46px 62px); }
+.pc-from { display: flex; align-items: center; gap: 12px; }
+.pc-from .lt span { color: var(--color-on-green-muted); }
+.pc-av { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; }
+.pc-av svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--color-brown); stroke: rgb(255 255 255 / 0.85); stroke-width: 1.4; overflow: visible; }
+.pc-av b { position: relative; font-size: 0.875rem; font-weight: 600; }
+.pc-ask { margin: 16px 0 0; font-size: var(--text-small); color: var(--color-on-green-muted); }
+.pv-amt { display: flex; align-items: baseline; gap: 8px; font-size: clamp(2.75rem, 13vw, 3.5rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1.05; }
+.pv-amt sup { font-size: 0.45em; vertical-align: 0.95em; letter-spacing: -0.02em; }
+.pv-amt small { font-size: 1rem; letter-spacing: 0; color: var(--color-on-green-muted); }
+.pc-usd { margin: 4px 0 0; font-size: var(--text-small); color: var(--color-on-green-muted); }
+.pc-facts { margin: 18px 0 0; }
+.pc-facts > div { background: rgb(255 255 255 / 0.1) !important; }
+.pc-facts dt { color: var(--color-on-green-muted); }
+.pc-stamp { display: inline-flex; align-items: center; gap: 6px; margin: 14px 0 0; padding: 6px 12px; border-radius: 10px; font-size: var(--text-small); font-weight: 600; background: rgb(255 255 255 / 0.16); }
+.pc-stamp.off { background: rgb(0 0 0 / 0.22); }
+
+/* pay panel */
+.pp { padding: 20px; border-radius: 28px; background: color-mix(in srgb, var(--color-on-surface) 4.5%, var(--color-surface)); }
+:root[data-theme="dark"] .pp { background: #141414; }
+.pp h2 { font-size: 1.125rem; font-weight: 600; margin: 0 0 12px; }
+.pp-method button { height: 48px; font-size: 1rem; }
+.pp-method button[aria-checked="true"] { background: var(--color-green); color: #fff; border-radius: 24px; }
+.pp-method button[aria-checked="false"] { background: color-mix(in srgb, var(--color-on-surface) 7%, transparent); }
+.pp-send { display: grid; gap: 2px; margin-top: 16px; padding: 16px; border-radius: 20px; background: var(--color-card); box-shadow: inset 0 0 0 1px var(--color-border); }
+:root[data-theme="dark"] .pp-send { background: #0c0c0c; }
+.pp-k { font-size: var(--text-micro); color: var(--color-muted); }
+.pp-send b { font-size: 1.5rem; font-weight: 500; letter-spacing: -0.03em; }
+.pp-d { font-size: var(--text-small); color: var(--color-muted); line-height: 1.5; }
+.pp-go { width: 100%; margin-top: 16px; min-height: 56px; font-size: 1.0625rem; }
+.pp-fine { margin: 12px 4px 0; font-size: var(--text-micro); line-height: 1.55; color: var(--color-muted); text-align: center; }
+.pp-trust { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; padding: 12px 14px; border-radius: 18px; font-size: var(--text-small); line-height: 1.5;
+  background: var(--color-green-soft); color: var(--color-on-green-soft); }
+:root[data-theme="dark"] .pp-trust { background: #10261a; color: #cdeed9; }
+.pp-trust svg { flex: none; margin-top: 2px; }
+
+/* centred states (paying, paid, already paid, cancelled, not found) */
+.pp-centre { display: grid; justify-items: center; align-content: center; gap: 8px; text-align: center; padding: 34px 22px; }
+.pp-centre h2 { margin: 6px 0 0; font-size: 1.375rem; font-weight: 500; letter-spacing: -0.02em; }
+.pp-centre p { margin: 0; max-width: 34ch; font-size: var(--text-small); line-height: 1.55; color: var(--color-muted); }
+.pp-centre p b { color: var(--color-on-surface); }
+.pp-centre .m3-loader { color: var(--color-green); }
+.pp-centre .btn { margin-top: 8px; }
+.pp-centre .dt-h { justify-self: stretch; text-align: left; margin-top: 16px; }
+.pp-split { justify-self: stretch; text-align: left; }
+.pp-centre .nv-btns { justify-self: stretch; }
+.pp-centre .done-shape { animation: done-pop var(--spring-default-spatial-duration) var(--spring-default-spatial) both; }
+.fail-shape.soft-n { background: color-mix(in srgb, var(--color-on-surface) 8%, transparent); color: var(--color-muted); }
+
+/* caracal: happy once paid (smiling closed eyes, little sparkles) */
+.cat .happy { opacity: 0; }
+.cat.joy .eye-g { opacity: 0; }
+.cat.joy .happy { opacity: 1; }
+.cat.joy .kx-blush { fill: rgb(242 120 110 / 0.8); }
+.cat.joy .cat-head-g { animation: joy-hop 2.4s var(--ease-standard) infinite; transform-box: view-box; transform-origin: 75px 150px; }
+@keyframes joy-hop { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-6px) rotate(-3deg); } 80% { transform: translateY(0) rotate(2deg); } 88% { transform: translateY(-3px); } }
+.spark-burst { position: absolute; z-index: 3; right: 60px; top: -84px; width: 120px; height: 90px; pointer-events: none; }
+.spark-burst i { position: absolute; width: 8px; height: 8px; background: #e2b98e; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: spark 1.6s var(--ease-emphasized-decelerate) both; }
+.spark-burst i:nth-child(1) { left: 0; top: 30px; } .spark-burst i:nth-child(2) { left: 18px; top: 0; animation-delay: 120ms; background: #17613f; }
+.spark-burst i:nth-child(3) { right: 10px; top: 8px; animation-delay: 220ms; } .spark-burst i:nth-child(4) { right: -6px; top: 44px; animation-delay: 320ms; background: #6e4426; }
+.spark-burst i:nth-child(5) { left: 50%; top: -10px; animation-delay: 420ms; }
+@keyframes spark { 0% { opacity: 0; transform: scale(0.3) rotate(0); } 30% { opacity: 1; transform: scale(1.2) rotate(30deg); } 100% { opacity: 0; transform: scale(0.6) rotate(90deg) translateY(-10px); } }
+
+@media (min-width: 900px) {
+  .pay-top { padding: 22px 24px 0; }
+  .pay { padding: 0 24px 64px; }
+  .pay-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .pay-grid > .pp { margin-top: 104px; padding: 26px; }
+  .pay-grid > .pp-centre { min-height: 380px; }
+}
+@media (prefers-reduced-motion: reduce) { .cat.joy .cat-head-g, .spark-burst i, .pp-centre .done-shape { animation: none; } .spark-burst { display: none; } }
+/* after paying, cancelling or while waiting, the invoice card folds to its essentials so the status is in view on phones */
+@media (max-width: 899px) { .pc.compact .pc-facts { display: none; } }
+.pp-split li { background: var(--color-card) !important; }
+:root[data-theme="dark"] .pp-split li { background: #0c0c0c !important; }
+
+/* =================== Pay page caracal: counting cash (Joshua: "pay page caracal should be counting cash lol") ===================
+   A stack of green notes between its paws; the top note is flicked across to the left paw every 1.1s, eyes down on the count,
+   a small nod per note. Paid = happy face while counting. Cancelled = holds the stack still. */
+.pc-wrap .cat.count { top: -102px; }
+.cat-paws .kx-note { fill: #3f8f62; stroke: #1d5a3a; stroke-width: 1.2; }
+.cat-paws .kx-note-in { fill: none; stroke: rgb(255 255 255 / 0.35); stroke-width: 0.9; }
+.cat-paws .kx-note-c { fill: #cfe8d8; opacity: 0.85; }
+.cat-paws .kx-note-d { fill: #cfe8d8; opacity: 0.7; }
+.cat-paws.count .cash { transform-box: view-box; transform-origin: 75px 20px; transform: rotate(-4deg); }
+.cat-paws.count .n-fly { transform-box: view-box; transform-origin: 104px 4px; animation: flick 1.1s var(--ease-standard) infinite; }
+@keyframes flick { 0%, 18% { transform: none; opacity: 1; } 42% { transform: translate(-10px, -9px) rotate(-16deg); } 62% { transform: translate(-26px, -2px) rotate(-30deg); opacity: 1; } 74% { transform: translate(-30px, 2px) rotate(-34deg); opacity: 0; } 75%, 100% { transform: none; opacity: 0; } }
+.cat-paws.count .paw-r { transform-box: fill-box; transform-origin: 50% 50%; animation: thumb 1.1s var(--ease-standard) infinite; }
+@keyframes thumb { 0%, 18%, 70%, 100% { transform: none; } 40% { transform: translate(-3px, -4px) rotate(-10deg); } }
+.cat.count .kx-eye, .cat.count .glint { transform: translateY(4px); }
+.cat.count:not(.still) .cat-head-g { transform-box: view-box; transform-origin: 75px 150px; animation: count-nod 1.1s ease-in-out infinite; }
+@keyframes count-nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px) rotate(-1.5deg); } }
+.cat.count.still ~ .cat-paws .n-fly, .cat.count.still ~ .cat-paws .paw-r { animation: none; }
+.cat.count.joy .cat-head-g { animation: count-nod 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cat-paws.count .n-fly, .cat-paws.count .paw-r, .cat.count .cat-head-g { animation: none !important; } }
+
+/* reader fixes: what you need + test money before the button; paid note without Ada amounts */
+.pp-need { display: flex; gap: 10px; align-items: flex-start; margin: 14px 2px 0; font-size: var(--text-small); line-height: 1.5; }
+.pp-need svg { flex: none; margin-top: 2px; color: var(--color-green-text); }
+.pp-test { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; font-size: var(--text-micro); font-weight: 600; background: var(--color-brown-soft); color: var(--color-on-brown-soft); text-align: center; }
+:root[data-theme="dark"] .pp-test { background: #3a2617; color: #f2dcc8; }
+.pp-split-note { display: flex; gap: 10px; align-items: center; justify-self: stretch; margin: 10px 0 4px !important; padding: 12px 14px; border-radius: 16px; text-align: left; background: var(--color-card); max-width: none !important; }
+:root[data-theme="dark"] .pp-split-note { background: #0c0c0c; }
+.pp-split-note svg { flex: none; color: var(--color-green-text); }
+.pp-centre:focus { outline: none; }
+
+/* =================== pay panel v2 (Joshua: "not a good design") ===================
+   A calm checkout: two option rows with a coin, one line each and a radio; the wallet need; one Pay button; one quiet line of small print; a plain trust line. */
+.pp-co { padding: 22px 20px; background: var(--color-card); box-shadow: inset 0 0 0 1px var(--color-border); }
+:root[data-theme="dark"] .pp-co { background: #0c0c0c; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+.pp-co h2 { font-size: 1.125rem; font-weight: 500; letter-spacing: -0.01em; margin: 0 2px 14px; }
+.po-list { display: grid; gap: 8px; }
+.po { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border: 0; border-radius: 20px; cursor: pointer; font: inherit; text-align: left; color: inherit;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-strong); transition: box-shadow 180ms var(--ease-standard), background-color 180ms var(--ease-standard); }
+.po[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--color-green); background: color-mix(in srgb, var(--color-green) 5%, transparent); }
+:root[data-theme="dark"] .po[aria-checked="true"] { box-shadow: inset 0 0 0 2px #4fae7e; background: rgb(79 174 126 / 0.07); }
+.po .lt b { font-size: 1rem; font-weight: 600; }
+.po .lt span { line-height: 1.45; }
+.tok { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; font-weight: 700; font-size: 1.0625rem; color: #fff; }
+.tok-usdc { background: var(--color-green); }
+.tok-xlm { background: var(--color-ink); color: var(--color-on-ink); font-size: 0.9375rem; }
+:root[data-theme="dark"] .tok-xlm { background: #2e2e2e; color: #fff; }
+.po-r { position: relative; width: 20px; height: 20px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-on-surface) 40%, transparent); }
+.po-r::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--color-green); transform: scale(0); transition: transform var(--spring-fast-spatial-duration) var(--spring-fast-spatial); }
+.po[aria-checked="true"] .po-r { box-shadow: inset 0 0 0 2px var(--color-green); }
+.po[aria-checked="true"] .po-r::after { transform: scale(1); }
+:root[data-theme="dark"] .po[aria-checked="true"] .po-r { box-shadow: inset 0 0 0 2px #4fae7e; } :root[data-theme="dark"] .po-r::after { background: #4fae7e; }
+.pp-co .pp-need { margin: 16px 4px 0; color: var(--color-muted); }
+.pp-co .pp-go { margin-top: 14px; }
+.pp-co .pp-fine { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+.tdot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--color-brown-text); }
+.pp-co .pp-trust { justify-content: center; margin-top: 16px; padding: 14px 0 0; border-radius: 0; background: none; color: var(--color-muted); font-size: var(--text-micro); box-shadow: inset 0 1px 0 var(--color-border); }
+:root[data-theme="dark"] .pp-co .pp-trust { background: none; color: var(--color-muted); }
+.pp-co .pp-trust svg { color: var(--color-green-text); margin-top: 0; }
+
+/* options v3 (Joshua: "our design should speak to both ios and android users"): one M3 connected segmented group (filled tiles, small inner corners),
+   the chosen tile gets a tonal fill and a filled check circle, which reads native on iPhone and Android alike */
+.po-list { gap: 2px; }
+.po { border-radius: 6px; box-shadow: none; background: color-mix(in srgb, var(--color-on-surface) 4.5%, var(--color-card)); }
+:root[data-theme="dark"] .po { background: #171717; }
+.po:first-child { border-radius: 22px 22px 6px 6px; } .po:last-child { border-radius: 6px 6px 22px 22px; }
+.po[aria-checked="true"], :root[data-theme="dark"] .po[aria-checked="true"] { box-shadow: none; background: var(--color-green-soft); }
+:root[data-theme="dark"] .po[aria-checked="true"] { background: #10261a; }
+.po-r { display: grid; place-items: center; width: 24px; height: 24px; color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-on-surface) 30%, transparent); transition: background-color 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard); }
+.po-r::after { display: none; }
+.po-r svg { width: 14px; height: 14px; stroke-width: 2.6; transform: scale(0.4); transition: transform var(--spring-fast-spatial-duration) var(--spring-fast-spatial); }
+.po[aria-checked="true"] .po-r, :root[data-theme="dark"] .po[aria-checked="true"] .po-r { background: var(--color-green); box-shadow: none; color: #fff; }
+.po[aria-checked="true"] .po-r svg { transform: scale(1); }
+.po:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: 2px; }
+/* motion: the chosen tile rounds its inner corners (M3 Expressive shape change) on a spring, the tonal fill eases in */
+.po { overflow: hidden; transition: background-color 240ms var(--ease-standard), border-radius var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.po:first-child[aria-checked="true"] { border-radius: 22px 22px 16px 16px; }
+.po:last-child[aria-checked="true"] { border-radius: 16px 16px 22px 22px; }
+.po .tok { backface-visibility: visible; }
+.pp-lbl { display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .po { transition: background-color 120ms linear; } }
+.pp-co .pp-fine { display: block; } .pp-co .pp-fine .tdot { display: inline-block; margin: 0 6px 1px 0; vertical-align: middle; }
+
+/* same page wash as the app (green leads at the top, a brush of brown at the bottom): the pay page has no .shell, so it carries the wash itself */
+.pay-page { position: relative; isolation: isolate; background: var(--color-surface-tail, #f8f7f4); }
+:root[data-theme="dark"] .pay-page { --color-surface-tail: #000; }
+.pay-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--wash); pointer-events: none; }
+.pay-co, .pp-co { background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .pp-co { background: var(--glass-fill); box-shadow: var(--glass-edge); }
+.pp-centre { background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .pp-centre { background: var(--glass-fill); }
+
+
+/* =================== 5) the coin tap (Joshua 27 Nov): after the client pays, the notes become one coin, the right paw taps it twice,
+   and a small speech bubble tells the client where the money went. Runs once; reduced motion shows the bubble only. */
+.cat-paws.tapcoin .n1, .cat-paws.tapcoin .n2, .cat-paws.tapcoin .n3, .cat-paws.tapcoin .n-fly { display: none; }
+.cat-paws.tapcoin .cn { fill: #f1c35b; stroke: var(--kx-line); stroke-width: 1.4; }
+.cat-paws.tapcoin .cn-in { fill: none; stroke: #c99632; stroke-width: 1.1; }
+.cat-paws.tapcoin .cn-t { fill: #8a5a17; font: 700 11px/1 var(--font-sans, inherit); }
+.cat-paws.tapcoin .coin-g { transform-box: fill-box; transform-origin: 50% 100%; animation: coin-squash 1.3s var(--ease-standard) 0.5s both; }
+.cat-paws.tapcoin.count .paw-r { animation: paw-tap 1.3s var(--ease-standard) 0.5s both; }
+.cat-paws.tapcoin.count .cash { transform: none; }
+@keyframes paw-tap { 0%, 100% { transform: none; } 22% { transform: translate(-15px, -9px); } 34% { transform: translate(-17px, -1px); } 50% { transform: translate(-15px, -8px); } 62% { transform: translate(-17px, -1px); } 80% { transform: translate(-6px, -3px); } }
+@keyframes coin-squash { 0%, 30%, 40%, 58%, 68%, 100% { transform: none; } 35%, 63% { transform: scale(1.08, 0.88); } }
+.cat-say { position: absolute; z-index: 3; left: auto; right: 142px; top: -78px; max-width: 196px; padding: 9px 12px; border-radius: 16px 16px 4px 16px; background: var(--color-card); color: var(--color-on-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 10px 24px -12px rgb(0 0 0 / 0.3); font-size: var(--text-micro); font-weight: 500; line-height: 1.4; pointer-events: none;
+  animation: say-in var(--duration-medium) var(--ease-emphasized-decelerate) 1.7s both; }
+:root[data-theme="dark"] .cat-say { background: #2a2a2c; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+@keyframes say-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .cat-paws.tapcoin .coin-g, .cat-paws.tapcoin.count .paw-r, .cat-say { animation: none !important; } }
+
+/* XLM payment: how much XLM actually left the wallet (Joshua 27 Nov) */
+.pp-xlm { margin: 4px 0 0; font-size: var(--text-small); color: var(--color-muted); }

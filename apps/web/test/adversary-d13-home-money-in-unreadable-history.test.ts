@@ -68,7 +68,7 @@ function home(today: string, day: string, from: string, complete: boolean) {
 
 describe("adversary d13: Home's Money in card does not state a year or a last month it could not read", () => {
   it("control: the whole history was read, so 'so far in 2026' is the year", () => {
-    expect(home("2026-11-30", "2026-11-25", "2026-11-24", true)).toContain("100.00 USDCso far in 2026, 1 payment");
+    expect(home("2026-11-30", "2026-11-25", "2026-11-24", true)).toContain("So far in 2026100.00 USDC1 payment");
   });
 
   it("incomplete history (window from 24 Nov): the year total names the day Caracal can read from", () => {

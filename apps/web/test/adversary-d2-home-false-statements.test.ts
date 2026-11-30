@@ -91,7 +91,7 @@ describe("adversary d2: Home and Spending say only what is so", () => {
 
   it("control: bills inside the Spend pot are shown as set aside, no more than the pot holds", () => {
     const tree = home({ tax: U(10), goal: U(20), spend: U(70) }, bill(5_000_000)); // 50,000 naira a month; the pot is 105,000
-    const stat = all(tree).find((e) => e.type === "span" && e.props.className === "mo-stat" && text(e).includes("set aside in Spend"))!;
+    const stat = all(tree).find((e) => e.type === "li" && e.props.className === "hero-kept" && /set aside in Spend/i.test(text(e)))!;
     const kobo = all(stat).find((e) => typeof e.props.kobo === "bigint")!.props.kobo as bigint;
     expect(kobo).toBe(BigInt(5_000_000));
   });
@@ -99,7 +99,7 @@ describe("adversary d2: Home and Spending say only what is so", () => {
   it("Home: what it says is set aside in Spend is never more than the Spend pot holds", () => {
     const spendKobo = BigInt(150_000); // 1 USDC at 1,500
     const tree = home({ tax: BigInt(0), goal: BigInt(0), spend: U(1) }, bill(100_000_000)); // a 1,000,000 naira bill
-    const stat = all(tree).find((e) => e.type === "span" && e.props.className === "mo-stat" && text(e).includes("set aside in Spend"))!;
+    const stat = all(tree).find((e) => e.type === "li" && e.props.className === "hero-kept" && /set aside in Spend/i.test(text(e)))!;
     const kobo = all(stat).find((e) => typeof e.props.kobo === "bigint")!.props.kobo as bigint;
     expect(kobo <= spendKobo).toBe(true); // says 1,000,000 naira is set aside in a 1,500 naira pot
   });

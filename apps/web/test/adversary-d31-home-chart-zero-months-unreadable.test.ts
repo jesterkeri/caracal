@@ -58,7 +58,7 @@ function homeChart(complete: boolean, from: string) {
     retry: () => {},
   };
   const tree = mount(HomePage as (p: unknown) => unknown, {})();
-  const bars = all(tree).find((e) => e.type === "div" && e.props.className === "mo-bars")!;
+  const bars = all(tree).find((e) => e.type === "div" && e.props.role === "img" && String(e.props["aria-label"]).startsWith("USDC received per month"))!;
   const titles = all(bars)
     .map((e) => e.props.title)
     .filter((t): t is string => typeof t === "string");

@@ -1,0 +1,30 @@
+/* Bridges between the Claude Design files (tokens.css, app.css: copied verbatim from design/site/assets) and Next.js.
+   Imported after them, unlayered, so it wins. Keep it to what Next.js needs; the look itself stays in the copied files. */
+
+/* next/font serves Poppins under a generated family name, so the design's plain "Poppins" would miss it. */
+:root { --font-sans: var(--font-poppins), "Poppins", ui-sans-serif, system-ui, sans-serif; }
+
+/* Routes without the rail (sign-in, privacy, the client pay pages) take the whole width on a laptop. */
+@media (min-width: 1024px) {
+  .shell:not(:has(> .sidebar)) { display: block; }
+}
+
+/* The app's sheets are native modal <dialog>s (Escape and the focus trap are the browser's), styled as the design's
+   .sheet: the browser's own dialog box, margins and backdrop give way to the design's. */
+dialog.sheet { margin: 0; border: 0; inset: auto; left: 50%; bottom: 0; max-width: none; color: var(--color-on-surface); }
+dialog.sheet::backdrop { background: var(--color-scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+@media (min-width: 1024px) { dialog.sheet { top: 50%; bottom: auto; } }
+
+/* Home's Money in card: on phones a toggle (chevron, the chip inside); on a laptop always open with the chip in its head,
+   as the mockup's chart() draws it for each width. */
+.a-chart .ct-chip { display: none; }
+@media (min-width: 1024px) {
+  .a-chart.is-fixed .ct-chip { display: inline-flex; }
+  .a-chart.is-fixed .ct-chev, .a-chart.is-fixed .chart-meta { display: none; }
+  .a-chart.is-fixed .chart-toggle { pointer-events: none; }
+  .a-chart.is-fixed .chart-more { grid-template-rows: 1fr; }
+  .a-chart.is-fixed .chart-more > div { opacity: 1; }
+}
+
+/* A sheet that draws the design's own head (.sts-head) takes the design's spacing, not the app's .sheet-in column. */
+.sheet-in:has(> .sts-head) { display: block; padding: 0; }
