@@ -189,6 +189,10 @@ async function lostThenReloadThenPress(world: World): Promise<string[]> {
   await fill(first);
   expect(pressOpen(first)).toBe(true);
   await settled(first);
+  // This browser kept no record of the lost opening. Since Codex invoices R9 an opening whose record storage refuses is
+  // not sent at all, so the record is now lost at the reload instead (as a browser clearing site data would); before,
+  // storage refused every write of it. The entry in the list is still all that can hold Create.
+  world.kept.delete(UNKNOWN_KEY);
   // A reload: the module graph (this tab's own memory) is gone; storage and the database stay.
   const second = await mount(world);
   await fill(second);
@@ -201,12 +205,12 @@ const LOST = [{ kind: "unknown", message: "The relay did not answer." }, { kind:
 
 describe("adversary i35: Create after a lost opening answer, a reload, and a list read that could not ask about the entry", () => {
   it("control: when the network answers that the entry is not on chain yet, a second opening is not sent (storage refusing the record)", async () => {
-    const created = await lostThenReloadThenPress(newWorld(LOST, "missing", (key) => key === UNKNOWN_KEY));
+    const created = await lostThenReloadThenPress(newWorld(LOST, "missing"));
     expect(created.length, "createInvoice calls: " + created.join(", ")).toBe(1);
   });
 
   it("when the network could not be asked about the entry just now, a second opening is not sent either", async () => {
-    const created = await lostThenReloadThenPress(newWorld(LOST, "unreadable", (key) => key === UNKNOWN_KEY));
+    const created = await lostThenReloadThenPress(newWorld(LOST, "unreadable"));
     expect(created.length, "createInvoice calls while the first opening may still land: " + created.join(", ")).toBeLessThanOrEqual(1);
   });
 });

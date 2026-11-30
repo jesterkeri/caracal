@@ -11,6 +11,7 @@ import { NETWORK } from "@/lib/stellar/config";
 import { credentialInKitError, walletAddressFor, walletStatus, type LedgerReader } from "@/lib/stellar/wallet-lookup";
 import { formatUsdc, parseUsdc } from "@/lib/invoices/amount";
 import { attemptIn, beginAttempt, cancelSlot, endAttempt, refusedText } from "@/lib/invoices/attempt";
+import { browserLocks, type Locks } from "@/lib/auth/creation-lock";
 import { confirmedOf, payKey, updateConfirmed, type Confirmed } from "@/lib/invoices/confirmed";
 import { OPENING_LEDGERS, bounded, cancelInvoice, createInvoice, isCaracalSplit, latestLedger, readConfig, readInvoiceAt, type WriteOutcome } from "@/lib/invoices/chain";
 import { checkDetails, deleteDetails, listDetails, saveDetails, type Db } from "@/lib/invoices/details";
@@ -53,30 +54,113 @@ function savedOpenings(): Record<string, unknown> {
   }
 }
 
+/** Writes `ref` at `at` into the saved openings (old entries dropped so the record stays small). Throws when storage refuses. */
+function writeOpening(ref: string, at: number): void {
+  const kept = Object.fromEntries(Object.entries(savedOpenings()).filter(([, t]) => typeof t === "number" && at - t < OPENING_SETTLE_MS));
+  window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...kept, [ref]: at }));
+}
+
+/**
+ * Changes the saved openings under the Web Lock that guards them (OPENING_UNKNOWN_KEY), so a write from one tab
+ * (reading the record, then writing it whole) never drops a reservation another tab made in between (Codex
+ * invoices R9). Another tab holds the lock only for a few storage calls, so it is tried for about a second; without
+ * Web Locks, or if it is never granted, the change is made anyway, as before. Storage that refuses is ignored here:
+ * a reservation is only ever made by reserveOpening, which checks that it was kept.
+ */
+function changeOpenings(change: () => void): void {
+  const run = () => {
+    try {
+      change();
+    } catch {
+      // storage blocked: nothing was saved there
+    }
+  };
+  const locks = browserLocks();
+  if (!locks || typeof locks.request !== "function") return run();
+  void (async () => {
+    for (let i = 0; i < 40; i++) {
+      let ran = false;
+      try {
+        await locks.request(OPENING_UNKNOWN_KEY, { ifAvailable: true }, async (lock) => {
+          if (!lock) return;
+          ran = true;
+          run();
+        });
+      } catch {
+        break;
+      }
+      if (ran) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    run();
+  })();
+}
+
 /** Records that this opening may still land, in this tab and in localStorage (a damaged saved value is replaced). */
 function rememberUnknownOpening(ref: string): void {
   const at = Date.now();
   openingUnknown.set(ref, at);
-  try {
-    // Old entries are dropped so the record stays small.
-    const kept = Object.fromEntries(Object.entries(savedOpenings()).filter(([, t]) => typeof t === "number" && at - t < OPENING_SETTLE_MS));
-    window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...kept, [ref]: at }));
-  } catch {
-    // storage blocked: this tab still remembers it, and after a reload the list's entry holds Create (openingMayStillLand)
-  }
+  changeOpenings(() => writeOpening(ref, at));
 }
 
 /** An opening whose outcome is known (on chain, or proven not sent): it no longer holds back "Remove this entry". */
 function forgetOpening(ref: string) {
   openingUnknown.delete(ref);
-  try {
+  changeOpenings(() => {
     const saved = savedOpenings();
+    if (!(ref in saved)) return;
     delete saved[ref];
     window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify(saved));
-  } catch {
-    // storage blocked: nothing was saved there
-  }
+  });
 }
+
+type Reserved = { ok: true } | { ok: false; why: "held" | "busy" | "unsupported" | "storage" };
+
+/**
+ * Reserves a new opening `ref` before anything slow is done or sent (Codex invoices R9): under the Web Lock that
+ * guards the saved openings, Create is refused when an earlier opening may still land (openingMayStillLand, which
+ * reads the record every tab writes), and otherwise `ref` is written there and read back. Two tabs pressing at once
+ * cannot both pass the check: the second finds the lock held ("busy") or, after it, the first one's record ("held").
+ * Nothing is sent from a browser without Web Locks ("unsupported") or whose storage does not keep the record
+ * ("storage"): without it, a reload or another tab could open a second invoice while this one may still land.
+ */
+async function reserveOpening(rows: readonly ShownRow[], ref: string, locks: Locks | undefined = browserLocks()): Promise<Reserved> {
+  if (!locks || typeof locks.request !== "function") return { ok: false, why: "unsupported" };
+  let out: Reserved = { ok: false, why: "busy" };
+  try {
+    await locks.request(OPENING_UNKNOWN_KEY, { ifAvailable: true }, async (lock) => {
+      if (!lock) return;
+      if (openingMayStillLand(rows)) {
+        out = { ok: false, why: "held" };
+        return;
+      }
+      const at = Date.now();
+      try {
+        writeOpening(ref, at);
+      } catch {
+        out = { ok: false, why: "storage" };
+        return;
+      }
+      if (savedOpenings()[ref] !== at) {
+        out = { ok: false, why: "storage" };
+        return;
+      }
+      openingUnknown.set(ref, at);
+      out = { ok: true };
+    });
+  } catch {
+    return { ok: false, why: "unsupported" };
+  }
+  return out;
+}
+
+const RESERVE_REFUSED: Record<Exclude<Reserved, { ok: true }>["why"], string> = {
+  held: "",
+  busy: "Another tab of this browser is opening an invoice at this moment, so nothing was opened. Wait a moment, then check the list before opening another.",
+  unsupported: "This browser cannot keep two of its tabs from opening invoices at the same moment, so nothing was opened. Use an up-to-date browser.",
+  storage:
+    "This browser would not let Caracal keep a record of the opening, so nothing was opened: without it, a reload or another tab could open a second invoice while this one may still go through. Allow this site to store data, then try again.",
+};
 
 /**
  * Cancellations whose answer was lost: the last ledger each can land at, in localStorage (src/lib/invoices/attempt.ts
@@ -445,11 +529,13 @@ export default function InvoicesPage() {
     const details = checkDetails(client, description);
     if (!details.ok) return setNotice(details.why);
     const ref = newInvoiceRef();
-    // Recorded at the press, before the slow steps (the sign-in check, the ledger read, the details save), and renewed
-    // while the opening is prepared and on its way, so another tab's Create holds back from the start, and a reload or
-    // a closed tab mid-send still holds back Create and "Remove this entry" until the opening can no longer land
-    // (adversary i34). Let go again at once if nothing was sent.
-    rememberUnknownOpening(ref);
+    // Reserved at the press, under the Web Lock with the check above made again (Codex invoices R9), before the slow
+    // steps (the sign-in check, the ledger read, the details save), and renewed while the opening is prepared and on
+    // its way, so another tab's Create holds back from the start, and a reload or a closed tab mid-send still holds
+    // back Create and "Remove this entry" until the opening can no longer land (adversary i34). Let go again at once
+    // if nothing was sent.
+    const reserved = await reserveOpening(ready.rows, ref);
+    if (!reserved.ok) return reserved.why === "held" ? setNotice(OPENING_PENDING, "unsure") : setNotice(RESERVE_REFUSED[reserved.why], "bad");
     const beat = setInterval(() => rememberUnknownOpening(ref), OPENING_HEARTBEAT_MS);
     const leaving = () => rememberUnknownOpening(ref);
     window.addEventListener?.("pagehide", leaving);

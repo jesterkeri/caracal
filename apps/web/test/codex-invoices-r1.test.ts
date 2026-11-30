@@ -13,6 +13,7 @@ import { OPENING_LEDGERS, createInvoice, readInvoiceAt } from "../src/lib/invoic
 import { cannotOpenAnyMore, loadRows } from "../src/lib/invoices/rows";
 import { TOKENS } from "../src/lib/stellar/config";
 import { splitAddressFor } from "../src/lib/stellar/split-address";
+import { memoryStorage } from "./browser-storage";
 
 const WALLET = "CDK24QZKOWOF3JPDLFQI4YAGIUYJO4YBLFFMOS6BK3SQ2HAPICZL3FGX";
 const SPLIT = splitAddressFor(WALLET);
@@ -132,7 +133,7 @@ async function render(states: unknown[], o: { switchAfterCheck?: boolean; rechec
   });
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
-  vi.stubGlobal("window", { location: { replace: vi.fn(), reload: vi.fn(), origin: "https://caracal.test" } });
+  vi.stubGlobal("window", { location: { replace: vi.fn(), reload: vi.fn(), origin: "https://caracal.test" }, localStorage: memoryStorage().localStorage });
   const mod = await import("../src/app/invoices/page");
   return { tree: mod.default(), setters, stored, deleted, created };
 }

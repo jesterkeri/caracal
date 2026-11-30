@@ -16,6 +16,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { splitAddressFor } from "../src/lib/stellar/split-address";
 import { TOKENS } from "../src/lib/stellar/config";
+import { memoryStorage } from "./browser-storage";
 
 const WALLET = "CDK24QZKOWOF3JPDLFQI4YAGIUYJO4YBLFFMOS6BK3SQ2HAPICZL3FGX";
 const SPLIT = splitAddressFor(WALLET);
@@ -54,7 +55,7 @@ afterEach(() => {
 async function invoicesPage(opts: { save: () => Promise<void>; remove?: () => Promise<void>; outcome: unknown }) {
   vi.stubGlobal("window", {
     location: { replace: vi.fn(), origin: "https://caracal.test" },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    localStorage: memoryStorage().localStorage,
   });
   const setters: { i: number; v: unknown }[] = [];
   const states: unknown[] = [{ kind: "ready", account: "A", wallet: WALLET, split: SPLIT, rows: [] }, "10", "Ada Ltd", ""];

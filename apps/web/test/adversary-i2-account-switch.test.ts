@@ -14,6 +14,7 @@
 // storage on every request, so the insert goes out with the new account's token.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { splitAddressFor } from "../src/lib/stellar/split-address";
+import { memoryStorage } from "./browser-storage";
 
 const WALLET = "CDK24QZKOWOF3JPDLFQI4YAGIUYJO4YBLFFMOS6BK3SQ2HAPICZL3FGX";
 const SPLIT = splitAddressFor(WALLET);
@@ -90,7 +91,7 @@ async function render() {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
   const location = { replace: vi.fn(), reload: vi.fn(), origin: "https://caracal.test" };
-  vi.stubGlobal("window", { location });
+  vi.stubGlobal("window", { location, localStorage: memoryStorage().localStorage });
   const mod = await import("../src/app/invoices/page");
   return {
     tree: mod.default(),
