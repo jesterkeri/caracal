@@ -44,39 +44,71 @@ const OPENING_UNKNOWN_KEY = "caracal.invoiceOpeningUnknown";
 /** Invoice ids whose opening answer was lost, and when: kept in this tab, and in localStorage across a reload. */
 const openingUnknown = new Map<string, number>();
 
-/** The saved openings map, or an empty one for a missing, damaged or non-object value (which is then overwritten). */
-function savedOpenings(): Record<string, unknown> {
+/** A key no invoice ref can be: it stands for a whole openings record that could not be read (Codex invoices R10 #1). */
+const UNREADABLE_OPENING = "(unreadable record)";
+
+type Openings = { kind: "ok"; map: Record<string, number>; damaged: string[] } | { kind: "damaged" } | { kind: "blocked" };
+
+/**
+ * The saved openings as they are (Codex invoices R10 #1: what cannot be read is never "no opening"). "ok": each entry's
+ * stamp (no record at all is an empty map), with the entries whose stamp is not a number listed in `damaged`;
+ * "damaged": a value that is not a JSON object; "blocked": storage could not be read.
+ */
+function readOpenings(): Openings {
+  let raw: string | null;
   try {
-    const v = JSON.parse(window.localStorage.getItem(OPENING_UNKNOWN_KEY) ?? "{}") as unknown;
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+    raw = window.localStorage.getItem(OPENING_UNKNOWN_KEY);
   } catch {
-    return {};
+    return { kind: "blocked" };
   }
+  if (raw === null) return { kind: "ok", map: {}, damaged: [] };
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return { kind: "damaged" };
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { kind: "damaged" };
+  const entries = Object.entries(v as Record<string, unknown>);
+  const isStamp = (t: unknown): t is number => typeof t === "number" && !Number.isNaN(t);
+  return {
+    kind: "ok",
+    // Object.fromEntries defines own properties, so a "__proto__" key stays a plain entry.
+    map: Object.fromEntries(entries.filter((e): e is [string, number] => isStamp(e[1]))),
+    damaged: entries.filter(([, t]) => !isStamp(t)).map(([k]) => k),
+  };
+}
+
+/**
+ * The record to write back, with what could not be read turned into a hold from `now`: a damaged value becomes one
+ * UNREADABLE_OPENING entry, an entry without a usable stamp gets `now`. Each then holds Create for OPENING_SETTLE_MS,
+ * like an opening whose answer was lost, and is dropped after it, rather than reading as no opening or holding Create
+ * for ever. Throws when storage cannot be read.
+ */
+function openingsHeld(now: number): Record<string, number> {
+  const o = readOpenings();
+  if (o.kind === "blocked") throw new Error("the openings record cannot be read");
+  if (o.kind === "damaged") return { [UNREADABLE_OPENING]: now };
+  return { ...o.map, ...Object.fromEntries(o.damaged.map((k) => [k, now])) };
 }
 
 /** Writes `ref` at `at` into the saved openings (old entries dropped so the record stays small). Throws when storage refuses. */
 function writeOpening(ref: string, at: number): void {
-  const kept = Object.fromEntries(Object.entries(savedOpenings()).filter(([, t]) => typeof t === "number" && at - t < OPENING_SETTLE_MS));
-  window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...kept, [ref]: at }));
+  const kept = Object.entries(openingsHeld(at)).filter(([, t]) => at - t < OPENING_SETTLE_MS);
+  window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...Object.fromEntries(kept), [ref]: at }));
 }
 
 /**
- * Changes the saved openings under the Web Lock that guards them (OPENING_UNKNOWN_KEY), so a write from one tab
- * (reading the record, then writing it whole) never drops a reservation another tab made in between (Codex
- * invoices R9). Another tab holds the lock only for a few storage calls, so it is tried for about a second; without
- * Web Locks, or if it is never granted, the change is made anyway, as before. Storage that refuses is ignored here:
+ * Changes the saved openings, only ever under the Web Lock that guards them (OPENING_UNKNOWN_KEY), so a write from one
+ * tab (reading the record, then writing it whole) never drops a reservation another tab made in between (Codex invoices
+ * R9, R10 #2). Another tab holds the lock only for a few storage calls, so it is tried for about a second; if it is not
+ * granted, or the browser has no Web Locks, nothing is written: the record keeps what it held, which can only hold
+ * Create longer (OPENING_SETTLE_MS at most), never let a second opening through. Storage that refuses is ignored here:
  * a reservation is only ever made by reserveOpening, which checks that it was kept.
  */
 function changeOpenings(change: () => void): void {
-  const run = () => {
-    try {
-      change();
-    } catch {
-      // storage blocked: nothing was saved there
-    }
-  };
   const locks = browserLocks();
-  if (!locks || typeof locks.request !== "function") return run();
+  if (!locks || typeof locks.request !== "function") return;
   void (async () => {
     for (let i = 0; i < 40; i++) {
       let ran = false;
@@ -84,37 +116,47 @@ function changeOpenings(change: () => void): void {
         await locks.request(OPENING_UNKNOWN_KEY, { ifAvailable: true }, async (lock) => {
           if (!lock) return;
           ran = true;
-          run();
+          try {
+            change();
+          } catch {
+            // storage blocked: nothing was saved there
+          }
         });
       } catch {
-        break;
+        return;
       }
       if (ran) return;
       await new Promise((r) => setTimeout(r, 25));
     }
-    run();
   })();
 }
 
-/** Records that this opening may still land, in this tab and in localStorage (a damaged saved value is replaced). */
+/**
+ * Records that this opening may still land, in this tab and in localStorage. A write still waiting for the lock when a
+ * newer one (or forgetOpening) has been made in this tab writes nothing, so it never brings back a record that was let go.
+ */
 function rememberUnknownOpening(ref: string): void {
   const at = Date.now();
   openingUnknown.set(ref, at);
-  changeOpenings(() => writeOpening(ref, at));
+  changeOpenings(() => {
+    if (openingUnknown.get(ref) === at) writeOpening(ref, at);
+  });
 }
 
 /** An opening whose outcome is known (on chain, or proven not sent): it no longer holds back "Remove this entry". */
 function forgetOpening(ref: string) {
   openingUnknown.delete(ref);
   changeOpenings(() => {
-    const saved = savedOpenings();
-    if (!(ref in saved)) return;
+    // Recorded again in this tab since: that record stands.
+    if (openingUnknown.has(ref)) return;
+    const saved = openingsHeld(Date.now());
+    if (!Object.hasOwn(saved, ref)) return;
     delete saved[ref];
     window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify(saved));
   });
 }
 
-type Reserved = { ok: true } | { ok: false; why: "held" | "busy" | "unsupported" | "storage" };
+type Reserved = { ok: true } | { ok: false; why: "held" | "busy" | "unsupported" | "storage" | "unreadable" };
 
 /**
  * Reserves a new opening `ref` before anything slow is done or sent (Codex invoices R9): under the Web Lock that
@@ -123,6 +165,9 @@ type Reserved = { ok: true } | { ok: false; why: "held" | "busy" | "unsupported"
  * cannot both pass the check: the second finds the lock held ("busy") or, after it, the first one's record ("held").
  * Nothing is sent from a browser without Web Locks ("unsupported") or whose storage does not keep the record
  * ("storage"): without it, a reload or another tab could open a second invoice while this one may still land.
+ * A record that cannot be read ("unreadable") is never taken as no record, which would let this one overwrite a pending
+ * opening's: storage that cannot be read is left as it is; a damaged record, or entry, becomes a hold from now
+ * (openingsHeld) (Codex invoices R10 #1).
  */
 async function reserveOpening(rows: readonly ShownRow[], ref: string, locks: Locks | undefined = browserLocks()): Promise<Reserved> {
   if (!locks || typeof locks.request !== "function") return { ok: false, why: "unsupported" };
@@ -130,6 +175,18 @@ async function reserveOpening(rows: readonly ShownRow[], ref: string, locks: Loc
   try {
     await locks.request(OPENING_UNKNOWN_KEY, { ifAvailable: true }, async (lock) => {
       if (!lock) return;
+      const o = readOpenings();
+      if (o.kind !== "ok" || o.damaged.length > 0) {
+        if (o.kind !== "blocked") {
+          try {
+            window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify(openingsHeld(Date.now())));
+          } catch {
+            // not kept: the damaged record stays, and still holds Create
+          }
+        }
+        out = { ok: false, why: "unreadable" };
+        return;
+      }
       if (openingMayStillLand(rows)) {
         out = { ok: false, why: "held" };
         return;
@@ -141,7 +198,8 @@ async function reserveOpening(rows: readonly ShownRow[], ref: string, locks: Loc
         out = { ok: false, why: "storage" };
         return;
       }
-      if (savedOpenings()[ref] !== at) {
+      const back = readOpenings();
+      if (back.kind !== "ok" || !Object.hasOwn(back.map, ref) || back.map[ref] !== at) {
         out = { ok: false, why: "storage" };
         return;
       }
@@ -160,6 +218,8 @@ const RESERVE_REFUSED: Record<Exclude<Reserved, { ok: true }>["why"], string> = 
   unsupported: "This browser cannot keep two of its tabs from opening invoices at the same moment, so nothing was opened. Use an up-to-date browser.",
   storage:
     "This browser would not let Caracal keep a record of the opening, so nothing was opened: without it, a reload or another tab could open a second invoice while this one may still go through. Allow this site to store data, then try again.",
+  unreadable:
+    "Caracal could not read this browser's record of invoices being opened, so nothing was opened: an earlier one may still go through. Reload this page in a few minutes and check the list before opening another. Allow this site to store data if it is blocked.",
 };
 
 /**
@@ -329,12 +389,8 @@ const OPENING_HEARTBEAT_MS = 10_000;
 function mayStillOpen(ref: string): boolean {
   let at = openingUnknown.get(ref);
   if (at === undefined) {
-    try {
-      const t = (JSON.parse(window.localStorage.getItem(OPENING_UNKNOWN_KEY) ?? "{}") as Record<string, unknown>)[ref];
-      if (typeof t === "number") at = t;
-    } catch {
-      // nothing saved
-    }
+    const o = readOpenings();
+    if (o.kind === "ok" && Object.hasOwn(o.map, ref)) at = o.map[ref];
   }
   if (at === undefined) return false;
   const now = Date.now();
@@ -361,7 +417,9 @@ function openingMayStillLand(rows: readonly ShownRow[]): boolean {
   // One the network could not be asked about just now, started in the last few minutes: the same (adversary i35).
   // Older ones are weighed against the ledger read at the press (unreadableMayLand).
   if (rows.some((r) => r.chain === "unreadable" && startedRecently(r.created_at))) return true;
-  const refs = new Set([...openingUnknown.keys(), ...Object.keys(savedOpenings())]);
+  // A record that cannot be read adds nothing here; reserveOpening refuses Create for it before this is asked.
+  const saved = readOpenings();
+  const refs = new Set([...openingUnknown.keys(), ...(saved.kind === "ok" ? Object.keys(saved.map) : [])]);
   const onChain = new Set(rows.filter((r) => (r.chain !== null && r.chain !== "unreadable") || r.ahead === "opened").map((r) => r.invoice_ref));
   return [...refs].some((ref) => !onChain.has(ref) && mayStillOpen(ref));
 }

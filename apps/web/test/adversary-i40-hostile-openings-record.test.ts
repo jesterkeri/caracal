@@ -12,6 +12,11 @@
 // within the test still holds, and that is the documented behaviour).
 //
 // Result on 6dd0e2a: no violation found (the attacks failed); kept as a regression check.
+//
+// Changed for Codex invoices R10 #1 (disclosed in docs/decisions.md and the commit): a record, or an entry, that cannot
+// be read is no longer read as none, since that let Create overwrite a pending opening's reservation. The DAMAGED values
+// and the non-numeric stamps (ODD) now refuse Create with a notice, and become a hold from the press that ends: once it
+// is over 3 minutes old, Create opens the invoice. The old numeric stamps (OLD) still hold nothing, as before.
 // Real: the invoices page and src/lib/invoices/*, the shared Web Locks stand-in. Faked: React state, the network calls,
 // the chain write, localStorage (a Map). Harness from codex-invoices-r9.test.ts.
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -128,32 +133,57 @@ const until = async (what: string, ok: () => boolean) => {
 };
 const said = (notices: unknown[]) => notices.filter((n) => typeof n === "string").join(" | ");
 
-/** Values that read as no record at all: Create must open the invoice. */
+/** Values that are not an openings record: Create holds for 3 minutes, then opens the invoice. */
 const DAMAGED = ["null", "5", '"x"', "true", "[]", "[1,2]", "{bad", "", "{", '{"a":', "0", "[[]]"];
-/** Valid maps whose stamp for some other invoice is old, or not a number: it holds nothing. */
-const OLD_OR_ODD = [
+/** Valid maps whose stamp for some other invoice is old: it holds nothing. */
+const OLD = [
   JSON.stringify({ [OTHER_REF]: 1 }),
   JSON.stringify({ [OTHER_REF]: 0 }),
   JSON.stringify({ [OTHER_REF]: -5 }),
+  `{"${OTHER_REF}": -1e999}`,
+  `{"__proto__": 1, "constructor": 2, "${OTHER_REF}": 3}`,
+];
+/** Valid maps whose stamp for some other invoice is not a number: Create holds for 3 minutes, then opens the invoice. */
+const ODD = [
   JSON.stringify({ [OTHER_REF]: null }),
   JSON.stringify({ [OTHER_REF]: "now" }),
   JSON.stringify({ [OTHER_REF]: { at: 1 } }),
   JSON.stringify({ [OTHER_REF]: [Date.now()] }),
-  `{"${OTHER_REF}": -1e999}`,
-  `{"__proto__": 1, "constructor": 2, "${OTHER_REF}": 3}`,
 ];
 
+/** Moves every stamp in the openings record `ms` into the past, as if that much time had gone by. */
+function age(b: ReturnType<typeof browser>, ms: number) {
+  const v = JSON.parse(b.kept.get(UNKNOWN_KEY) ?? "{}") as Record<string, number>;
+  b.kept.set(UNKNOWN_KEY, JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, t]) => [k, t - ms]))));
+}
+
+/** Create is refused for a record it cannot read, and opens the invoice once the hold that record became is over. */
+async function heldThenOpens(raw: string) {
+  const b = browser(raw);
+  const a = await tab(b);
+  await a.press();
+  await until("the refusal", () => said(a.notices) !== "");
+  expect(b.created, said(a.notices)).toEqual([]);
+  expect(said(a.notices)).toContain("could not read this browser's record");
+  expect(a.busy.filter((v) => typeof v === "string")).toEqual([]);
+  age(b, 4 * 60_000);
+  const later = await tab(b);
+  await later.press();
+  await until("the answer", () => said(later.notices) !== "");
+  expect(b.created.length, said(later.notices)).toBe(1);
+  expect(said(later.notices)).toContain("Invoice opened");
+}
+
 describe("a damaged or odd openings record", () => {
-  it.each(DAMAGED)("reads as none, Create opens the invoice and replaces it: %j", async (raw) => {
-    const b = browser(raw);
-    const a = await tab(b);
-    await a.press();
-    await until("the answer", () => said(a.notices) !== "");
-    expect(b.created.length, said(a.notices)).toBe(1);
-    expect(said(a.notices)).toContain("Invoice opened");
+  it.each(DAMAGED)("is not read as none: Create sends nothing and says why, then opens once the hold is over: %j", async (raw) => {
+    await heldThenOpens(raw);
   });
 
-  it.each(OLD_OR_ODD)("an old or non-numeric stamp holds nothing: %s", async (raw) => {
+  it.each(ODD)("a non-numeric stamp is not read as none: Create sends nothing and says why, then opens once the hold is over: %s", async (raw) => {
+    await heldThenOpens(raw);
+  });
+
+  it.each(OLD)("an old stamp holds nothing: %s", async (raw) => {
     const b = browser(raw);
     const a = await tab(b);
     await a.press();
