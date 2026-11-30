@@ -273,9 +273,22 @@ function openingMayStillLand(rows: readonly ShownRow[]): boolean {
   // An entry the network has not shown, and has not yet read past the last ledger its opening could land at, may
   // still open: from this browser or any other device, whatever this browser's storage kept (adversary i33).
   if (rows.some((r) => r.chain === null && !cannotOpenAnyMore(r))) return true;
+  // One the network could not be asked about just now, started in the last few minutes: the same (adversary i35).
+  // Older ones are weighed against the ledger read at the press (unreadableMayLand).
+  if (rows.some((r) => r.chain === "unreadable" && startedRecently(r.created_at))) return true;
   const refs = new Set([...openingUnknown.keys(), ...Object.keys(savedOpenings())]);
   const onChain = new Set(rows.filter((r) => r.chain !== null && r.chain !== "unreadable").map((r) => r.invoice_ref));
   return [...refs].some((ref) => !onChain.has(ref) && mayStillOpen(ref));
+}
+
+/**
+ * Whether an entry the network could not be asked about may still open, given the latest ledger: its opening can land
+ * up to opens_by_ledger, so until the network is past that it may (adversary i35). Without a usable opens_by_ledger,
+ * only while it was started recently.
+ */
+function unreadableMayLand(r: ShownRow, tip: number): boolean {
+  if (r.chain !== "unreadable") return false;
+  return Number.isSafeInteger(r.opens_by_ledger) && r.opens_by_ledger > 0 ? tip <= r.opens_by_ledger : startedRecently(r.created_at);
 }
 
 const OPENING_PENDING = "An earlier invoice's opening has no answer yet and may still go through, so nothing was opened. Reload this page in a few minutes and check the list before opening another.";
@@ -462,7 +475,12 @@ export default function InvoicesPage() {
       // so any device can tell when an entry that never reached the chain is safe to remove (Codex invoices R1 #2).
       let opensBy: number;
       try {
-        opensBy = (await latestLedger(kit.rpc)) + OPENING_LEDGERS;
+        const tip = await latestLedger(kit.rpc);
+        if (ready.rows.some((r) => unreadableMayLand(r, tip))) {
+          setBusy(null);
+          return setNotice(OPENING_PENDING, "unsure");
+        }
+        opensBy = tip + OPENING_LEDGERS;
       } catch (e) {
         setBusy(null);
         return setNotice(`Caracal could not read the Stellar network, so nothing was opened. Try again. ${e instanceof Error ? e.message : String(e)}`);
