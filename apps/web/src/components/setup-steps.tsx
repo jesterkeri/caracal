@@ -1,8 +1,9 @@
 "use client";
 
-// The guided setup (Joshua, 30 Nov): after sign-in a new person goes step by step, 1 wallet, 2 split, 3 tax (can be
-// skipped), then Home. /setup lists the steps with what is done ticked; each step's page shows this bar while the
-// address carries ?setup=1, with Back and Next. Next waits until the step is done; the last step can be skipped.
+// The guided setup (Joshua, 30 Nov): after sign-in a new person goes step by step, 1 wallet, 2 split, then Home. The
+// tax estimate is not a step (Joshua, 1 Dec: it cannot estimate before any income arrives; it lives in the Tax tab).
+// /setup lists the steps with what is done ticked; each step's page shows this bar while the address carries
+// ?setup=1, with Back and Next. Next (Finish on the last step) waits until the step is done.
 // The bar only links between pages: nothing is sent or signed from it.
 
 import { useSyncExternalStore } from "react";
@@ -11,10 +12,9 @@ import { Icon, type IconId } from "@/components/icons";
 export const SETUP_STEPS = [
   { href: "/wallet", title: "Create your passkey wallet" },
   { href: "/split", title: "Set up your split" },
-  { href: "/tax", title: "Estimate your tax" },
 ] as const;
 
-export type SetupStep = 1 | 2 | 3;
+export type SetupStep = 1 | 2;
 
 /** A step's page, in setup. */
 export const stepHref = (n: SetupStep) => `${SETUP_STEPS[n - 1].href}?setup=1`;
@@ -37,33 +37,30 @@ const noSubscribe = () => () => {};
  * turns into what the step left done, and one line on what to do here or what comes next; it stands in for the page's
  * own heading. Bottom: a floating glass dock like the tab bar, round Back on the left, the way on at the right: Next
  * greyed until the step is done, then live. On a laptop (Joshua: the first cut looked like the phone there) the hero is a
- * full-height panel beside the menu that also lists the three steps, and the dock is a bar along the bottom.
+ * full-height panel beside the menu that also lists the steps, and the dock is a bar along the bottom.
  */
 export function SetupBar({ step, done }: { step: SetupStep; done: boolean }) {
   return useSetupMode() ? <Bar step={step} done={done} /> : null;
 }
 
-const STEP_ICON: Record<SetupStep, IconId> = { 1: "i-wallet", 2: "i-pie", 3: "i-tax" };
+const STEP_ICON: Record<SetupStep, IconId> = { 1: "i-wallet", 2: "i-pie" };
 
 /** The hero's title once a step is done. */
 const DONE_TITLE: Record<SetupStep, string> = {
   1: "Your wallet is ready",
   2: "Your split is set up",
-  3: "Your estimate is saved",
 };
 
 /** The hero's line once a step is done: what comes next. */
 const DONE_TEXT: Record<SetupStep, string> = {
   1: "Next up: choose how each payment is shared between tax, your goal and spending.",
-  2: "Next up: an optional naira tax estimate.",
-  3: "Setup is complete. Home shows what you can safely spend.",
+  2: "Setup is complete. Home shows what you can safely spend.",
 };
 
 /** The hero's line before a step is done: the action on this page that leads on (an outside review: a greyed Next needs its reason). */
 const TODO_TEXT: Record<SetupStep, string> = {
   1: "Create your wallet below to go on. Your passkey signs it, and there is no seed phrase.",
   2: "Deploy your split below to go on. It sorts every payment into tax, goal and spending pots.",
-  3: "Optional. You will find it in the Tax tab after setup.",
 };
 
 function Bar({ step, done }: { step: SetupStep; done: boolean }) {
@@ -115,13 +112,9 @@ function Bar({ step, done }: { step: SetupStep; done: boolean }) {
           <a className="btn btn-green setup-next" href={next}>
             {last ? "Finish" : "Next"}
           </a>
-        ) : last ? (
-          <a className="btn setup-skip" href="/home">
-            Skip for now
-          </a>
         ) : (
           <button type="button" className="btn btn-green setup-next" disabled>
-            Next
+            {last ? "Finish" : "Next"}
           </button>
         )}
       </div>

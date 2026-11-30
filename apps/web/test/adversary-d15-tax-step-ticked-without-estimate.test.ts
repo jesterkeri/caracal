@@ -97,34 +97,28 @@ async function mount(answer: unknown) {
   return { press, bar };
 }
 
-describe("adversary d15: the setup bar on /tax calls the tax step done without an estimate", () => {
-  it("control: before Estimate is pressed the step is not ticked and only Skip for now leads on", async () => {
+// Since 1 Dec (Joshua: "how can it estimate when i havent started putting my income"; the tax step left setup) the tax
+// estimate is not a setup step, so /tax shows no setup bar even when opened with ?setup=1 (an old link). The d15 promise
+// (the bar never ticks a tax step without an estimate) now holds because there is no tax step to tick.
+describe("adversary d15: /tax is not a setup step, so no setup bar ticks it, with or without an estimate", () => {
+  it("before Estimate is pressed there is no setup bar on /tax?setup=1", async () => {
     const { bar } = await mount({});
-    const b = bar()!;
-    expect(b.words).not.toContain("✓");
-    expect(b.links).toEqual([
-      ["Back", "/split?setup=1"],
-      ["Skip for now", "/home"],
-    ]);
+    expect(bar()).toBeNull();
   });
 
-  it("control: a real estimate (status ok) ticks the step and offers Finish", async () => {
+  it("a real estimate (status ok) shows no setup bar and no Finish", async () => {
     const outcome = await runTaxEstimate(req, deps(chain([])));
     expect(outcome.status).toBe("ok");
     const { press, bar } = await mount(outcome);
     await press();
-    const b = bar()!;
-    expect(b.words).toContain("✓Estimate your tax");
-    expect(b.links).toContainEqual(["Finish", "/home"]);
+    expect(bar()).toBeNull();
   });
 
-  it("does not tick the step when the first Estimate only listed payments to answer for (no estimate was made)", async () => {
+  it("an Estimate that only listed payments to answer for shows no setup bar", async () => {
     const outcome = await runTaxEstimate(req, deps(chain([payment("2026-11-25T21:17:43Z", 10_000_000_000)])));
     expect(outcome.status).toBe("refused");
     const { press, bar } = await mount(outcome);
     await press();
-    const b = bar()!;
-    expect(b.words).not.toContain("✓");
-    expect(b.links.map((l) => l[0])).not.toContain("Finish");
+    expect(bar()).toBeNull();
   });
 });

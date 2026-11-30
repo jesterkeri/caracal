@@ -28,3 +28,10 @@ dialog.sheet::backdrop { background: var(--color-scrim); -webkit-backdrop-filter
 
 /* A sheet that draws the design's own head (.sts-head) takes the design's spacing, not the app's .sheet-in column. */
 .sheet-in:has(> .sts-head) { display: block; padding: 0; }
+
+/* /setup's overview (no mockup page): the design's page head, panel and ink button, one narrow column. */
+.setup-main .page-head { padding-bottom: 10px; }
+.setup-lead { margin: 0 0 20px; max-width: 40ch; color: var(--color-muted); font-size: var(--text-body); }
+.setup-body { display: grid; gap: 16px; max-width: 520px; }
+.setup-body .setup-overview { padding: 18px 20px; gap: 14px; border-radius: var(--radius-2xl); }
+.setup-body .btn { justify-self: start; }

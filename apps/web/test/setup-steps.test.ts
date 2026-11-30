@@ -51,33 +51,45 @@ describe("SetupBar", () => {
     at("?setup=1");
     const { SetupBar } = await import("../src/components/setup-steps");
     const t = expand(SetupBar({ step: 1, done: false }));
-    expect(text(t)).toContain("Step 1 of 3");
+    expect(text(t)).toContain("Step 1 of 2");
     expect(text(t)).toContain("Create your wallet below to go on.");
     expect(links(t)).toEqual([["Back", "/setup?steps=1"]]);
   });
 
-  it("step 2 done: Back to step 1, Next to step 3, and the step is ticked", async () => {
+  it("step 1 done: Back to the steps, Next to step 2", async () => {
+    at("?setup=1");
+    const { SetupBar } = await import("../src/components/setup-steps");
+    expect(links(expand(SetupBar({ step: 1, done: true })))).toEqual([
+      ["Back", "/setup?steps=1"],
+      ["Next", "/split?setup=1"],
+    ]);
+  });
+
+  it("step 2 (the last) done: Back to step 1, Finish to Home, and the step is ticked", async () => {
     at("?setup=1");
     const { SetupBar } = await import("../src/components/setup-steps");
     const t = expand(SetupBar({ step: 2, done: true }));
     expect(links(t)).toEqual([
       ["Back", "/wallet?setup=1"],
-      ["Next", "/tax?setup=1"],
-    ]);
-    expect(text(t)).toContain("✓Set up your split");
-  });
-
-  it("step 3 can be skipped, and finishes at Home once done", async () => {
-    at("?setup=1");
-    const { SetupBar } = await import("../src/components/setup-steps");
-    expect(links(expand(SetupBar({ step: 3, done: false })))).toEqual([
-      ["Back", "/split?setup=1"],
-      ["Skip for now", "/home"],
-    ]);
-    expect(links(expand(SetupBar({ step: 3, done: true })))).toEqual([
-      ["Back", "/split?setup=1"],
       ["Finish", "/home"],
     ]);
+    expect(text(t)).toContain("✓Set up your split");
+    expect(text(t)).toContain("Step 2 of 2");
+  });
+
+  it("step 2 not done: no way past it (no Skip), Finish waits", async () => {
+    at("?setup=1");
+    const { SetupBar } = await import("../src/components/setup-steps");
+    const t = expand(SetupBar({ step: 2, done: false }));
+    expect(links(t)).toEqual([["Back", "/wallet?setup=1"]]);
+    const finish = all(t).find((e) => e.type === "button" && text(e).includes("Finish"));
+    expect(finish?.props.disabled).toBe(true);
+    expect(text(t)).not.toContain("Skip");
+  });
+
+  it("the tax estimate is not a setup step", async () => {
+    const { SETUP_STEPS } = await import("../src/components/setup-steps");
+    expect(SETUP_STEPS.map((s) => s.href)).toEqual(["/wallet", "/split"]);
   });
 });
 
@@ -111,20 +123,20 @@ describe("/setup", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("wallet and split set up: goes to Home, even with tax not estimated (tax is optional)", async () => {
+  it("wallet and split set up: goes to Home (no tax estimate needed)", async () => {
     state.money = money({ kind: "ready", account, wallet: "C1" }, present);
     const { replace } = await setupPage();
     expect(replace).toHaveBeenCalledWith("/home");
   });
 
-  it("came back to the steps on purpose (?steps=1): no redirect, Home and the optional tax step offered", async () => {
+  it("came back to the steps on purpose (?steps=1): no redirect, both steps ticked, Home offered", async () => {
     state.money = money({ kind: "ready", account, wallet: "C1" }, present);
     const { t, replace } = await setupPage("?steps=1");
     expect(replace).not.toHaveBeenCalled();
-    expect(links(t)).toEqual([
-      ["Go to Home", "/home"],
-      ["Estimate your tax", "/tax?setup=1"],
-    ]);
+    expect(links(t)).toEqual([["Go to Home", "/home"]]);
+    expect(text(t)).toContain("✓Create your passkey wallet");
+    expect(text(t)).toContain("✓Set up your split");
+    expect(text(t)).not.toContain("Estimate your tax");
   });
 
   it("a split that could not be read is not called done or missing: it says so, with Try again, and does not go to Home", async () => {

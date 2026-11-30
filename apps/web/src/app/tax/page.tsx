@@ -1,6 +1,5 @@
 "use client";
 
-import { SetupBar } from "@/components/setup-steps";
 import { useEffect, useState } from "react";
 import { followAccount, readSignInState } from "@/lib/auth/account";
 import { browserStore, rememberedWallet } from "@/lib/auth/wallet-binding";
@@ -134,7 +133,6 @@ export default function TaxPage() {
 
   return (
     <main className="page">
-      <SetupBar step={3} done={run.kind === "done" && run.outcome.status === "ok"} />
       <h1 className="h1">Your naira tax estimate</h1>
       <p className="lead">
         Caracal reads the payments into your split contract, values each in naira at the Central Bank of Nigeria official rate for the day it arrived, and estimates your 2026
