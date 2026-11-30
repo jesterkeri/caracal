@@ -12,6 +12,7 @@ import { formatUsdc } from "@/lib/invoices/amount";
 import { PAY_LEDGERS, bounded, findPaymentTx, isCaracalSplit, latestLedger, payInvoice, readConfig, readInvoice, readInvoiceAt, readUsdcBalance, type InvoiceOnChain } from "@/lib/invoices/chain";
 import { refBytes } from "@/lib/invoices/ref";
 import { attemptIn, beginAttempt, endAttempt, paySlot, refusedText } from "@/lib/invoices/attempt";
+import { confirmedOf, paidKey, updateConfirmed } from "@/lib/invoices/confirmed";
 
 type View =
   | { kind: "loading" }
@@ -84,8 +85,12 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
       if (!cfg || !isCaracalSplit(split, cfg)) return { kind: "not-caracal" };
       const invoice = await readInvoice(server, split, invoiceRef);
       if (!invoice) return { kind: "unknown-invoice" };
-      const txHash = invoice.status === "paid" ? await findPaymentTx(server, split, invoiceRef) : null;
-      return { kind: "invoice", invoice, txHash };
+      // Paid is final. Once this browser has seen it paid, a read from a node still behind that shows it open is not
+      // believed, so Pay is not offered again (adversary i27).
+      if (invoice.status === "paid") void updateConfirmed(paidKey(split, invoiceRef), "paid");
+      const seen = invoice.status === "open" && confirmedOf(paidKey(split, invoiceRef)) === "paid" ? { ...invoice, status: "paid" as const } : invoice;
+      const txHash = seen.status === "paid" ? await findPaymentTx(server, split, invoiceRef) : null;
+      return { kind: "invoice", invoice: seen, txHash };
     } catch (e) {
       console.error("pay page:", errorText(e));
       return { kind: "error", message: NETWORK_DOWN };
@@ -181,8 +186,12 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
     }
     const mine = begun.attempt.id;
     const outcome = await payInvoice(kit, split, wallet, amount, invoiceRef, payBy);
-    // Only this attempt's own record is removed, never one another tab wrote (R4 #1).
-    if (outcome.kind !== "unknown") await endAttempt(slot, mine);
+    // Only this attempt's own record is removed, never one another tab wrote (R4 #1). A payment that landed keeps its
+    // record until "paid" is stored, so a reload whose node is still behind holds back a second payment either way
+    // (adversary i27, as Codex invoices R7 does for a cancellation).
+    if (outcome.kind === "done") {
+      if (await updateConfirmed(paidKey(split, invoiceRef), "paid")) await endAttempt(slot, mine);
+    } else if (outcome.kind !== "unknown") await endAttempt(slot, mine);
     if (outcome.kind === "done") {
       setPay({ kind: "paid", hash: outcome.hash });
       // It landed. A failed read now must not hide that: the invoice already shown stays, marked paid.

@@ -14,7 +14,16 @@ import { browserLocks } from "@/lib/auth/creation-lock";
  */
 export const CONFIRMED_KEY = "caracal.invoiceConfirmed";
 export type Confirmed = "opened" | "cancelled";
-const confirmedHere = new Map<string, Confirmed | null>();
+/** What the map keeps: the invoices page's records, and the pay page's "paid" under paidKey. */
+export type Kept = Confirmed | "paid";
+/**
+ * The pay page's record that this browser saw an invoice paid (adversary i27), kept under its own key so it never
+ * meets the invoices page's refs. Like "cancelled", it is final and kept for good: the contract never unpays an
+ * invoice and never creates one again under a used ref, so a later read showing it open comes from a node still behind.
+ */
+export const paidKey = (split: string, ref: string) => `pay:${split}:${ref}`;
+const final = (v: unknown) => v === "cancelled" || v === "paid";
+const confirmedHere = new Map<string, Kept | null>();
 
 function readConfirmed(): Record<string, unknown> {
   try {
@@ -34,7 +43,7 @@ function readConfirmed(): Record<string, unknown> {
  * replaces "cancelled". Resolves true when storage now keeps the change (read back), so a reload still knows; false
  * when storage refused it or the lock could not be had, and this tab then still remembers it.
  */
-export async function updateConfirmed(ref: string, what: Confirmed | null, settled?: "opened"): Promise<boolean> {
+export async function updateConfirmed(ref: string, what: Kept | null, settled?: "opened"): Promise<boolean> {
   if (what !== null) confirmedHere.set(ref, what);
   else if (confirmedHere.get(ref) === settled) confirmedHere.set(ref, null);
   const write = () => {
@@ -42,10 +51,10 @@ export async function updateConfirmed(ref: string, what: Confirmed | null, settl
     if (what === null) {
       if (saved[ref] !== settled) return true; // a record written since stays
       delete saved[ref];
-    } else if (!(what === "opened" && saved[ref] === "cancelled")) saved[ref] = what;
+    } else if (!(what === "opened" && final(saved[ref]))) saved[ref] = what;
     window.localStorage.setItem(CONFIRMED_KEY, JSON.stringify(saved));
     const now = readConfirmed()[ref];
-    return what === null ? now !== settled : now === what || (what === "opened" && now === "cancelled");
+    return what === null ? now !== settled : now === what || (what === "opened" && final(now));
   };
   const locks = browserLocks();
   if (!locks || typeof locks.request !== "function") return false;
@@ -76,8 +85,8 @@ export async function updateConfirmed(ref: string, what: Confirmed | null, settl
  * that had seen the invoice caught up kept null in memory and ignored another tab's confirmed cancellation), then
  * this tab's own copy, for a browser whose storage refused it.
  */
-export function confirmedOf(ref: string): Confirmed | null {
+export function confirmedOf(ref: string): Kept | null {
   const v = readConfirmed()[ref];
-  if (v === "opened" || v === "cancelled") return v;
+  if (v === "opened" || v === "cancelled" || v === "paid") return v;
   return confirmedHere.get(ref) ?? null;
 }
