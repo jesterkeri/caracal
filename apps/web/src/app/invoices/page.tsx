@@ -92,9 +92,12 @@ function openingsHeld(now: number): Record<string, number> {
   return { ...o.map, ...Object.fromEntries(o.damaged.map((k) => [k, now])) };
 }
 
-/** Writes `ref` at `at` into the saved openings (old entries dropped so the record stays small). Throws when storage refuses. */
-function writeOpening(ref: string, at: number): void {
-  const kept = Object.entries(openingsHeld(at)).filter(([, t]) => at - t < OPENING_SETTLE_MS);
+/**
+ * Writes `ref` at `at` into the saved openings (old entries dropped so the record stays small), over `base` when the
+ * caller already read the record under the lock. Throws when storage refuses.
+ */
+function writeOpening(ref: string, at: number, base?: Record<string, number>): void {
+  const kept = Object.entries(base ?? openingsHeld(at)).filter(([, t]) => at - t < OPENING_SETTLE_MS);
   window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...Object.fromEntries(kept), [ref]: at }));
 }
 
@@ -143,12 +146,119 @@ function rememberUnknownOpening(ref: string): void {
   });
 }
 
+/**
+ * Reservations this tab made that another tab let go as expired (by its clock) before this one sent anything: such an
+ * opening is never sent (Codex invoices R11 #2).
+ */
+const lostOpenings = new Set<string>();
+
+/**
+ * The heartbeat of an opening still being prepared: renews its stamp only while its reservation is still in the record.
+ * One that is gone was let go by another tab, which may be opening its own invoice now, so it is not written back, and
+ * this tab's opening is not sent (holdForSend).
+ */
+function renewOpening(ref: string): void {
+  changeOpenings(() => {
+    if (lostOpenings.has(ref) || !openingUnknown.has(ref)) return;
+    const o = readOpenings();
+    if (o.kind !== "ok") return;
+    if (!Object.hasOwn(o.map, ref)) {
+      lostOpenings.add(ref);
+      return;
+    }
+    const at = Date.now();
+    openingUnknown.set(ref, at);
+    writeOpening(ref, at, o.map);
+  });
+}
+
+/**
+ * The last ledger each opening that is being sent, or whose answer was lost, can land at: { ref: opens_by_ledger }, kept
+ * beside the openings record and under its lock. Unlike the openings' stamps, it does not depend on the device clock:
+ * until the network is past that ledger, Create is held in every tab of this browser (Codex invoices R11 #2).
+ */
+const OPENING_BY_KEY = "caracal.invoiceOpeningBy";
+
+/** The saved last ledgers, or null when they cannot be read (never read as none). */
+function readOpeningsBy(): Record<string, number> | null {
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(OPENING_BY_KEY);
+  } catch {
+    return null;
+  }
+  if (raw === null) return {};
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+    const entries = Object.entries(v as Record<string, unknown>);
+    if (entries.some(([, b]) => !Number.isSafeInteger(b))) return null;
+    return Object.fromEntries(entries as [string, number][]);
+  } catch {
+    return null;
+  }
+}
+
+type SendHold = { ok: true } | { ok: false; why: "lost" | "pending" | "busy" | "storage" | "unreadable" };
+
+/**
+ * Just before an opening is sent, under the openings' lock (tried for about a second): its reservation must still be in
+ * the record, since another tab that took it as expired by its clock may be opening its own invoice now; no other
+ * opening this browser is sending may still land at `tip` (by its recorded last ledger, not the clock); and `ref`'s own
+ * last ledger is then recorded and read back. Anything that cannot be read, or kept, refuses: nothing is sent.
+ */
+async function holdForSend(ref: string, opensBy: number, tip: number, locks: Locks | undefined = browserLocks()): Promise<SendHold> {
+  if (!locks || typeof locks.request !== "function") return { ok: false, why: "busy" };
+  for (let i = 0; i < 40; i++) {
+    let out: SendHold | null = null;
+    try {
+      await locks.request(OPENING_UNKNOWN_KEY, { ifAvailable: true }, async (lock) => {
+        if (!lock) return;
+        const o = readOpenings();
+        const by = readOpeningsBy();
+        if (o.kind !== "ok" || by === null) return void (out = { ok: false, why: "unreadable" });
+        if (lostOpenings.has(ref) || !Object.hasOwn(o.map, ref)) {
+          lostOpenings.add(ref);
+          return void (out = { ok: false, why: "lost" });
+        }
+        if (Object.entries(by).some(([other, b]) => other !== ref && b >= tip)) return void (out = { ok: false, why: "pending" });
+        const kept = { ...Object.fromEntries(Object.entries(by).filter(([, b]) => b >= tip)), [ref]: opensBy };
+        try {
+          window.localStorage.setItem(OPENING_BY_KEY, JSON.stringify(kept));
+        } catch {
+          return void (out = { ok: false, why: "storage" });
+        }
+        const back = readOpeningsBy();
+        out = back !== null && back[ref] === opensBy ? { ok: true } : { ok: false, why: "storage" };
+      });
+    } catch {
+      return { ok: false, why: "busy" };
+    }
+    if (out !== null) return out;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return { ok: false, why: "busy" };
+}
+
+const SEND_HOLD_REFUSED: Record<Exclude<SendHold, { ok: true }>["why"], string> = {
+  lost: "Another tab of this browser took this opening as finished and may be opening an invoice now, so nothing was opened. Reload this page and check the list before opening another.",
+  pending: "An earlier invoice's opening may still go through, so nothing was opened. Reload this page in a few minutes and check the list before opening another.",
+  busy: "Another tab of this browser is opening an invoice at this moment, so nothing was opened. Wait a moment, then check the list before opening another.",
+  storage: "This browser would not let Caracal keep a record of the opening, so nothing was opened. Allow this site to store data, then try again.",
+  unreadable: "Caracal could not read this browser's record of invoices being opened, so nothing was opened. Reload this page in a few minutes and check the list before opening another.",
+};
+
 /** An opening whose outcome is known (on chain, or proven not sent): it no longer holds back "Remove this entry". */
 function forgetOpening(ref: string) {
   openingUnknown.delete(ref);
   changeOpenings(() => {
     // Recorded again in this tab since: that record stands.
     if (openingUnknown.has(ref)) return;
+    const by = readOpeningsBy();
+    if (by !== null && Object.hasOwn(by, ref)) {
+      delete by[ref];
+      window.localStorage.setItem(OPENING_BY_KEY, JSON.stringify(by));
+    }
     const saved = openingsHeld(Date.now());
     if (!Object.hasOwn(saved, ref)) return;
     delete saved[ref];
@@ -187,13 +297,15 @@ async function reserveOpening(rows: readonly ShownRow[], ref: string, locks: Loc
         out = { ok: false, why: "unreadable" };
         return;
       }
-      if (openingMayStillLand(rows)) {
+      // The record read once above decides, and is what is written over: a later read that failed would read as no
+      // opening (Codex invoices R11 #1).
+      if (openingMayStillLand(rows, o.map)) {
         out = { ok: false, why: "held" };
         return;
       }
       const at = Date.now();
       try {
-        writeOpening(ref, at);
+        writeOpening(ref, at, o.map);
       } catch {
         out = { ok: false, why: "storage" };
         return;
@@ -385,12 +497,18 @@ const AHEAD_TEXT: Record<Confirmed, string> = {
 /** How often an opening on its way renews its record, so a page that goes away mid-send leaves a recent one. */
 const OPENING_HEARTBEAT_MS = 10_000;
 
-/** Whether an invoice that is not on chain may still appear: its opening's answer was lost less than OPENING_SETTLE_MS ago. */
-function mayStillOpen(ref: string): boolean {
+/**
+ * Whether an invoice that is not on chain may still appear: its opening's answer was lost less than OPENING_SETTLE_MS
+ * ago. `saved`: the record as the caller read it; without it, it is read here (for drawing a row).
+ */
+function mayStillOpen(ref: string, saved?: Record<string, number>): boolean {
   let at = openingUnknown.get(ref);
   if (at === undefined) {
-    const o = readOpenings();
-    if (o.kind === "ok" && Object.hasOwn(o.map, ref)) at = o.map[ref];
+    if (saved) at = Object.hasOwn(saved, ref) ? saved[ref] : undefined;
+    else {
+      const o = readOpenings();
+      if (o.kind === "ok" && Object.hasOwn(o.map, ref)) at = o.map[ref];
+    }
   }
   if (at === undefined) return false;
   const now = Date.now();
@@ -409,7 +527,7 @@ function mayStillOpen(ref: string): boolean {
  * ago, in this tab or another (localStorage), that the list does not show on chain.
  * Create waits for it, since each press makes a fresh ref the contract cannot see as a repeat (adversary i32).
  */
-function openingMayStillLand(rows: readonly ShownRow[]): boolean {
+function openingMayStillLand(rows: readonly ShownRow[], snapshot?: Record<string, number>): boolean {
   // An entry the network has not shown, and has not yet read past the last ledger its opening could land at, may
   // still open: from this browser or any other device, whatever this browser's storage kept (adversary i33).
   // One this browser saw confirmed as opened has landed, whatever a lagging read shows, so it holds nothing (adversary i38).
@@ -417,11 +535,16 @@ function openingMayStillLand(rows: readonly ShownRow[]): boolean {
   // One the network could not be asked about just now, started in the last few minutes: the same (adversary i35).
   // Older ones are weighed against the ledger read at the press (unreadableMayLand).
   if (rows.some((r) => r.chain === "unreadable" && startedRecently(r.created_at))) return true;
-  // A record that cannot be read adds nothing here; reserveOpening refuses Create for it before this is asked.
-  const saved = readOpenings();
-  const refs = new Set([...openingUnknown.keys(), ...(saved.kind === "ok" ? Object.keys(saved.map) : [])]);
+  // The record as reserveOpening read it under the lock, which decides (Codex invoices R11 #1), or read here for the
+  // cheap check at the press. A record that cannot be read is left to reserveOpening, which refuses it in its own words.
+  let saved = snapshot;
+  if (!saved) {
+    const o = readOpenings();
+    saved = o.kind === "ok" ? o.map : {};
+  }
+  const refs = new Set([...openingUnknown.keys(), ...Object.keys(saved)]);
   const onChain = new Set(rows.filter((r) => (r.chain !== null && r.chain !== "unreadable") || r.ahead === "opened").map((r) => r.invoice_ref));
-  return [...refs].some((ref) => !onChain.has(ref) && mayStillOpen(ref));
+  return [...refs].some((ref) => !onChain.has(ref) && mayStillOpen(ref, saved));
 }
 
 /**
@@ -594,8 +717,8 @@ export default function InvoicesPage() {
     // if nothing was sent.
     const reserved = await reserveOpening(ready.rows, ref);
     if (!reserved.ok) return reserved.why === "held" ? setNotice(OPENING_PENDING, "unsure") : setNotice(RESERVE_REFUSED[reserved.why], "bad");
-    const beat = setInterval(() => rememberUnknownOpening(ref), OPENING_HEARTBEAT_MS);
-    const leaving = () => rememberUnknownOpening(ref);
+    const beat = setInterval(() => renewOpening(ref), OPENING_HEARTBEAT_MS);
+    const leaving = () => (lostOpenings.has(ref) ? undefined : rememberUnknownOpening(ref));
     window.addEventListener?.("pagehide", leaving);
     const prepareAndOpen = async (): Promise<WriteOutcome | void> => {
       setBusy("Opening the invoice on Stellar. Approve it with your passkey.");
@@ -619,8 +742,9 @@ export default function InvoicesPage() {
       // The opening cannot land after this ledger (its passkey signature expires), which is saved with the details,
       // so any device can tell when an entry that never reached the chain is safe to remove (Codex invoices R1 #2).
       let opensBy: number;
+      let tip: number;
       try {
-        const tip = await latestLedger(kit.rpc);
+        tip = await latestLedger(kit.rpc);
         if (ready.rows.some((r) => unreadableMayLand(r, tip))) {
           setBusy(null);
           return setNotice(OPENING_PENDING, "unsure");
@@ -640,6 +764,10 @@ export default function InvoicesPage() {
         setBusy(null);
         return setNotice(`Caracal could not save the client's name, so nothing was opened. If an entry for it appears in the list, it was never opened and can be removed. ${e instanceof Error ? e.message : String(e)}`);
       }
+      // Just before sending: the reservation must still be this tab's, and no other opening may still land by its
+      // recorded last ledger; this one's is recorded (Codex invoices R11 #2). Otherwise nothing is sent.
+      const hold = await holdForSend(ref, opensBy, tip);
+      if (!hold.ok) return { kind: "not-sent", message: SEND_HOLD_REFUSED[hold.why] };
       sending = true;
       return await createInvoice(kit, ready.split, ref, stroops, opensBy);
     };

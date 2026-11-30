@@ -84,13 +84,17 @@ export function cancelSlot(ref: string): Slot {
   };
 }
 
+/** The attempt in one read of a slot, or null when it holds none. */
+function attemptOf({ by, id }: { by: unknown; id: unknown }): Attempt | null {
+  if (!isLedger(by)) return null;
+  // A record an earlier version wrote has no id: it is an attempt of its own, named by its ledger.
+  return { id: typeof id === "string" && id.length > 0 && id.length <= 100 ? id : `legacy-${by}`, by };
+}
+
 /** The attempt recorded in this slot, or null when none (or it cannot be read). Reads only: safe while rendering. */
 export function attemptIn(slot: Slot): Attempt | null {
   try {
-    const { by, id } = slot.get();
-    if (!isLedger(by)) return null;
-    // A record an earlier version wrote has no id: it is an attempt of its own, named by its ledger.
-    return { id: typeof id === "string" && id.length > 0 && id.length <= 100 ? id : `legacy-${by}`, by };
+    return attemptOf(slot.get());
   } catch {
     return null;
   }
@@ -116,13 +120,15 @@ export async function beginAttempt(slot: Slot, by: number, locks: Locks | undefi
   try {
     await locks.request(slot.lock, { ifAvailable: true }, async (lock) => {
       if (!lock) return;
+      // One read decides: a second read that failed would read as no record (Codex invoices R11 #3).
+      let read: { by: unknown; id: unknown };
       try {
-        slot.get();
+        read = slot.get();
       } catch {
         out = { ok: false, refused: "unreadable" };
         return;
       }
-      const held = attemptIn(slot);
+      const held = attemptOf(read);
       if (held) {
         out = { ok: false, held };
         return;
