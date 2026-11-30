@@ -31,7 +31,7 @@ export function initials(me: Me): string {
 }
 
 /** Who is signed in, for the account chip. Display only: pages check the sign-in themselves. */
-function useMe(): Me | null {
+export function useMe(): Me | null {
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     if (!supabaseEnvOrNull()) return;

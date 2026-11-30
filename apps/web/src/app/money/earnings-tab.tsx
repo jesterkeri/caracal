@@ -186,7 +186,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         {months.map((m, i) => {
           const last = i === months.length - 1;
           // A month Caracal could not read draws no bar: its payments are unknown, not 0 (adversary d31).
-          const h = readOf(m) === "none" ? 0 : max > ZERO ? Math.max(22, Number((m.units * BigInt(100)) / max)) : 22;
+          const h = readOf(m) === "none" ? 0 : max > ZERO ? Math.max(6, Number((m.units * BigInt(100)) / max)) : 6;
           const mo = monthName(Number(m.key.slice(5)) - 1).slice(0, 3);
           const prize = prizeMonth(m.key);
           return (

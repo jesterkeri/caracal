@@ -9,6 +9,7 @@ import "@/styles/design/profile.css";
 import "@/styles/design/bridge-profile.css";
 import { Ic } from "@/components/design/parts";
 import { FiddlePaws, ProfileAvatar, ProfileCat } from "@/components/design/profile-parts";
+import { MeInitials, MeName } from "@/components/design/me-parts";
 import { useDisplayCurrency, useTheme, useToast, type Theme } from "@/components/ui";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
@@ -62,7 +63,9 @@ export default function ProfilePage() {
     <span className="thm" role="group" aria-label={label}>
       {opts.map(([k, l, pv, icon]) => (
         <button key={k} type="button" className="th" aria-pressed={value === k} onClick={() => set(k)}>
-          <span className={`th-pv ${pv}`}>{icon}</span>
+          <span className={`th-pv ${pv}`} aria-hidden="true">
+            {icon}
+          </span>
           <span className="th-lb">{l}</span>
         </button>
       ))}
@@ -83,7 +86,8 @@ export default function ProfilePage() {
         <section className="me a-in" aria-label="Your account">
           <ProfileCat />
           <div className="me-card">
-            <ProfileAvatar>{email ? Array.from(email).slice(0, 2).join("").toUpperCase() : <Ic id="i-profile" cls="i" />}</ProfileAvatar>
+            <ProfileAvatar>{email ? <MeInitials email={email} /> : <Ic id="i-profile" cls="i" />}</ProfileAvatar>
+            <MeName email={email} />
             <h2 className="me-name">{who.kind === "checking" ? "Checking your sign-in" : who.kind === "problem" ? "Sign-in not checked" : (email ?? "Signed in")}</h2>
             <div className="me-chips">
               {/* Only once the sign-in is known (adversary d7). */}

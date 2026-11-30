@@ -159,7 +159,7 @@ export function SpendingTab(x: SpendingProps) {
             <Ic id="i-chev" />
           </span>
         </button>
-        <div className="mo-fold-b" id="ca-body">
+        <div className="mo-fold-b" id="ca-body" inert={!fold}>
           <div>
           <div className="mo-rcpt num" role="table" aria-label="How Safe to spend is worked out">
             <div className="rr" role="row">

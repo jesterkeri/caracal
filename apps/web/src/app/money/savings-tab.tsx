@@ -364,7 +364,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
         </span>
         <Ic id="i-chev" cls="i-sm chev chev-down" />
       </button>
-      <div className="acc-body" id="split-body">
+      <div className="acc-body" id="split-body" inert={!open}>
         <div className="acc-in">
           <p className="sp-sub">Drag the first handle to set Tax (up to 30%) and the second for your goal (up to 50%). Spend gets the rest. Money already in your pots stays where it is.</p>
           <div

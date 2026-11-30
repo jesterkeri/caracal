@@ -372,8 +372,8 @@ export default function HomePage() {
             null,
             <>
               <span>{pots.spend === ZERO ? "Nothing here yet" : ""}</span>
-              <a className="pc-open" href="/cashout">
-                Cash out <Ic id="i-chev" />
+              <a className="pc-open" href="/money#spending">
+                See Safe to spend <Ic id="i-chev" />
               </a>
             </>,
           )}
@@ -406,7 +406,16 @@ export default function HomePage() {
           <Shape shape="s-cookie6" icon="i-chart" cls="ct-icon" />
           <span className="ct-text">
             <b id="chart-h">Money in</b>
-            <small className="num">{pays.length === 0 ? "Nothing received yet" : `${unitsText(nowM.units)} USDC in ${monthName(Number(nowM.key.slice(5)) - 1)}`}</small>
+            <small className="num">
+              {/* Said only of what was read (adversary p2): a partial history names its window, and a month read in part says since when. */}
+              {pays.length === 0
+                ? outcome.complete
+                  ? "Nothing received yet"
+                  : `No payments since ${shortDay(readFrom)}`
+                : monthWhole
+                  ? `${unitsText(nowM.units)} USDC in ${monthName(Number(nowM.key.slice(5)) - 1)}`
+                  : `${unitsText(nowM.units)} USDC since ${shortDay(readFrom)}`}
+            </small>
           </span>
           <span className="ct-mini" aria-hidden="true">
             {months.map((m, i) => (

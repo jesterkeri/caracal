@@ -9,3 +9,6 @@
 .me-name { max-width: 100%; overflow-wrap: anywhere; font-size: 1.25rem; }
 /* The longer wallet-address line wraps under the address. */
 .lt small { white-space: normal; }
+/* the name above the email, as the design draws it; the email under a name is the small line */
+.me-full { margin: 12px 0 0; }
+.me-full + .me-name { margin-top: 2px; font-size: 0.875rem; font-weight: 400; letter-spacing: 0.01em; opacity: 0.85; }

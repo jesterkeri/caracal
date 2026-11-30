@@ -569,7 +569,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
         <span className="fail-shape" aria-hidden="true">
           <Icon id="i-lock" className="ic" />
         </span>
-        <h2 id="sheet-h">{stage === "paused" ? "Paused for 24 hours" : "Not available in this browser"}</h2>
+        <h2>{stage === "paused" ? "Paused for 24 hours" : "Not available in this browser"}</h2>
         <p>{stage === "paused" ? "Too many wrong answers, so taking money out early from here is paused until tomorrow. Your money has not moved, and your passkey still controls it." : "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so taking money out early is not offered here. Allow site data for Caracal and try again. Your money has not moved."}</p>
         <button className="btn btn-text sl" type="submit">
           OK
