@@ -3,7 +3,7 @@
 // URL by hand has no code, so it shows an error instead of signing anyone in.
 // Errors go to /signin as a known code, never as upstream text.
 import { NextResponse } from "next/server";
-import { callbackFlowId, exchangeErrorCode, signinUrl, thrownExchangeErrorCode, upstreamErrorCode, upstreamLogLabel, type SigninErrorCode } from "@/lib/auth/signin-errors";
+import { authErrorLabel, callbackFlowId, exchangeErrorCode, signinUrl, thrownExchangeErrorCode, upstreamErrorCode, upstreamLogLabel, type SigninErrorCode } from "@/lib/auth/signin-errors";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -32,11 +32,12 @@ export async function GET(request: Request) {
   } catch (e) {
     // Named "unreachable" only when the throw shows the network or the 10 s
     // deadline; anything else is not blamed on the person's connection.
-    console.error("sign-in code exchange threw:", e instanceof Error ? e.message : String(e));
+    console.error("sign-in code exchange threw:", authErrorLabel(e));
     return back(thrownExchangeErrorCode(e));
   }
   if (error) {
-    console.error("sign-in code exchange failed:", error.code ?? error.message);
+    // The error's name, code and status only, never its message (Codex sign-in R3).
+    console.error("sign-in code exchange failed:", authErrorLabel(error));
     return back(exchangeErrorCode(error));
   }
   return NextResponse.redirect(new URL("/wallet", url.origin));

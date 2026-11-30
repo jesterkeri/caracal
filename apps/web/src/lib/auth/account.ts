@@ -2,6 +2,7 @@
 // rely on. Pure apart from the injected Supabase auth client, so it can be
 // tested with a fake.
 
+import { authErrorLabel } from "./signin-errors";
 import { bindWallet, disconnectQuietly, type Disconnectable, type KeyValue } from "./wallet-binding";
 
 type User = { id: string; email?: string | null };
@@ -27,9 +28,9 @@ export async function readSignInState(auth: AccountAuth): Promise<SignInState> {
     const { data, error } = await auth.getUser();
     if (data.user) return { kind: "verified", id: data.user.id, email: data.user.email ?? null };
     if (!error) return { kind: "signed-out" };
-    console.error("could not verify the session:", errorText(error));
+    console.error("could not verify the session:", authErrorLabel(error));
   } catch (e) {
-    console.error("could not verify the session:", errorText(e));
+    console.error("could not verify the session:", authErrorLabel(e));
   }
   // Not verified. A session still stored here keeps its sign-out control.
   try {
@@ -38,10 +39,10 @@ export async function readSignInState(auth: AccountAuth): Promise<SignInState> {
     // stay stored. That is not "signed out": it cannot be told apart from a
     // live session, so it keeps its Sign out control.
     const { data, error } = await auth.getSession();
-    if (error) console.error("could not read the stored session:", errorText(error));
+    if (error) console.error("could not read the stored session:", authErrorLabel(error));
     return data.session || error ? { kind: "unverified" } : { kind: "signed-out" };
   } catch (e) {
-    console.error("could not read the stored session:", errorText(e));
+    console.error("could not read the stored session:", authErrorLabel(e));
     return { kind: "unverified" };
   }
 }

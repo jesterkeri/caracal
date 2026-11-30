@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import CaracalMark from "@/components/caracal-mark";
 import { followAccount, followSignInOrOut, readSignInState, type SignInState } from "@/lib/auth/account";
-import { SIGNIN_ERRORS, signinErrorMessage, upstreamErrorCode, upstreamLogLabel, type SigninErrorCode } from "@/lib/auth/signin-errors";
+import { SIGNIN_ERRORS, authErrorLabel, signinErrorMessage, upstreamErrorCode, upstreamLogLabel, type SigninErrorCode } from "@/lib/auth/signin-errors";
 import { SIGN_OUT_FAILED, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
@@ -106,11 +106,11 @@ export default function SignIn() {
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
-      if (error) failure = error.message;
+      if (error) failure = authErrorLabel(error);
     } catch (e) {
       // A throw (storage blocked for the sign-in verifier, say) must not leave
       // the button on "Opening Google..." with nothing shown.
-      failure = e instanceof Error ? e.message : String(e);
+      failure = authErrorLabel(e);
     }
     if (failure !== null) {
       console.error("sign-in could not start:", failure);

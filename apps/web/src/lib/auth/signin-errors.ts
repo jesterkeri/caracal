@@ -119,6 +119,62 @@ export function upstreamLogLabel(value: string | null): string {
   return LOGGABLE_UPSTREAM.has(value) ? value : "unrecognized";
 }
 
+/** Error class names a log line may carry: auth-js 2.119.2's (lib/errors.ts) and the platform's. */
+const LOGGABLE_NAMES = new Set([
+  "AuthError",
+  "AuthApiError",
+  "AuthUnknownError",
+  "AuthRetryableFetchError",
+  "AuthSessionMissingError",
+  "AuthInvalidTokenResponseError",
+  "AuthInvalidCredentialsError",
+  "AuthImplicitGrantRedirectError",
+  "AuthPKCEGrantCodeExchangeError",
+  "AuthPKCECodeVerifierMissingError",
+  "AuthRefreshDiscardedError",
+  "AuthInvalidJwtError",
+  "AuthWeakPasswordError",
+  "Error",
+  "TypeError",
+  "RangeError",
+  "SyntaxError",
+  "TimeoutError",
+  "AbortError",
+  "SecurityError",
+  "QuotaExceededError",
+  "InvalidStateError",
+  "NotAllowedError",
+  "NetworkError",
+]);
+
+/** Error codes a log line may carry: the address codes above, the expired-exchange ones, and session ones. */
+const LOGGABLE_CODES = new Set([
+  ...LOGGABLE_UPSTREAM,
+  ...EXCHANGE_EXPIRED,
+  "session_not_found",
+  "session_expired",
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "bad_jwt",
+  "no_authorization",
+  "user_not_found",
+  "unexpected_audience",
+]);
+
+/**
+ * What a log line may say about an error from Supabase Auth or a throw on a sign-in path (Codex sign-in R3): its class
+ * name and code if they are known ones, otherwise a fixed label, and its HTTP status. Never its message, which carries
+ * whatever the upstream answer held.
+ */
+export function authErrorLabel(e: unknown): string {
+  if (typeof e !== "object" || e === null) return "unrecognized error";
+  const o = e as { name?: unknown; code?: unknown; status?: unknown };
+  const parts = [typeof o.name === "string" && LOGGABLE_NAMES.has(o.name) ? o.name : "unrecognized error"];
+  if (typeof o.code === "string") parts.push(`code ${LOGGABLE_CODES.has(o.code) ? o.code : "unrecognized"}`);
+  if (typeof o.status === "number" && Number.isInteger(o.status) && o.status >= 0 && o.status <= 599) parts.push(`status ${o.status}`);
+  return parts.join(", ");
+}
+
 /** The shape auth-js gives a PKCE flow id (auth-js 2.119.2 lib/helpers.ts PKCE_FLOW_ID_PATTERN). */
 const FLOW_ID = /^[a-zA-Z0-9_-]{8,64}$/;
 

@@ -3,6 +3,8 @@
 // that was and never restores the wallet for a different account. Signing out
 // disconnects the wallet too.
 
+import { authErrorLabel } from "./signin-errors";
+
 export const WALLET_OWNER_KEY = "caracal.walletOwner";
 
 /** The parts of window.localStorage used here, so tests can pass a fake. */
@@ -133,10 +135,10 @@ export async function endSupabaseSession(auth: SessionAuth): Promise<Ended> {
   // A revoke that never answers counts as failed, so the fallback still runs.
   const global = await settleWithin(auth.signOut(), SESSION_STEP_TIMEOUT_MS, "revoking the session");
   if (!global.error) return;
-  console.error("could not revoke the session everywhere:", errorText(global.error));
+  console.error("could not revoke the session everywhere:", authErrorLabel(global.error));
   // Each step is bounded, so the caller always hears back instead of waiting forever.
   const local = await settleWithin(auth.signOut({ scope: "local" }), SESSION_STEP_TIMEOUT_MS, "signing out this browser");
-  if (local.error) console.error("could not sign out this browser:", errorText(local.error));
+  if (local.error) console.error("could not sign out this browser:", authErrorLabel(local.error));
   const stored = await settleWithin(
     auth.getSession().then(({ data }) => ({ error: data.session ? new Error("the session is still stored in this browser") : null })),
     SESSION_STEP_TIMEOUT_MS,
@@ -184,10 +186,12 @@ export async function signOutEverywhere(
   // The session ends at once, alongside the (time-bounded) wallet disconnect,
   // so a wallet kit that is slow or stuck never delays or blocks it.
   const [, session] = await Promise.allSettled([disconnectQuietly(kit), endSession()]);
-  if (session.status === "rejected") throw session.reason;
-  const ended = session.value;
-  if (ended && ended.error) {
-    throw new Error(`Sign-out did not finish: ${errorText(ended.error)}`);
+  // The cause is logged by name, code and status only, and the error carries fixed words (Codex sign-in R3): what
+  // Supabase answered is never logged or shown.
+  const failed = session.status === "rejected" ? session.reason : session.value?.error;
+  if (failed) {
+    console.error("sign-out did not finish:", authErrorLabel(failed));
+    throw new Error(SIGN_OUT_FAILED);
   }
 }
 
