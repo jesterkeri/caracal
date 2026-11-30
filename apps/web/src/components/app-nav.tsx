@@ -23,10 +23,12 @@ type Me = { name: string | null; email: string | null };
 
 /** Two letters for the avatar: from the name, else the email. */
 export function initials(me: Me): string {
+  // By whole characters, not UTF-16 units: half of an emoji is a broken character (adversary d17).
+  const chars = (t: string) => Array.from(t);
   const words = (me.name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0]![0]! + words[words.length - 1]![0]!).toUpperCase();
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return (me.email ?? "").slice(0, 2).toUpperCase();
+  if (words.length >= 2) return (chars(words[0]!)[0]! + chars(words[words.length - 1]!)[0]!).toUpperCase();
+  if (words.length === 1) return chars(words[0]!).slice(0, 2).join("").toUpperCase();
+  return chars(me.email ?? "").slice(0, 2).join("").toUpperCase();
 }
 
 /** Who is signed in, for the account chip and avatar. Display only: pages check the sign-in themselves. */

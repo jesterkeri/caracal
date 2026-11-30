@@ -170,7 +170,7 @@ export function SpendingTab(x: SpendingProps) {
                   <span>{subsLine(subs)}</span>
                 </span>
                 <span className="v" role="cell">
-                  −<Both k={s.subsKobo} rate={r.rate} />
+                  −<Both k={s.subsKobo} rate={r.rate} units={subsUnits(subs, r.rate)} />
                 </span>
               </div>
             )}
@@ -181,7 +181,7 @@ export function SpendingTab(x: SpendingProps) {
                   <span>{unitsText(s.goalGapUnits)} USDC still to save this month</span>
                 </span>
                 <span className="v" role="cell">
-                  −<Both k={s.goalGapKobo} rate={r.rate} />
+                  −<Both k={s.goalGapKobo} rate={r.rate} units={s.goalGapUnits} />
                 </span>
               </div>
             )}
@@ -225,12 +225,12 @@ export function SpendingTab(x: SpendingProps) {
     const k = subMonthlyKobo(sb, r?.rate ?? "");
     monthlySubs = k === null || monthlySubs === null ? null : monthlySubs + k;
   }
-  const bigK = (k: bigint | null) =>
+  const bigK = (k: bigint | null, exact: bigint | null = null) =>
     k === null ? (
       <span className="ms-big">Not loaded</span>
     ) : (
       <>
-        <span className="ms-big">{r ? <Amt ngn={<Big naira text={koboText(k)} />} usdc={<Big text={unitsText(koboUnits(k, r.rate) ?? ZERO)} />} /> : <Big naira text={koboText(k)} />}</span>
+        <span className="ms-big">{r ? <Amt ngn={<Big naira text={koboText(k)} />} usdc={<Big text={unitsText(exact ?? koboUnits(k, r.rate) ?? ZERO)} />} /> : <Big naira text={koboText(k)} />}</span>
         <small>a month</small>
       </>
     );
@@ -341,7 +341,7 @@ export function SpendingTab(x: SpendingProps) {
               <span className="ms-faces" aria-hidden="true">
                 {subsSorted.slice(0, 3).map((sb) => (
                   <i key={sb.id} className={`face-${sb.cur}`}>
-                    {sb.name[0]}
+                    {firstChar(sb.name)}
                   </i>
                 ))}
               </span>
@@ -351,7 +351,7 @@ export function SpendingTab(x: SpendingProps) {
             "None yet"
           )
         }
-        amt={bigK(monthlySubs)}
+        amt={bigK(monthlySubs, subsUnits(subs, r?.rate ?? null))}
       >
         {subList}
         <div className="ms-acts">
@@ -375,6 +375,22 @@ export function SpendingTab(x: SpendingProps) {
     </>
   );
 }
+
+/**
+ * What the subscriptions come to each month in USDC, exact for dollar ones (never a cent off from converting kobo back,
+ * adversary d17); naira ones are converted at the rate. Null when there are naira ones and no rate.
+ */
+function subsUnits(subs: Plans["subs"], rate: string | null): bigint | null {
+  const per = (s: Plans["subs"][number]) => monthlyOf(s.amount, s.every === "year" ? 12 : 1);
+  const u = subs.filter((s) => s.cur === "usd").reduce((a, s) => a + per(s), ZERO);
+  const n = subs.filter((s) => s.cur === "ngn").reduce((a, s) => a + per(s), ZERO);
+  if (n === ZERO) return u;
+  const nu = rate ? koboUnits(n, rate) : null;
+  return nu === null ? null : u + nu;
+}
+
+/** The first character of a name, whole: an emoji is two UTF-16 units and half of one is a broken character (adversary d17). */
+const firstChar = (t: string) => Array.from(t)[0] ?? "";
 
 /** "12.00 USDC and ₦4,500.00 a month": what the subscriptions come to each month, in the currency each is paid in. */
 function subsLine(subs: Plans["subs"]): string {
