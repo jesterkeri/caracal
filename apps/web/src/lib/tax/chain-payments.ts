@@ -117,6 +117,12 @@ export type SplitExpectation = {
   wasmHash: string;
   /** Caracal's own earlier split wasm, which records no `created` event: refused with its own reason, not as foreign code. */
   earlierWasmHashes?: readonly string[];
+  /**
+   * Read a split on one of the earlier hashes like the current one (Money's display, adversary d26). The earlier wasm
+   * differs only in recording no `created` event, so its payments read the same and `created` comes back null: the
+   * history is never called whole. The tax estimate leaves this unset and refuses such a split.
+   */
+  readEarlier?: boolean;
 };
 
 const PAGE_LIMIT = 200;
@@ -261,12 +267,13 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
 
   const code = await chain.instance(want.contract);
   if (code.kind === "absent") return { kind: "no-contract" };
-  if (code.kind === "wasm" && code.hash !== want.wasmHash && want.earlierWasmHashes?.includes(code.hash)) {
+  const earlier = code.kind === "wasm" && code.hash !== want.wasmHash && want.earlierWasmHashes?.includes(code.hash) === true;
+  if (earlier && !want.readEarlier) {
     throw new ChainReadError(
       "This wallet's split contract runs an earlier version of Caracal's split code, which does not record when the split was opened, so Caracal cannot prove it has every payment a full-year estimate needs. A split cannot be upgraded in place; an estimate for it needs a payment history service Caracal does not have yet.",
     );
   }
-  if (code.kind !== "wasm" || code.hash !== want.wasmHash) {
+  if (!earlier && (code.kind !== "wasm" || code.hash !== want.wasmHash)) {
     throw new ChainReadError("The split contract at this wallet's address does not run Caracal's split code, so its payments cannot be trusted.");
   }
 

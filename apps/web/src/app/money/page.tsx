@@ -12,7 +12,7 @@ import { goalThisMonth, lagosDayOf, lagosToday, monthKey, payersOf, paysOf, read
 import { shortDay } from "@/lib/money/format";
 import { useLagosToday } from "@/lib/money/use-today";
 import { safeToSpend } from "@/lib/money/math";
-import { EMPTY_PLANS, PLANS_CHANGED, taxBasis, taxWaitText, writePlans, type TaxBasis } from "@/lib/money/plans";
+import { EMPTY_PLANS, PLANS_CHANGED, readPlans, taxBasis, taxWaitText, writePlans, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { browserStore } from "@/lib/auth/wallet-binding";
 import { EarningsTab } from "./earnings-tab";
@@ -95,6 +95,9 @@ export default function MoneyPage() {
               type="button"
               onClick={() => {
                 if (who.kind !== "ready" || !window.confirm("Clear the goals, bills and subscriptions saved in this browser? This cannot be undone.")) return;
+                // Read again at the press: another tab may have saved good plans since this one read the damaged record,
+                // and those are never cleared from here; the page loads again to show them (adversary d26).
+                if (readPlans(browserStore, who.wallet).ok) return window.location.reload();
                 if (!writePlans(browserStore, who.wallet, EMPTY_PLANS)) return toast("This browser did not keep it, so nothing changed.");
                 window.location.reload();
               }}

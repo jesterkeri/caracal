@@ -101,7 +101,9 @@ export default function ProfilePage() {
                         {who.wallet.slice(0, 4)} {who.wallet.slice(4, 8)} … {who.wallet.slice(-4)}
                       </span>
                       <br />
-                      Where clients pay you, on Stellar testnet
+                      {/* Only a deposit into the split contract is split and shown in Money, so this address is not where
+                          to be paid (adversary d26). */}
+                      Your passkey wallet, on Stellar testnet. A payment counts when it goes into your split; USDC sent straight to this address is not split or shown in Money.
                     </>
                   }
                   end={

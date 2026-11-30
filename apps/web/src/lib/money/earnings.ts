@@ -79,7 +79,7 @@ export async function readEarnings(wallet: string, deps: EarningsDeps, networkPa
   const splitContract = splitAddressFor(wallet, networkPassphrase);
   let read;
   try {
-    read = await readSplitPayments(deps.chain, { contract: splitContract, owner: wallet, token: TOKENS.usdc, wasmHash: SPLIT.wasmHash, earlierWasmHashes: SPLIT.earlierWasmHashes });
+    read = await readSplitPayments(deps.chain, { contract: splitContract, owner: wallet, token: TOKENS.usdc, wasmHash: SPLIT.wasmHash, earlierWasmHashes: SPLIT.earlierWasmHashes, readEarlier: true });
   } catch (e) {
     if (e instanceof ChainReadError) return { status: "unavailable", message: e.message };
     throw e;
