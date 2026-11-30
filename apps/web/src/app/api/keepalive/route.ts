@@ -5,8 +5,9 @@
 //
 // The route is public on the internet, so it answers only a request carrying Vercel's cron header,
 // `Authorization: Bearer <CRON_SECRET>`, which Vercel sends when CRON_SECRET is set on the project. With no
-// CRON_SECRET (or one shorter than 16 characters) it refuses every request (fail closed). It logs only fixed text
-// and Supabase's error code, never the secret or a header.
+// CRON_SECRET (or one shorter than 16 characters once trimmed) it refuses every request (fail closed). A run is ok only
+// when the function answered with the database's clock; anything else is a failed run (502). It logs only fixed text
+// and Supabase's error code or HTTP status, never the secret or a header.
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -17,7 +18,9 @@ const QUERY_TIMEOUT_MS = 10_000;
 
 /** Whether this request carries the cron secret. Compares digests, so the time taken says nothing about the secret. */
 function fromCron(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
+  // Trimmed: a header value arrives without surrounding whitespace, so a secret pasted with a trailing space or newline
+  // must be compared the same way (adversary k1).
+  const secret = process.env.CRON_SECRET?.trim();
   if (!secret || secret.length < 16) return false;
   const given = request.headers.get("authorization") ?? "";
   const digest = (s: string) => createHash("sha256").update(s).digest();
@@ -36,9 +39,16 @@ export async function GET(request: Request): Promise<Response> {
     global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(QUERY_TIMEOUT_MS) }) },
   });
   try {
-    const { error } = await supabase.rpc("keepalive");
+    const { data, error, status } = await supabase.rpc("keepalive");
     if (error) {
       console.error("keep-alive: the query failed:", error.code || "no code");
+      return new Response("The keep-alive query failed", { status: 502 });
+    }
+    // supabase-js reports some answers that ran no query as no error (a 404 with an empty body, a body of null, any
+    // JSON from another server at that address), so only the function's own answer counts: a 200 carrying the
+    // database's clock (adversary k1).
+    if (status !== 200 || typeof data !== "string" || Number.isNaN(Date.parse(data))) {
+      console.error("keep-alive: the answer was not the database's clock; status", status);
       return new Response("The keep-alive query failed", { status: 502 });
     }
   } catch (e) {
