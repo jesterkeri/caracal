@@ -68,6 +68,9 @@ type Pay =
   | { kind: "paid"; hash: string | null }
   | { kind: "message"; text: string; checkFirst?: boolean };
 
+/** A read that shows no such invoice: the payer's node may not show one opened moments ago yet, so nothing is claimed. */
+const NOT_FOUND_YET = "Caracal cannot find this invoice on Stellar yet. If it was opened in the last few minutes, check again in a minute; if it still cannot be found, ask the person who sent the link to check it.";
+
 export default function PayClient({ split, invoiceRef }: { split: string; invoiceRef: string }) {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [wallet, setWallet] = useState<string | null>(null);
@@ -294,7 +297,15 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
       {view.kind === "not-caracal" && (
         <p className="msg msg-bad">This link does not point to a Caracal invoice contract, so Caracal will not take a payment for it. Nothing was sent.</p>
       )}
-      {view.kind === "unknown-invoice" && <p className="msg msg-bad">This invoice does not exist on Stellar. Ask the person who sent the link to check it.</p>}
+      {view.kind === "unknown-invoice" && (
+        // Not "does not exist": this read's node can be a ledger behind the one that just opened it (adversary i36).
+        <div className="msg msg-unsure flex flex-col gap-2">
+          <p>{NOT_FOUND_YET}</p>
+          <button className="link self-start" onClick={() => window.location.reload()}>
+            Check again
+          </button>
+        </div>
+      )}
       {view.kind === "invoice" && (
         <>
           <div className="card card-hero">
