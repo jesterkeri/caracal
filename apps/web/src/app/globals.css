@@ -390,7 +390,28 @@ body {
   /* /wallet's Disconnect would out-weigh the dock's Next during setup: a small muted link there. */
   html:has(.setup-foot) .wallet-disconnect { min-height: 0; width: auto; align-self: flex-start; padding: 0; background: none; box-shadow: none; font-size: 0.875rem; font-weight: 500; color: var(--c-muted); text-decoration: underline; text-underline-offset: 3px; }
   html:has(.setup-foot) body { padding-bottom: 7rem; }
+  /* on a phone the list of steps and the word Back are for screen readers only */
+  .setup-steps, .setup-sr, .setup-back-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Laptop: the hero is a full-height panel beside the menu that also lists the steps; the page sits to its right under
+     its own heading; the dock is a glass bar along the bottom, Back and the way on lined up with the page's edges. */
   @media (min-width: 1024px) {
-    .setup-foot { left: calc(50% + 132px); }
+    html:has(.setup-foot) { --setup-panel: min(22rem, 28vw); }
+    html:has(.setup-foot) body { padding-left: calc(264px + var(--setup-panel) + 1rem); padding-bottom: 6rem; }
+    html:has(.setup-foot) main.page { max-width: 36rem; padding-top: 3.5rem; }
+    html:has(.setup-foot) main.page > h1.h1 { display: block; }
+    .setup-hero { position: fixed; z-index: 20; top: 1rem; bottom: 1rem; left: 264px; width: var(--setup-panel); gap: 0.75rem; padding: 2rem 1.75rem; }
+    .setup-title { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
+    .setup-line { font-size: 1rem; }
+    .setup-steps { position: static; display: grid; width: auto; height: auto; margin: auto 0 0; gap: 0.25rem; overflow: visible; clip-path: none; white-space: normal;
+      padding-top: 1.25rem; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16); }
+    .setup-steps li { display: flex; align-items: center; gap: 0.75rem; min-height: 46px; padding: 0 0.75rem; border-radius: 14px; font-size: 0.9375rem; color: rgb(255 255 255 / 0.72); }
+    .setup-steps li[aria-current="step"] { background: rgb(255 255 255 / 0.12); color: #fff; font-weight: 600; }
+    .setup-mark { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.4); }
+    .setup-steps li.now .setup-mark, .setup-steps li.done .setup-mark { background: #fff; color: var(--c-green); box-shadow: none; }
+    .setup-foot { left: calc(264px + var(--setup-panel) + 1rem); right: 0; bottom: 0; width: auto; transform: none; border-radius: 0;
+      padding: 0.875rem max(1.5rem, calc((100vw - 264px - var(--setup-panel) - 1rem - 36rem) / 2 + 1rem));
+      box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c-text) 10%, transparent); }
+    .setup-back { display: flex; width: auto; align-items: center; gap: 0.5rem; padding: 0 1.25rem 0 1rem; font-weight: 600; }
+    .setup-back-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
   }
 }

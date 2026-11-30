@@ -35,8 +35,9 @@ const noSubscribe = () => () => {};
  * UI doesn't mentally direct the person to the next flow"; Next at the bottom right; then "use a more modern interface
  * that follows Caracal's design"). Top: the green hero card (as Home's) with the step's progress, its icon, a title that
  * turns into what the step left done, and one line on what to do here or what comes next; it stands in for the page's
- * own heading. Bottom: a floating dock like the tab bar, round Back on the left, the way on at the right: Next greyed
- * until the step is done, then live. The list of steps stays for screen readers.
+ * own heading. Bottom: a floating glass dock like the tab bar, round Back on the left, the way on at the right: Next
+ * greyed until the step is done, then live. On a laptop (Joshua: the first cut looked like the phone there) the hero is a
+ * full-height panel beside the menu that also lists the three steps, and the dock is a bar along the bottom.
  */
 export function SetupBar({ step, done }: { step: SetupStep; done: boolean }) {
   return useSetupMode() ? <Bar step={step} done={done} /> : null;
@@ -89,25 +90,26 @@ function Bar({ step, done }: { step: SetupStep; done: boolean }) {
         <p className="setup-line" aria-live="polite">
           {done ? DONE_TEXT[step] : TODO_TEXT[step]}
         </p>
+        {/* For screen readers on a phone; on a laptop the hero is a side panel and shows the steps. */}
+        <ol className="setup-steps">
+          {SETUP_STEPS.map((s, i) => {
+            const n = i + 1;
+            const state = n < step ? "before" : n === step ? (done ? "done" : "now") : "after";
+            return (
+              <li key={s.href} className={state} aria-current={n === step ? "step" : undefined}>
+                <span className="setup-mark">{state === "done" ? "✓" : n}</span>
+                {s.title}
+                {state === "done" ? <span className="setup-sr"> (done)</span> : null}
+              </li>
+            );
+          })}
+        </ol>
       </section>
-      <ol className="sr-only">
-        {SETUP_STEPS.map((s, i) => {
-          const n = i + 1;
-          const state = n < step ? "before" : n === step ? (done ? "done" : "now") : "after";
-          return (
-            <li key={s.href} aria-current={n === step ? "step" : undefined}>
-              {state === "done" ? "✓" : `${n}. `}
-              {s.title}
-              {state === "done" ? " (done)" : ""}
-            </li>
-          );
-        })}
-      </ol>
       {/* Floats at the bottom of the screen (globals.css); inside the nav, as it is this nav's way back and on. */}
       <div className="setup-foot">
         <a className="setup-back" href={back}>
           <Icon id="i-back" className="ic-sm" />
-          <span className="sr-only">Back</span>
+          <span className="setup-back-label">Back</span>
         </a>
         {done ? (
           <a className="btn btn-green setup-next" href={next}>
