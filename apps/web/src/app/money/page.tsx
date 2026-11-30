@@ -179,6 +179,7 @@ export default function MoneyPage() {
             plans={p}
             goalPotUnits={pots.goal}
             goalThisMonthUnits={goalMonth}
+            monthReadFrom={!outcome.complete && outcome.coverage.from.slice(0, 10) > `${today.slice(0, 7)}-01` ? outcome.coverage.from.slice(0, 10) : null}
             taxBps={config.taxBps}
             goalBps={config.goalBps}
             pays={pays}

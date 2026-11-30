@@ -49,7 +49,7 @@ function sheetNeed(thisMonth: number): string {
 
 /** What the Savings tab says the same goal costs a month. */
 function savingsNeed(thisMonth: number): string {
-  const tree = SavingsTab({ today: TODAY, rate: null, plans, goalPotUnits: usdc(40), goalThisMonthUnits: usdc(thisMonth), taxBps: 1000, goalBps: 1000, pays: [], onGoal: () => {}, onMove: () => {}, onPickGoal: () => {} });
+  const tree = SavingsTab({ today: TODAY, rate: null, plans, goalPotUnits: usdc(40), goalThisMonthUnits: usdc(thisMonth), monthReadFrom: null, taxBps: 1000, goalBps: 1000, pays: [], onGoal: () => {}, onMove: () => {}, onPickGoal: () => {} });
   const stat = find(tree, (e) => e.props.className === "mo-stat" && text(e).includes("a month until"))!;
   return text(stat);
 }

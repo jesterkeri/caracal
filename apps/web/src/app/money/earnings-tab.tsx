@@ -164,8 +164,16 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const ch = nowT - prevT;
   const pct = prevT > ZERO ? Number((ch * BigInt(100)) / prevT) : 0;
   // Said from the amounts, not the rounded percent: a first payment after an empty month is not "the same" (adversary d1).
-  const monthChange =
-    prevT === ZERO
+  // Last month, and the year's average, are only stated when Caracal could read them whole (adversary d12): older
+  // payments are past the RPC's window, and a month it cannot see is not "nothing".
+  const readFrom = x.coverageFrom.slice(0, 10);
+  const prevKnown = x.complete || readFrom <= `${prevK}-01`;
+  const yearKnown = x.complete || readFrom <= `${year}-01-01`;
+  const monthChange = !prevKnown
+    ? nowT === ZERO
+      ? `nothing since ${shortDay(readFrom)}`
+      : `${unitsText(nowT)} USDC since ${shortDay(readFrom)}`
+    : prevT === ZERO
       ? nowT === ZERO
         ? "nothing yet"
         : `up from nothing in ${monthName((Number(x.today.slice(5, 7)) + 10) % 12)}`
@@ -252,8 +260,17 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         sub={lead}
         amt={
           <>
-            <span className={`ms-big ${ch < ZERO ? "mo-neg" : ""}`}>{`${ch < ZERO ? "−" : "+"}${unitsText(ch < ZERO ? -ch : ch)}`}</span>
-            <small>USDC vs {monthName(PREV).slice(0, 3)}</small>
+            {prevKnown ? (
+              <>
+                <span className={`ms-big ${ch < ZERO ? "mo-neg" : ""}`}>{`${ch < ZERO ? "−" : "+"}${unitsText(ch < ZERO ? -ch : ch)}`}</span>
+                <small>USDC vs {monthName(PREV).slice(0, 3)}</small>
+              </>
+            ) : (
+              <>
+                <span className="ms-big">{unitsText(nowT)}</span>
+                <small>USDC since {shortDay(readFrom)}</small>
+              </>
+            )}
           </>
         }
       >
@@ -265,15 +282,17 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
                 <span className="mo-lt">
                   <b className="addr">{d.p.from}</b>
                   <span>
-                    {monthName(PREV).slice(0, 3)} {unitsText(d.a)}, {monthName(NOW).slice(0, 3)} {unitsText(d.b)}
+                    {prevKnown ? `${monthName(PREV).slice(0, 3)} ${unitsText(d.a)}, ` : ""}
+                    {monthName(NOW).slice(0, 3)} {unitsText(d.b)}
                   </span>
                 </span>
                 <span className="mo-end">
-                  <b className="num">{signed(d.d)}</b>
+                  <b className="num">{prevKnown ? signed(d.d) : unitsText(d.b)}</b>
                 </span>
               </div>
             </li>
           ))}
+{yearKnown && (
           <li>
             <div className="mo-li">
               <span className="mo-lic">
@@ -291,6 +310,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
               </span>
             </div>
           </li>
+          )}
         </ul>
         <p className="mo-note">
           {x.payers.some((p) => p.kind === "prize" && (p.byMonth.get(prevK) ?? ZERO) > ZERO) ? "" : "No prize or bounty in either month. "}Prizes and bounties are one-off, so a month with one looks higher than usual.

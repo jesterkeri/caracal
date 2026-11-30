@@ -24,6 +24,8 @@ export type SavingsProps = {
   plans: Plans;
   goalPotUnits: bigint;
   goalThisMonthUnits: bigint;
+  /** The day this month's payments can be read from when that is after the month began (older ones are past the RPC's window), else null (adversary d12). */
+  monthReadFrom: string | null;
   taxBps: number;
   goalBps: number;
   pays: Pay[];
@@ -46,6 +48,9 @@ export function SavingsTab(x: SavingsProps) {
   const quota = gm?.quota ?? ZERO;
   const month = gm?.saved ?? ZERO;
   const short = gm?.short ?? ZERO;
+  // With this month's earlier payments past what Caracal can read, it says what it saw since then, and "up to" what is left.
+  const savedWord = x.monthReadFrom ? `saved since ${shortDay(x.monthReadFrom)}` : "saved this month";
+  const upTo = x.monthReadFrom ? "up to " : "";
   const r = x.rate;
   const both = (units: bigint, after: string, afterU: string) =>
     r ? (
@@ -196,24 +201,25 @@ export function SavingsTab(x: SavingsProps) {
                   </b>
                   {short > ZERO ? (
                     <>
-                      saved this month, <N kobo={kobo(short, r)} /> to go
+                      {savedWord}, {upTo}
+                      <N kobo={kobo(short, r)} /> to go
                     </>
                   ) : (
-                    "saved this month, on track"
+                    `${savedWord}, on track`
                   )}
                 </>
               }
               usdc={
                 <>
                   <b className="num">{unitsText(month)}</b>
-                  {short > ZERO ? `USDC saved this month, ${unitsText(short)} USDC to go` : "USDC saved this month, on track"}
+                  {short > ZERO ? `USDC ${savedWord}, ${upTo}${unitsText(short)} USDC to go` : `USDC ${savedWord}, on track`}
                 </>
               }
             />
           ) : (
             <>
               <b className="num">{unitsText(month)}</b>
-              {short > ZERO ? `USDC saved this month, ${unitsText(short)} USDC to go` : "USDC saved this month, on track"}
+              {short > ZERO ? `USDC ${savedWord}, ${upTo}${unitsText(short)} USDC to go` : `USDC ${savedWord}, on track`}
             </>
           )}
         </span>

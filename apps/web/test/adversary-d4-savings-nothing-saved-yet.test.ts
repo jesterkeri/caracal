@@ -33,7 +33,7 @@ const payment: EarningPayment = {
 
 const words = (list: EarningPayment[], goalPot: bigint) =>
   text(
-    SavingsTab({ today: TODAY, rate: "1500.00", plans, goalPotUnits: goalPot, goalThisMonthUnits: BigInt(0), taxBps: 1000, goalBps: 2000, pays: paysOf(list), onGoal: () => {}, onMove: () => {}, onPickGoal: () => {} }),
+    SavingsTab({ today: TODAY, rate: "1500.00", plans, goalPotUnits: goalPot, goalThisMonthUnits: BigInt(0), monthReadFrom: null, taxBps: 1000, goalBps: 2000, pays: paysOf(list), onGoal: () => {}, onMove: () => {}, onPickGoal: () => {} }),
   );
 
 describe("adversary d4: the Savings tab does not say nothing is saved while the Goal pot holds money", () => {

@@ -145,8 +145,16 @@ export default function HomePage() {
             <span className="mo-sub num">
               at <N kobo={unitsToKobo(UNITS_PER_USDC, r) ?? ZERO} />, CBN {shortDay(rate!.day)}
             </span>
-            {empty || !forWhat ? (
-              <p className="mo-sub">{empty ? (never ? "Nothing has arrived in your split yet. Your first payment starts your pots." : "Your pots are empty right now.") : "Nothing is set aside: add your bills, subscriptions and goals in Money and Safe to spend holds them back."}</p>
+            {empty || !forWhat || kept === ZERO ? (
+              <p className="mo-sub">
+                {empty
+                  ? never
+                    ? "Nothing has arrived in your split yet. Your first payment starts your pots."
+                    : "Your pots are empty right now."
+                  : !forWhat
+                    ? "Nothing is set aside: add your bills, subscriptions and goals in Money and Safe to spend holds them back."
+                    : `Your Spend pot is empty, so nothing is set aside for ${forWhat} yet.`}
+              </p>
             ) : (
               <span className="mo-row">
                 <span className="mo-stat">
@@ -245,7 +253,7 @@ export default function HomePage() {
           <span className="chip">Last 6 months</span>
         </span>
         {pays.length === 0 ? (
-          <p className="small muted">No money in yet. Each payment you receive builds up here month by month.</p>
+          <p className="small muted">{outcome.complete ? "No money in yet. Each payment you receive builds up here month by month." : `No payments since ${shortDay(outcome.coverage.from.slice(0, 10))}. Caracal cannot read older ones yet.`}</p>
         ) : (
           <>
             <div className="mo-bars" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${unitsText(m.units)}`).join(", ")}`}>
@@ -286,7 +294,7 @@ export default function HomePage() {
           )}
         </div>
         {latest.length === 0 ? (
-          <p className="small muted">No payments yet. Payments into your split show here as they arrive.</p>
+          <p className="small muted">{outcome.complete ? "No payments yet. Payments into your split show here as they arrive." : `No payments since ${shortDay(outcome.coverage.from.slice(0, 10))}. Caracal cannot read older ones yet.`}</p>
         ) : (
           <ul className="list">
             {latest.map((x) => (

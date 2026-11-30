@@ -21,7 +21,7 @@ vi.mock("react", async (orig) => {
 
 /** The split editor as Savings draws it, for a stored split of `taxBps` and `goalBps`. */
 function editor(taxBps: number, goalBps: number) {
-  const tab = SavingsTab({ today: "2026-11-29", rate: null, plans: EMPTY_PLANS, goalPotUnits: BigInt(0), goalThisMonthUnits: BigInt(0), taxBps, goalBps, pays: [], onGoal: () => {}, onMove: () => {}, onPickGoal: () => {} });
+  const tab = SavingsTab({ today: "2026-11-29", rate: null, plans: EMPTY_PLANS, goalPotUnits: BigInt(0), goalThisMonthUnits: BigInt(0), monthReadFrom: null, taxBps, goalBps, pays: [], onGoal: () => {}, onMove: () => {}, onPickGoal: () => {} });
   const el = componentNamed(tab, "SplitEditor")!;
   const render = mount(el.type as (p: unknown) => unknown, el.props);
   return { render };
