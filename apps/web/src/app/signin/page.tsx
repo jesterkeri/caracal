@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import CaracalMark from "@/components/caracal-mark";
 import { followAccount, readSignInState, type SignInState } from "@/lib/auth/account";
 import { logSafe } from "@/lib/auth/log-safe";
-import { SIGNIN_ERRORS, signinErrorMessage, upstreamErrorCode } from "@/lib/auth/signin-errors";
+import { SIGNIN_ERRORS, signinErrorMessage, upstreamErrorCode, type SigninErrorCode } from "@/lib/auth/signin-errors";
 import { SIGN_OUT_FAILED, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
@@ -18,6 +18,8 @@ let signingOutHere = false;
 // A sign-out that failed leaves the session as it was, so the check's result
 // still applies.
 let signOutsHere = 0;
+/** Supabase's error from the address fragment, kept briefly for an effect run again at once (see the effect). */
+let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null = null;
 
 export default function SignIn() {
   const configured = supabaseEnvOrNull() !== null;
@@ -30,15 +32,20 @@ export default function SignIn() {
     // Only fixed messages are shown; the URL carries a code, never wording.
     let code = new URLSearchParams(window.location.search).get("error");
     // When Supabase cannot match a sign-in to this browser (a retried or reused tab), it puts its error after "#",
-    // which the server never sees, so the callback can only say "not started". The fragment's error code, read here,
-    // names the real cause. Only its error fields are read (never a token), and it is cleared from the address.
-    if (code === "not_started" && window.location.hash.length > 1) {
-      const fromHash = upstreamErrorCode(new URLSearchParams(window.location.hash.slice(1)));
-      if (fromHash) {
-        console.error("sign-in error from Supabase (in the address fragment):", logSafe(new URLSearchParams(window.location.hash.slice(1)).get("error_code")));
-        code = fromHash;
+    // which the server never sees: the callback can then only say "not started", and the site root sends no code at all.
+    // The fragment's error code, read here, names the real cause. Only its error fields are read (never a token), and the
+    // fragment is cleared from the address. What it said is kept for a few seconds, so an effect run again at once (React
+    // StrictMode in development) still shows it after the address was cleared (adversary s1).
+    if (code === null || code === "not_started") {
+      const rawHash = window.location.hash ?? "";
+      if (rawHash.length > 1) {
+        const hash = new URLSearchParams(rawHash.slice(1));
+        const fromHash = upstreamErrorCode(hash);
+        if (fromHash) console.error("sign-in error from Supabase (in the address fragment):", logSafe(hash.get("error_code")));
+        fragmentCause = fromHash ? { code: fromHash, search: window.location.search, at: Date.now() } : null;
+        history.replaceState(null, "", window.location.pathname + window.location.search);
       }
-      history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (fragmentCause && fragmentCause.search === window.location.search && Date.now() - fragmentCause.at < 5_000) code = fragmentCause.code;
     }
     const auth = supabaseBrowser().auth;
     let unfollow: (() => void) | undefined;
@@ -49,8 +56,10 @@ export default function SignIn() {
     readSignInState(auth)
       .then((now) => {
         if (gone) return;
-        // An error already shown (a sign-out that failed meanwhile) is kept.
-        setError((shown) => shown ?? signinErrorMessage(code));
+        // An error already shown (a sign-out that failed meanwhile) is kept. A failed sign-in from the address is told
+        // only to someone signed out, who sees Continue with Google: a person signed in already (an old attempt came
+        // back) is not told to press a button the page does not show (adversary s1).
+        if (now.kind === "signed-out") setError((shown) => shown ?? signinErrorMessage(code));
         if (signOutsHere !== signOutsAtStart) return;
         setSignIn(now);
         // A sign-in or sign-out in another tab: show the page for the new state.
