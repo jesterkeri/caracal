@@ -13,22 +13,25 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
 
-/** How long the query may take before the run is reported as failed. */
-const QUERY_TIMEOUT_MS = 10_000;
+/** How long the query may take before the run is reported as failed: under a 10 s function limit, so the route answers. */
+const QUERY_TIMEOUT_MS = 8_000;
 
 /** Whether this request carries the cron secret. Compares digests, so the time taken says nothing about the secret. */
 function fromCron(request: Request): boolean {
   // Read first, so the route is plainly per request (never prerendered), whatever the secret's state.
   const given = request.headers.get("authorization") ?? "";
   const secret = process.env.CRON_SECRET ?? "";
-  if (secret.trim().length < 16) return false;
+  if (headerTrim(secret).length < 16) return false;
   // A header value arrives with only its two ends trimmed, so the expected header is trimmed the same way: a secret
-  // pasted with a trailing space or newline still matches (adversary k1), and one with a leading space keeps it inside
-  // the value, after "Bearer " (adversary k2).
-  const expected = `Bearer ${secret}`.trim();
+  // pasted with a trailing space or newline still matches (adversary k1), one with a leading space keeps it inside the
+  // value, after "Bearer " (adversary k2), and other spaces such as U+00A0 are part of the value (adversary k3).
+  const expected = headerTrim(`Bearer ${secret}`);
   const digest = (s: string) => createHash("sha256").update(s).digest();
   return timingSafeEqual(digest(given), digest(expected));
 }
+
+/** Trims what an HTTP header value loses at its ends (space, tab, CR, LF), and nothing else, unlike String.trim. */
+const headerTrim = (s: string) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
 
 /** The database's clock as PostgREST returns a timestamptz: an ISO date and time, which Date can read. */
 const CLOCK = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}(:?\d{2})?|Z)$/;
