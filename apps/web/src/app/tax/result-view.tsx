@@ -3,6 +3,7 @@
 // Shows what /tax/estimate answered. Every naira figure here is the engine's,
 // shown with its rule and source; a refusal shows its reasons and no numbers.
 
+import { Ic } from "@/components/design/parts";
 import { explorerLink } from "@/lib/stellar/config";
 import type { Estimate } from "@caracal/tax";
 import type { Context, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline";
@@ -32,13 +33,29 @@ export function pct(rate: string): string {
 const naira = (s: string) => `N${group(s)}`;
 const time = (iso: string) => iso.replace("T", " ").replace("Z", " UTC");
 
+/** A card of the design's stack (.ms-card): a shape, its title, and the content open beneath (the page reads it all at once). */
+function Card({ tone, shape, icon, title, children }: { tone: string; shape: string; icon: string; title: string; children: React.ReactNode }) {
+  return (
+    <section className={`ms-card ${tone}`} data-open="true">
+      <div className="ms-head">
+        <span className={`ms-ic ${shape}`} aria-hidden="true">
+          <Ic id={icon} />
+        </span>
+        <h2 className="lt">{title}</h2>
+      </div>
+      <div className="ms-body">
+        <div className="tx-card-in">{children}</div>
+      </div>
+    </section>
+  );
+}
+
 /** What was read. Under a refusal (`estimated` false) it claims no coverage: no estimate was made (adversary t18). */
 function Coverage({ c, estimated }: { c: Context; estimated: boolean }) {
   if (!estimated) {
     return (
-      <section className="card text-sm leading-relaxed">
-        <h2 className="h2">What this is based on</h2>
-        <p>
+      <Card tone="ms-bills" shape="shp-cookie" icon="i-cal" title="What this is based on">
+        <p className="tx-p">
           Payments into your split contract{" "}
           <a className="link addr" href={explorerLink("contract", c.splitContract)}>
             {c.splitContract}
@@ -46,191 +63,279 @@ function Coverage({ c, estimated }: { c: Context; estimated: boolean }) {
           , read from Stellar testnet, from {time(c.coverage.from)} (ledger {c.coverage.fromLedger}) through ledger {c.coverage.toLedger}, which closed at {time(c.coverage.to)}. The
           public Stellar RPC keeps only a short window of history, so nothing earlier could be read. No estimate was made from these payments, for the reasons above.
         </p>
-        <p>
+        <p className="tx-p">
           Payments found in that window: {c.paymentsInWindow}, of which {c.paymentsInTaxYear} fall in {c.taxYear} (Nigeria time). Checked {time(c.asOf)}.
         </p>
-      </section>
+      </Card>
     );
   }
   return (
-    <section className="card text-sm leading-relaxed">
-      <h2 className="h2">What this is based on</h2>
-      <p>
+    <Card tone="ms-bills" shape="shp-cookie" icon="i-cal" title="What this is based on">
+      <p className="tx-p">
         Payments into your split contract{" "}
         <a className="link addr" href={explorerLink("contract", c.splitContract)}>
           {c.splitContract}
         </a>
         , read from Stellar testnet.
       </p>
-      <p>
+      <p className="tx-p">
         Covers payments your split contract recorded through ledger {c.coverage.toLedger}, which closed at {time(c.coverage.to)}. A payment recorded after that ledger is not in this
         estimate. Caracal checked that no new event arrived in the contract between reading its payments and fixing that ledger.
       </p>
-      <p>
+      <p className="tx-p">
         History checked from {time(c.coverage.from)} (ledger {c.coverage.fromLedger}). The public Stellar RPC keeps only a short window of history, so nothing earlier could be read. An
         estimate is made only when this window covers {c.taxYear} from its start, or from the day your split contract was created (its creation record is in the window), so no
         payment recorded up to that ledger is missing.
       </p>
-      <p>
+      <p className="tx-p">
         Payments found in that window: {c.paymentsInWindow}, of which {c.paymentsInTaxYear} fall in {c.taxYear} (Nigeria time). Computed {time(c.asOf)}.
       </p>
-    </section>
+    </Card>
+  );
+}
+function Money({ e }: { e: Estimate }) {
+  return (
+    <>
+      <section className="iv-hero-wrap" aria-label="Your estimate">
+        <div className="iv-hero mo-hero tax">
+          <h2 className="iv-k">Your {e.taxYear} estimate</h2>
+          <p className="iv-big num tx-big">{naira(e.totalTaxNgn)}</p>
+          <p className="iv-sub">
+            Estimated tax on {naira(e.taxableIncomeNgn)} taxable income ({naira(e.grossIncomeNgn)} income). Effective rate {pct(e.effectiveRate)}. {NOT_ADVICE}
+          </p>
+        </div>
+      </section>
+
+      <section className="mo-sec mo-fold" data-open="true">
+        <div className="mo-sec-h">
+          <h2>How the tax is worked out</h2>
+        </div>
+        <div className="mo-rcpt num">
+          {e.reliefs.map((r) => (
+            <div key={r.ruleId} className="rr">
+              <span className="lt">
+                <b>
+                  Relief, {r.label}: {naira(r.amountNgn)} (rule {r.ruleId})
+                </b>
+              </span>
+            </div>
+          ))}
+          {e.reliefs.length === 0 && (
+            <div className="rr">
+              <span className="lt">
+                <b>No reliefs applied.</b>
+              </span>
+            </div>
+          )}
+          {e.bands.map((b) => (
+            <div key={b.ruleId} className="rr">
+              <span className="lt">
+                <b>
+                  {naira(b.from)} to {b.to === null ? "no limit" : naira(b.to)} at {pct(b.rate)}: {naira(b.taxableInBand)} taxed, {naira(b.taxInBand)} tax (rule {b.ruleId})
+                </b>
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+    </>
   );
 }
 
-function Money({ e, excluded }: { e: Estimate; excluded: PaymentRow[] }) {
+function IncomeCard({ e, excluded }: { e: Estimate; excluded: PaymentRow[] }) {
   return (
-    <div className="flex flex-col gap-5 text-sm">
-      <section className="card card-hero gap-2 bg-none bg-[var(--c-brown)]">
-        <h2 className="h3 opacity-80">Your {e.taxYear} estimate</h2>
-        <p className="money-xl num break-words">{naira(e.totalTaxNgn)}</p>
-        <p className="opacity-90 leading-relaxed">
-          Estimated tax on {naira(e.taxableIncomeNgn)} taxable income ({naira(e.grossIncomeNgn)} income). Effective rate {pct(e.effectiveRate)}. {NOT_ADVICE}
-        </p>
-      </section>
-
-      <section className="list">
-        <h2 className="h2 mb-1">Income, payment by payment</h2>
-        {/* Payments the person answered "not income" were found: never say none were (adversary t20). */}
-        {e.incomeLines.length === 0 &&
-          (excluded.length > 0 ? (
-            <p>None of your {e.taxYear} payments is counted as income: you answered that each one is not income (listed below).</p>
-          ) : (
-            <p>No income payments in {e.taxYear} were found in the history window.</p>
-          ))}
-        {e.incomeLines.map((l) => (
-          <div key={l.entryId} className="item kv gap-0 py-1.5">
-            <p className="kv-row num text-base">
-              {group(l.amount)} {l.asset} = <strong>{naira(l.ngnValue)}</strong>
-            </p>
-            <p className="kv-row muted text-sm">
-              Rate: {group(l.ngnPerUnit)} naira per US dollar ({l.ratePair}), {l.rateProvider}, dated {l.rateDate}.{" "}
-              <a className="link shrink-0" href={l.rateSourceUrl}>
-                Rate source
-              </a>
-            </p>
-            <p className="kv-row block muted text-sm">
-              <a className="link" href={explorerLink("tx", l.txHash)}>
-                Transaction
-              </a>
-              . Rule {l.ruleId}. Valuation basis: {l.valuationBasis}. Notes: {l.assumptionIds.join(", ") || "none"}.
-            </p>
-          </div>
-        ))}
-        {excluded.length > 0 && (
-          <div className="item card-sunken shadow-none">
-            <p className="font-medium">Left out by your own answer (you said these are not income; Caracal did not check this on chain):</p>
-            {excluded.map((p) => (
-              <p key={p.id} className="kv-row num text-sm">
-                {p.date}: {group(p.amount)} {p.asset} from <span className="addr">{p.from}</span>, invoice reference {p.invoiceRef || "none"}
-              </p>
+        <Card tone="ms-subs" shape="shp-clover" icon="i-chart" title="Income, payment by payment">
+          {/* Payments the person answered "not income" were found: never say none were (adversary t20). */}
+          {e.incomeLines.length === 0 &&
+            (excluded.length > 0 ? (
+              <p className="tx-p">None of your {e.taxYear} payments is counted as income: you answered that each one is not income (listed below).</p>
+            ) : (
+              <p className="tx-p">No income payments in {e.taxYear} were found in the history window.</p>
             ))}
-          </div>
-        )}
-        {e.declaredIncomeLines.map((l, i) => (
-          <div key={i} className="item card-sunken shadow-none">
-            <p className="num">
-              {l.label}: <strong>{naira(l.amountNgn)}</strong> ({l.source}, not checked on chain)
-            </p>
-          </div>
-        ))}
-      </section>
+          <ul className="list">
+            {e.incomeLines.map((l) => (
+              <li key={l.entryId}>
+                <div className="li mo-li tx-wrap">
+                  <div className="lt">
+                    <p className="num tx-h">
+                      {group(l.amount)} {l.asset} = <strong>{naira(l.ngnValue)}</strong>
+                    </p>
+                    <p className="tx-s">
+                      Rate: {group(l.ngnPerUnit)} naira per US dollar ({l.ratePair}), {l.rateProvider}, dated {l.rateDate}.{" "}
+                      <a className="link shrink-0" href={l.rateSourceUrl}>
+                        Rate source
+                      </a>
+                    </p>
+                    <p className="tx-s">
+                      <a className="link" href={explorerLink("tx", l.txHash)}>
+                        Transaction
+                      </a>
+                      . Rule {l.ruleId}. Valuation basis: {l.valuationBasis}. Notes: {l.assumptionIds.join(", ") || "none"}.
+                    </p>
+                  </div>
+                </div>
+              </li>
+            ))}
+            {excluded.length > 0 && (
+              <li>
+                <div className="li mo-li tx-wrap">
+                  <div className="lt">
+                    <p className="tx-h">Left out by your own answer (you said these are not income; Caracal did not check this on chain):</p>
+                    {excluded.map((p) => (
+                      <p key={p.id} className="num tx-s">
+                        {p.date}: {group(p.amount)} {p.asset} from <span className="addr">{p.from}</span>, invoice reference {p.invoiceRef || "none"}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </li>
+            )}
+            {e.declaredIncomeLines.map((l, i) => (
+              <li key={i}>
+                <div className="li mo-li tx-wrap">
+                  <div className="lt">
+                    <p className="num tx-h">
+                      {l.label}: <strong>{naira(l.amountNgn)}</strong> ({l.source}, not checked on chain)
+                    </p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+  );
+}
 
-      <section className="card kv gap-0">
-        <h2 className="h2 mb-1">How the tax is worked out</h2>
-        {e.reliefs.map((r) => (
-          <p key={r.ruleId} className="kv-row num text-sm">
-            Relief, {r.label}: {naira(r.amountNgn)} (rule {r.ruleId})
-          </p>
+function NotesCard({ e }: { e: Estimate }) {
+  return (
+    <Card tone="ms-subs" shape="shp-flower" icon="i-info" title="Notes and assumptions">
+      <ul className="list">
+        {e.informational.map((n) => (
+          <li key={n.id}>
+            <div className="li mo-li tx-wrap">
+              <div className="lt">
+                <p className="tx-s">
+                  {n.message} <span className="muted font-mono text-xs">({n.id})</span>
+                </p>
+              </div>
+            </div>
+          </li>
         ))}
-        {e.reliefs.length === 0 && <p>No reliefs applied.</p>}
-        {e.bands.map((b) => (
-          <p key={b.ruleId} className="kv-row num text-sm">
-            {naira(b.from)} to {b.to === null ? "no limit" : naira(b.to)} at {pct(b.rate)}: {naira(b.taxableInBand)} taxed, {naira(b.taxInBand)} tax (rule {b.ruleId})
-          </p>
+      </ul>
+    </Card>
+  );
+}
+
+function SourcesCard({ e }: { e: Estimate }) {
+  return (
+    <Card tone="ms-outs" shape="shp-sunny" icon="i-book" title="Sources">
+      <ul className="list">
+        {e.sources.map((s) => (
+          <li key={s.ruleId}>
+            <div className="li mo-li tx-wrap">
+              <div className="lt">
+                <p className="tx-s">
+                  {s.ruleId}: {s.citation}.{" "}
+                  <a className="link break-all" href={s.url}>
+                    {s.url}
+                  </a>{" "}
+                  (confidence: {s.confidence})
+                </p>
+              </div>
+            </div>
+          </li>
         ))}
-      </section>
-
-      <section className="card">
-        <h2 className="h2">Notes and assumptions</h2>
-        <ul className="flex list-disc flex-col gap-2 pl-5 leading-relaxed">
-          {e.informational.map((n) => (
-            <li key={n.id}>
-              {n.message} <span className="muted font-mono text-xs">({n.id})</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="card">
-        <h2 className="h2">Sources</h2>
-        <ul className="flex list-disc flex-col gap-2 pl-5 leading-relaxed">
-          {e.sources.map((s) => (
-            <li key={s.ruleId}>
-              {s.ruleId}: {s.citation}.{" "}
-              <a className="link break-all" href={s.url}>
-                {s.url}
-              </a>{" "}
-              (confidence: {s.confidence})
-            </li>
-          ))}
-        </ul>
-        <p className="notice">
-          Most of these figures come from secondary sources (summaries by accounting and law firms), not the gazetted law. Check them before relying on them.
-        </p>
-      </section>
-    </div>
+      </ul>
+      <p className="mo-note">
+        Most of these figures come from secondary sources (summaries by accounting and law firms), not the gazetted law. Check them before relying on them.
+      </p>
+    </Card>
   );
 }
 
 export function ResultView({ outcome }: { outcome: TaxOutcome }) {
   return (
-    <div className="flex flex-col gap-5">
-      <p className="notice notice-strong">{NOT_ADVICE}</p>
+    <>
+      <p className="mo-note tx-adv">{NOT_ADVICE}</p>
       {outcome.status === "ok" && (
         <>
-          <Money e={outcome.estimate} excluded={outcome.context.excludedByAnswer} />
-          <Coverage c={outcome.context} estimated />
+          <Money e={outcome.estimate} />
+          <div className="mo-stack">
+            <IncomeCard e={outcome.estimate} excluded={outcome.context.excludedByAnswer} />
+            <Coverage c={outcome.context} estimated />
+            <NotesCard e={outcome.estimate} />
+            <SourcesCard e={outcome.estimate} />
+          </div>
         </>
       )}
       {outcome.status === "refused" && (
         <>
-          <section className="card text-sm leading-relaxed">
-            <h2 className="h2">No estimate: Caracal refused to guess</h2>
-            <p>The estimate was not made, because a number built on missing or unproven data could lead to a wrong decision. Reasons:</p>
-            <ul className="flex list-disc flex-col gap-2 pl-5">
-              {outcome.reasons.map((r, i) => (
-                <li key={i}>{r}</li>
-              ))}
-            </ul>
+          <section className="iv-hero-wrap" aria-label="No estimate">
+            <div className="iv-hero mo-hero tax">
+              <h2 className="iv-k">No estimate: Caracal refused to guess</h2>
+              <p className="iv-sub">The estimate was not made, because a number built on missing or unproven data could lead to a wrong decision. Reasons:</p>
+            </div>
           </section>
+          <ul className="fx-list">
+            {outcome.reasons.map((r, i) => (
+              <li key={i} className="fx-card">
+                <span className="lic t-brown" aria-hidden="true">
+                  <Ic id="i-alert" />
+                </span>
+                <div className="fx-tx">
+                  <p>{r}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
           {outcome.listOnly && outcome.payments && outcome.payments.length > 0 && (
-            <section className="list text-sm">
-              <h2 className="h3 mb-1">Payments found in {outcome.context?.taxYear ?? "the year"}</h2>
-              <p className="muted">No answer is asked for these: no estimate can be made from this window, whatever they were for.</p>
-              {outcome.payments.map((p) => (
-                <p key={p.id} className="item kv-row num py-1.5">
-                  {p.date}: {group(p.amount)} {p.asset}, from <span className="addr">{p.from}</span>
-                </p>
-              ))}
+            <section className="mo-sec">
+              <div className="mo-sec-h">
+                <h2>Payments found in {outcome.context?.taxYear ?? "the year"}</h2>
+              </div>
+              <p className="mo-note">No answer is asked for these: no estimate can be made from this window, whatever they were for.</p>
+              <ul className="list">
+                {outcome.payments.map((p) => (
+                  <li key={p.id}>
+                    <div className="li mo-li tx-wrap">
+                      <div className="lt">
+                        <p className="num tx-s">
+                          {p.date}: {group(p.amount)} {p.asset}, from <span className="addr">{p.from}</span>
+                        </p>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
-          {outcome.context && <Coverage c={outcome.context} estimated={false} />}
+          {outcome.context && (
+            <div className="mo-stack">
+              <Coverage c={outcome.context} estimated={false} />
+            </div>
+          )}
         </>
       )}
       {outcome.status === "unavailable" && (
-        <section className="msg msg-bad flex flex-col gap-1">
-          <h2 className="h3">No estimate</h2>
+        <section className="iv-msg">
+          <span className="fail-shape" aria-hidden="true">
+            <Ic id="i-alert" cls="i" />
+          </span>
+          <h2>No estimate</h2>
           <p>{outcome.message}</p>
         </section>
       )}
       {outcome.status === "no-contract" && (
-        <section className="msg msg-info flex flex-col gap-2">
-          <h2 className="h3">No estimate</h2>
+        <section className="iv-msg">
+          <span className="fail-shape" aria-hidden="true">
+            <Ic id="i-alert" cls="i" />
+          </span>
+          <h2>No estimate</h2>
           <p>{outcome.message}</p>
-          <p className="addr addr-box bg-[var(--c-card)]">{outcome.splitContract}</p>
+          <p className="addr addr-box">{outcome.splitContract}</p>
         </section>
       )}
-    </div>
+    </>
   );
 }

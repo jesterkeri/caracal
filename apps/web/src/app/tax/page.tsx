@@ -1,5 +1,11 @@
 "use client";
 
+import "@/styles/design/profile.css";
+import "@/styles/design/invoices.css";
+import "@/styles/design/money.css";
+import "@/styles/design/tax.css";
+import "@/styles/design/bridge-tax.css";
+import { CalcPaws, ProfileCat } from "@/components/design/profile-parts";
 import { useEffect, useState } from "react";
 import { followAccount, readSignInState } from "@/lib/auth/account";
 import { browserStore, rememberedWallet } from "@/lib/auth/wallet-binding";
@@ -132,86 +138,120 @@ export default function TaxPage() {
   }
 
   return (
-    <main className="page">
-      <h1 className="h1">Your naira tax estimate</h1>
-      <p className="lead">
-        Caracal reads the payments into your split contract, values each in naira at the Central Bank of Nigeria official rate for the day it arrived, and estimates your 2026
-        personal income tax. It refuses when it cannot prove it has all your payments for the year. Estimate, not tax advice.
-      </p>
+    <main className="main" id="main" tabIndex={-1}>
+      <div className="page-head">
+        <div>
+          <h1 id="title">Tax</h1>
+        </div>
+      </div>
 
-      {who.kind === "checking" && <p className="small muted">Checking your sign-in...</p>}
-      {who.kind === "error" && <p className="msg msg-bad">{who.message}</p>}
-      {who.kind === "no-wallet" && (
-        <p className="msg msg-info">
-          Caracal does not know your wallet on this browser yet. Open <a className="link" href="/wallet">your wallet page</a>, connect your wallet, then come back.
-        </p>
-      )}
+      <div className="mo tx">
+        <div className="mo-panel">
+          <div className="mo-col">
+            {/* The design's brown hero with the caracal at its calculator; its words are the page's own heading and lead. */}
+            <section className="iv-hero-wrap" aria-label="Summary">
+              <ProfileCat kind="calc" />
+              <div className="iv-hero mo-hero tax">
+                <h2 className="iv-k">Your naira tax estimate</h2>
+                <p className="iv-sub">
+                  Caracal reads the payments into your split contract, values each in naira at the Central Bank of Nigeria official rate for the day it arrived, and estimates your 2026
+                  personal income tax. It refuses when it cannot prove it has all your payments for the year. Estimate, not tax advice.
+                </p>
+                {who.kind === "ready" && (
+                  <p className="iv-row">
+                    <span className="iv-stat">
+                      Wallet: <span className="addr tx-addr">{who.wallet}</span>
+                    </span>
+                  </p>
+                )}
+              </div>
+              <CalcPaws />
+            </section>
 
-      {who.kind === "ready" && (
-        <div className="flex flex-col gap-5">
-          <p className="flex flex-col gap-1.5 text-sm font-medium">
-            Wallet: <span className="addr addr-box font-normal">{who.wallet}</span>
-          </p>
-          <div className="card gap-5 text-sm">
-          <fieldset className="flex flex-col gap-2">
-            <legend className="h3 mb-3">Does all your income for the year arrive in this wallet?</legend>
-            <label className="choice py-3 has-checked:bg-[var(--c-green-soft)] has-checked:text-[var(--c-on-green-soft)]">
-              <input type="radio" name="scope" checked={scope === "all"} onChange={() => (setScope("all"), edited())} />
-              Yes, all of it arrives through my Caracal split contract.
-            </label>
-            <label className="choice py-3 has-checked:bg-[var(--c-green-soft)] has-checked:text-[var(--c-on-green-soft)]">
-              <input type="radio" name="scope" checked={scope === "elsewhere"} onChange={() => (setScope("elsewhere"), edited())} />
-              No, some income arrives somewhere else.
-            </label>
-          </fieldset>
-          {scope === "elsewhere" && (
-            <label className="field">
-              Income that arrives elsewhere this year, in naira (it is added as you say it, and not checked on chain)
-              <input className="input" inputMode="decimal" value={elsewhere} onChange={(e) => (setElsewhere(e.target.value), edited())} placeholder="2500000" />
-            </label>
-          )}
-          <label className="field">
-            Rent you pay for the year, in naira (optional, for the rent relief)
-            <input className="input" inputMode="decimal" value={rent} onChange={(e) => (setRent(e.target.value), edited())} placeholder="600000" />
-          </label>
-          <button className="btn btn-primary btn-block" disabled={scope === null || run.kind === "running"} onClick={estimate}>
-            {run.kind === "running" ? "Working it out..." : "Estimate my 2026 tax"}
-          </button>
-          {scope === null && <p className="small muted">Answer the income question first: Caracal cannot see income that arrives elsewhere unless you say so.</p>}
-          </div>
-          {listed !== null && (
-            <fieldset className="card gap-4 text-sm">
-              <legend className="h3 mb-3">Was each payment income?</legend>
-              <p className="muted">
-                A payment on chain shows an amount and who sent it, not what it was for. Say whether each one is income for you. A transfer from another wallet of yours, or a
-                refund, is not income. Caracal makes no estimate until every payment has an answer, and payments you mark as not income are left out by your own answer and are not checked on chain.
+            {who.kind === "checking" && <p className="small muted">Checking your sign-in...</p>}
+            {who.kind === "error" && <p className="msg msg-bad">{who.message}</p>}
+            {who.kind === "no-wallet" && (
+              <p className="msg msg-info">
+                Caracal does not know your wallet on this browser yet. Open <a className="link" href="/wallet">your wallet page</a>, connect your wallet, then come back.
               </p>
-              {listed.length === 0 && <p>There are no payments in 2026 to answer for.</p>}
-              {listed.map((p) => (
-                <div key={p.id} className="item kv gap-1 py-2">
-                  <p className="kv-row num text-base">
-                    {p.date}: <strong>{group(p.amount)} {p.asset}</strong>
-                  </p>
-                  <p className="kv-row muted text-sm">
-                    From <span className="addr">{p.from}</span>. Invoice reference: {p.invoiceRef || "none"}.
-                  </p>
-                  <label className="choice py-2 has-checked:bg-[var(--c-green-soft)] has-checked:text-[var(--c-on-green-soft)]">
-                    <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "income" })), edited())} />
-                    Income
-                  </label>
-                  <label className="choice py-2 has-checked:bg-[var(--c-green-soft)] has-checked:text-[var(--c-on-green-soft)]">
-                    <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "not_income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "not_income" })), edited())} />
-                    Not income
+            )}
+
+            {who.kind === "ready" && (
+              <div className="mo-sec tx-form">
+                <fieldset className="tx-q">
+                  <legend className="mo-sec-h">
+                    <h2>Does all your income for the year arrive in this wallet?</h2>
+                  </legend>
+                  <div className="tx-choices">
+                    <label className="choice">
+                      <input type="radio" name="scope" checked={scope === "all"} onChange={() => (setScope("all"), edited())} />
+                      Yes, all of it arrives through my Caracal split contract.
+                    </label>
+                    <label className="choice">
+                      <input type="radio" name="scope" checked={scope === "elsewhere"} onChange={() => (setScope("elsewhere"), edited())} />
+                      No, some income arrives somewhere else.
+                    </label>
+                  </div>
+                </fieldset>
+                <div className="tx-fields">
+                  {scope === "elsewhere" && (
+                    <label className="field">
+                      Income that arrives elsewhere this year, in naira (it is added as you say it, and not checked on chain)
+                      <input className="input" inputMode="decimal" value={elsewhere} onChange={(e) => (setElsewhere(e.target.value), edited())} placeholder="2500000" />
+                    </label>
+                  )}
+                  <label className="field">
+                    Rent you pay for the year, in naira (optional, for the rent relief)
+                    <input className="input" inputMode="decimal" value={rent} onChange={(e) => (setRent(e.target.value), edited())} placeholder="600000" />
                   </label>
                 </div>
-              ))}
-            </fieldset>
-          )}
-        </div>
-      )}
+                <button className="btn btn-green tx-go" disabled={scope === null || run.kind === "running"} onClick={estimate}>
+                  {run.kind === "running" ? "Working it out..." : "Estimate my 2026 tax"}
+                </button>
+                {scope === null && <p className="mo-note">Answer the income question first: Caracal cannot see income that arrives elsewhere unless you say so.</p>}
+              </div>
+            )}
+          </div>
 
-      {run.kind === "failed" && <p className="msg msg-bad">{run.message}</p>}
-      {run.kind === "done" && <ResultView outcome={run.outcome} />}
+          <div className="mo-col">
+            {who.kind === "ready" && listed !== null && (
+              <fieldset className="mo-sec tx-q tx-pays">
+                <legend className="mo-sec-h">
+                  <h2>Was each payment income?</h2>
+                </legend>
+                <p className="mo-note">
+                  A payment on chain shows an amount and who sent it, not what it was for. Say whether each one is income for you. A transfer from another wallet of yours, or a
+                  refund, is not income. Caracal makes no estimate until every payment has an answer, and payments you mark as not income are left out by your own answer and are not checked on chain.
+                </p>
+                {listed.length === 0 && <p className="mo-note">There are no payments in 2026 to answer for.</p>}
+                {listed.map((p) => (
+                  <div key={p.id} className="tx-pay">
+                    <p className="num tx-pay-h">
+                      {p.date}: <strong>{group(p.amount)} {p.asset}</strong>
+                    </p>
+                    <p className="tx-pay-f">
+                      From <span className="addr">{p.from}</span>. Invoice reference: {p.invoiceRef || "none"}.
+                    </p>
+                    <div className="tx-choices tx-two">
+                      <label className="choice">
+                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "income" })), edited())} />
+                        Income
+                      </label>
+                      <label className="choice">
+                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "not_income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "not_income" })), edited())} />
+                        Not income
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+            )}
+
+            {run.kind === "failed" && <p className="msg msg-bad">{run.message}</p>}
+            {run.kind === "done" && <ResultView outcome={run.outcome} />}
+          </div>
+        </div>
+      </div>
     </main>
   );
 }
