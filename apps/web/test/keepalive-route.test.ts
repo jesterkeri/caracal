@@ -80,6 +80,11 @@ describe("keep-alive route", () => {
     expect(r.logged).not.toContain(SECRET);
   });
 
+  it.each([["a bare number", "12"], ["a date with no time", "2026-11-30"]])("a 200 whose answer is %s is not the database's clock: a failed run", async (_n, body) => {
+    const r = await call({ answer: { status: 200, body } });
+    expect(r.status).toBe(502);
+  });
+
   it("Supabase not set up on the deployment: a failed run with a fixed message", async () => {
     const r = await call({ supabase: false });
     expect(r.status).toBe(500);

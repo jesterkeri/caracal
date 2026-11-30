@@ -18,14 +18,20 @@ const QUERY_TIMEOUT_MS = 10_000;
 
 /** Whether this request carries the cron secret. Compares digests, so the time taken says nothing about the secret. */
 function fromCron(request: Request): boolean {
-  // Trimmed: a header value arrives without surrounding whitespace, so a secret pasted with a trailing space or newline
-  // must be compared the same way (adversary k1).
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret || secret.length < 16) return false;
+  // Read first, so the route is plainly per request (never prerendered), whatever the secret's state.
   const given = request.headers.get("authorization") ?? "";
+  const secret = process.env.CRON_SECRET ?? "";
+  if (secret.trim().length < 16) return false;
+  // A header value arrives with only its two ends trimmed, so the expected header is trimmed the same way: a secret
+  // pasted with a trailing space or newline still matches (adversary k1), and one with a leading space keeps it inside
+  // the value, after "Bearer " (adversary k2).
+  const expected = `Bearer ${secret}`.trim();
   const digest = (s: string) => createHash("sha256").update(s).digest();
-  return timingSafeEqual(digest(given), digest(`Bearer ${secret}`));
+  return timingSafeEqual(digest(given), digest(expected));
 }
+
+/** The database's clock as PostgREST returns a timestamptz: an ISO date and time, which Date can read. */
+const CLOCK = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}(:?\d{2})?|Z)$/;
 
 export async function GET(request: Request): Promise<Response> {
   if (!fromCron(request)) return new Response("Unauthorized", { status: 401 });
@@ -47,7 +53,7 @@ export async function GET(request: Request): Promise<Response> {
     // supabase-js reports some answers that ran no query as no error (a 404 with an empty body, a body of null, any
     // JSON from another server at that address), so only the function's own answer counts: a 200 carrying the
     // database's clock (adversary k1).
-    if (status !== 200 || typeof data !== "string" || Number.isNaN(Date.parse(data))) {
+    if (status !== 200 || typeof data !== "string" || !CLOCK.test(data) || Number.isNaN(Date.parse(data))) {
       console.error("keep-alive: the answer was not the database's clock; status", status);
       return new Response("The keep-alive query failed", { status: 502 });
     }
