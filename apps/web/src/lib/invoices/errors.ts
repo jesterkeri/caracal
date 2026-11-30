@@ -12,7 +12,8 @@ const SPLIT_ERRORS: Record<number, string> = {
   7: "The amount is too large.",
   8: "This wallet cannot pay this invoice.",
   9: "An invoice with this id already exists.",
-  10: "This invoice does not exist on chain.",
+  // Not "does not exist": the node that answered can be a ledger behind the one that opened it (adversary i37).
+  10: "The network the request reached cannot find this invoice yet. If it was opened in the last few minutes, wait a minute and try again.",
   11: "The amount does not match the invoice. Reload the page and try again.",
   12: "This invoice was cancelled by the freelancer.",
   13: "That recipient is not allowed.",
