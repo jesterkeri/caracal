@@ -104,7 +104,21 @@ function shown(r: Row): ShownRow {
   if (pendingCancel !== null && typeof r.chain === "object" && r.chain !== null) {
     // Settled once the invoice reads cancelled or paid (a paid invoice cannot be cancelled), or open past cancelBy:
     // that attempt's record goes, never one recorded since (heldNow still holds the row for a newer one).
-    if (r.chain.status !== "open" || (typeof r.readAt === "number" && r.readAt > pendingCancel.by)) {
+    if (r.chain.status === "cancelled") {
+      // The read shows the cancellation landed. Its record is the fallback that holds the row if a later read (after a
+      // reload) comes from a node still behind, so it goes only once the terminal "cancelled" confirmation is stored;
+      // if this browser refuses that write, the record stays and keeps holding the row (Codex invoices R7).
+      const ref = r.invoice_ref;
+      const attempt = pendingCancel;
+      void updateConfirmed(ref, "cancelled").then(
+        (kept) => {
+          if (!kept) return;
+          settledCancels.add(settledKey(ref, attempt));
+          return endAttempt(cancelSlot(ref), attempt.id, undefined, attempt.by);
+        },
+        () => {},
+      );
+    } else if (r.chain.status !== "open" || (typeof r.readAt === "number" && r.readAt > pendingCancel.by)) {
       settledCancels.add(settledKey(r.invoice_ref, pendingCancel));
       void endAttempt(cancelSlot(r.invoice_ref), pendingCancel.id, undefined, pendingCancel.by);
     } else if (!settledCancels.has(settledKey(r.invoice_ref, pendingCancel))) return { ...r, cancelling: pendingCancel.by };
@@ -407,6 +421,12 @@ export default function InvoicesPage() {
   }
 
   async function cancel(ready: Ready, ref: string) {
+    // Read again at the press, as copy() does: another tab may have confirmed this cancellation since the row was drawn,
+    // and a second one would only be refused (Codex invoices R7, the lower-impact note).
+    if (confirmedOf(ref) === "cancelled") {
+      setRecorded((n) => n + 1);
+      return setNotice("This invoice was cancelled. Its pay link no longer works.", "bad");
+    }
     setNotice(null);
     setBusy("Cancelling the invoice. Approve it with your passkey.");
     let kit: Awaited<ReturnType<typeof getKit>>;
