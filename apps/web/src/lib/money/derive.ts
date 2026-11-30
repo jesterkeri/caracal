@@ -18,6 +18,19 @@ export const lagosDayOf = (iso: string) => new Date(Date.parse(iso) + LAGOS_OFFS
  */
 export const readsWholeFrom = (from: string, day: string) => Date.parse(from) <= Date.parse(`${day}T00:00:00+01:00`);
 
+/**
+ * How much of month `key` ("YYYY-MM") a history read from the instant `from` holds: "whole" (read from its first Lagos
+ * day on, or the history is complete), "part" (the reading starts inside it), or "none" (it ended before the reading
+ * starts, so its payments are unknown, not 0) (adversary d31: the month charts said "Jan 0.00" for months they could not see).
+ */
+export function monthRead(key: string, complete: boolean, from: string): "whole" | "part" | "none" {
+  if (complete || readsWholeFrom(from, `${key}-01`)) return "whole";
+  const y = Number(key.slice(0, 4));
+  const m = Number(key.slice(5, 7));
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  return Date.parse(from) < Date.parse(`${next}-01T00:00:00+01:00`) ? "part" : "none";
+}
+
 export type Pay = EarningPayment & { units: bigint; goalUnits: bigint; taxUnits: bigint; /** null when no CBN rate could be read for it */ kobo: bigint | null };
 
 export function paysOf(list: EarningPayment[]): Pay[] {

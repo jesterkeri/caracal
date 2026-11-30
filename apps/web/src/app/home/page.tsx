@@ -10,7 +10,7 @@ import "../money/money.css";
 import { Icon } from "@/components/icons";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, shortDay, unitsText } from "@/lib/money/format";
-import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
+import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, monthRead, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
 import { safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
 import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
@@ -281,6 +281,10 @@ export default function HomePage() {
     const prevWhole = readWhole(`${prevM.key}-01`);
     const yearWhole = readWhole(`${today.slice(0, 4)}-01-01`);
     const mo = (key: string) => monthName(Number(key.slice(5)) - 1).slice(0, 3);
+    /** A month Caracal could not read is "not read" and draws no bar; one read in part is named "since <day>" (adversary d31). */
+    const readOf = (key: string) => monthRead(key, outcome.complete, outcome.coverage.from);
+    const barWords = (m: { key: string; units: bigint }, unit: string) =>
+      readOf(m.key) === "none" ? "not read" : `${unitsText(m.units)}${unit}${readOf(m.key) === "part" ? ` since ${shortDay(lagosDayOf(outcome.coverage.from))}` : ""}`;
     const chart = (
       <section className="mo-hero" aria-labelledby="chart-h">
         <span className="flex items-center justify-between gap-2">
@@ -293,9 +297,9 @@ export default function HomePage() {
           <p className="small muted">{outcome.complete ? "No money in yet. Each payment you receive builds up here month by month." : `No payments since ${shortDay(lagosDayOf(outcome.coverage.from))}. Caracal cannot read older ones yet.`}</p>
         ) : (
           <>
-            <div className="mo-bars" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${unitsText(m.units)}`).join(", ")}`}>
+            <div className="mo-bars" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${barWords(m, "")}`).join(", ")}`}>
               {months.map((m, i) => (
-                <div key={m.key} className={`mo-bar ${i === 5 ? "now" : ""}`} style={{ "--h": `${max > ZERO ? Math.max(4, Number((m.units * BigInt(100)) / max)) : 0}%` } as React.CSSProperties} title={`${mo(m.key)}: ${unitsText(m.units)} USDC`}>
+                <div key={m.key} className={`mo-bar ${i === 5 ? "now" : ""}`} style={{ "--h": `${readOf(m.key) !== "none" && max > ZERO ? Math.max(4, Number((m.units * BigInt(100)) / max)) : 0}%` } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
                   {i === 5 && <span className="mo-bar-tag num">{unitsText(m.units)}</span>}
                   <span className="mo-bar-l">{mo(m.key)}</span>
                 </div>

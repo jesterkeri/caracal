@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
 import { koboText, monthName, ordinal, shortDay, unitsText } from "@/lib/money/format";
-import { regularMonthly, yearKobo, yearMonths, payerInitials, monthBack, monthKey, lagosDayOf, readsWholeFrom, type Pay, type Payer } from "@/lib/money/derive";
+import { regularMonthly, yearKobo, yearMonths, payerInitials, monthBack, monthKey, lagosDayOf, monthRead, readsWholeFrom, type Pay, type Payer } from "@/lib/money/derive";
 import { billMonthly, divRound, subMonthlyKobo } from "@/lib/money/math";
 import type { Kind, Plans } from "@/lib/money/plans";
 import type { DayRate } from "@/lib/money/earnings";
@@ -67,6 +67,13 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const rate = x.rate?.rate ?? null;
   const prizeMonth = (key: string) => x.payers.some((p) => p.kind === "prize" && (p.byMonth.get(key) ?? ZERO) > ZERO);
   const max = months.reduce((a, m) => (m.units > a ? m.units : a), ZERO);
+  /** How much of a month the history holds, and what its bar says: a month read in part is named "since <day>", one not read at all "not read". */
+  const readOf = (m: { key: string }) => monthRead(m.key, x.complete, x.coverageFrom);
+  const barWords = (m: { key: string; units: bigint }, unit: string) => {
+    const r = readOf(m);
+    if (r === "none") return "not read";
+    return `${unitsText(m.units)}${unit}${r === "part" ? ` since ${shortDay(lagosDayOf(x.coverageFrom))}` : ""}`;
+  };
 
   const hero = (
     <section className="card-hero mo-hero" aria-label="Summary">
@@ -167,13 +174,14 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         <span className="chip">{year}</span>
       </div>
       <div className="mo-chart-pad">
-        <div className="mo-bars" role="img" aria-label={`USDC received per month in ${year}: ${months.map((m) => `${monthName(Number(m.key.slice(5)) - 1).slice(0, 3)} ${unitsText(m.units)}`).join(", ")}`}>
+        <div className="mo-bars" role="img" aria-label={`USDC received per month in ${year}: ${months.map((m) => `${monthName(Number(m.key.slice(5)) - 1).slice(0, 3)} ${barWords(m, "")}`).join(", ")}`}>
           {months.map((m, i) => {
             const last = i === months.length - 1;
-            const h = max > ZERO ? Math.max(6, Number((m.units * BigInt(100)) / max)) : 6;
+            // A month Caracal could not read draws no bar: its payments are unknown, not 0 (adversary d31).
+            const h = readOf(m) === "none" ? 0 : max > ZERO ? Math.max(6, Number((m.units * BigInt(100)) / max)) : 6;
             const mo = monthName(Number(m.key.slice(5)) - 1).slice(0, 3);
             return (
-              <div key={m.key} className={`mo-bar ${last ? "now" : ""} ${prizeMonth(m.key) ? "prize" : ""}`} style={{ "--h": `${h}%` } as React.CSSProperties} title={last ? undefined : `${mo}: ${unitsText(m.units)} USDC${prizeMonth(m.key) ? ", with a prize or bounty" : ""}`}>
+              <div key={m.key} className={`mo-bar ${last ? "now" : ""} ${prizeMonth(m.key) ? "prize" : ""}`} style={{ "--h": `${h}%` } as React.CSSProperties} title={last ? undefined : `${mo}: ${barWords(m, " USDC")}${prizeMonth(m.key) ? ", with a prize or bounty" : ""}`}>
                 {last && <span className="mo-bar-tag num">{unitsText(m.units)}</span>}
                 <span className="mo-bar-l">{mo}</span>
               </div>
