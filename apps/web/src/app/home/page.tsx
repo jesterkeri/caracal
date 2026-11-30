@@ -10,10 +10,10 @@ import "../money/money.css";
 import { Icon } from "@/components/icons";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, shortDay, unitsText } from "@/lib/money/format";
-import { goalThisMonth, inYearSoFar, lagosToday, lastMonths, payerInitials, paysOf } from "@/lib/money/derive";
+import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
 import { UNITS_PER_USDC, safeToSpend, safeUnitsOf, shareOf, unitsToKobo } from "@/lib/money/math";
-import { EMPTY_PLANS } from "@/lib/money/plans";
+import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
 import { explorerLink } from "@/lib/stellar/config";
@@ -35,9 +35,12 @@ export default function HomePage() {
   const rate = outcome?.status === "ok" ? outcome.today : null;
   const pots = loaded?.kind === "present" ? loaded.pots : null;
   const config = loaded?.kind === "present" ? loaded.config : null;
+  // Safe to spend stands only on a current tax estimate: none, or one older than a payment, is never counted as zero
+  // tax (Codex design R1 #1).
+  const basis: TaxBasis = outcome?.status === "ok" ? taxBasis(taxSeen, { payments: outcome.payments, coverageFrom: outcome.coverage.from, complete: outcome.complete }) : { kind: "none" };
   const safe =
-    pots && rate && plans.ok
-      ? safeToSpend({ spendUnits: pots.spend, goalPotUnits: pots.goal, taxPotUnits: pots.tax, goalThisMonthUnits: goalThisMonth(pays, today), goals: p.goals, bills: p.bills, subs: p.subs, taxEstimateKobo: taxSeen?.totalKobo ?? ZERO, rate: rate.rate, today })
+    pots && rate && plans.ok && basis.kind === "current"
+      ? safeToSpend({ spendUnits: pots.spend, goalPotUnits: pots.goal, taxPotUnits: pots.tax, goalThisMonthUnits: goalThisMonth(pays, today), goals: p.goals, bills: p.bills, subs: p.subs, taxEstimateKobo: basis.seen.totalKobo, rate: rate.rate, today })
       : null;
 
   const head = (
@@ -178,8 +181,21 @@ export default function HomePage() {
           </>
         ) : (
           <>
-            <span className="mo-big mo-na">Not loaded</span>
-            <span className="mo-sub">{!plans.ok ? "The plans saved in this browser could not be read. Open Money to see why." : "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out."}</span>
+            <span className="mo-big mo-na">{plans.ok && r && basis.kind !== "current" ? "Needs a tax estimate" : "Not loaded"}</span>
+            <span className="mo-sub">
+              {!plans.ok
+                ? "The plans saved in this browser could not be read. Open Money to see why."
+                : !r
+                  ? "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out."
+                  : basis.kind !== "current"
+                    ? taxWaitText(basis, (iso) => shortDay(lagosToday(new Date(iso))))
+                    : ""}
+            </span>
+            {plans.ok && r && basis.kind !== "current" && (
+              <a className="btn btn-secondary btn-sm" href="/tax">
+                Estimate your tax
+              </a>
+            )}
           </>
         )}
       </section>
@@ -244,8 +260,8 @@ export default function HomePage() {
     const yearUnits = pays.filter((x) => inYearSoFar(x, today)).reduce((a, x) => a + x.units, ZERO);
     const yearCount = pays.filter((x) => inYearSoFar(x, today)).length;
     // Only months Caracal read whole are named as such (adversary d13): older payments are past the RPC's window.
-    const readFrom = outcome.coverage.from.slice(0, 10);
-    const readWhole = (first: string) => outcome.complete || readFrom <= first;
+    const readFrom = lagosDayOf(outcome.coverage.from);
+    const readWhole = (first: string) => outcome.complete || readsWholeFrom(outcome.coverage.from, first);
     const monthWhole = readWhole(`${nowM.key}-01`);
     const prevWhole = readWhole(`${prevM.key}-01`);
     const yearWhole = readWhole(`${today.slice(0, 4)}-01-01`);
@@ -259,7 +275,7 @@ export default function HomePage() {
           <span className="chip">Last 6 months</span>
         </span>
         {pays.length === 0 ? (
-          <p className="small muted">{outcome.complete ? "No money in yet. Each payment you receive builds up here month by month." : `No payments since ${shortDay(outcome.coverage.from.slice(0, 10))}. Caracal cannot read older ones yet.`}</p>
+          <p className="small muted">{outcome.complete ? "No money in yet. Each payment you receive builds up here month by month." : `No payments since ${shortDay(lagosDayOf(outcome.coverage.from))}. Caracal cannot read older ones yet.`}</p>
         ) : (
           <>
             <div className="mo-bars" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${unitsText(m.units)}`).join(", ")}`}>
@@ -300,7 +316,7 @@ export default function HomePage() {
           )}
         </div>
         {latest.length === 0 ? (
-          <p className="small muted">{outcome.complete ? "No payments yet. Payments into your split show here as they arrive." : `No payments since ${shortDay(outcome.coverage.from.slice(0, 10))}. Caracal cannot read older ones yet.`}</p>
+          <p className="small muted">{outcome.complete ? "No payments yet. Payments into your split show here as they arrive." : `No payments since ${shortDay(lagosDayOf(outcome.coverage.from))}. Caracal cannot read older ones yet.`}</p>
         ) : (
           <ul className="list">
             {latest.map((x) => (

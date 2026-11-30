@@ -529,7 +529,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
           <Icon id="i-lock" className="ic" />
         </span>
         <p className="h3">{stage === "paused" ? "Paused for 24 hours" : "Not available in this browser"}</p>
-        <p className="small muted">{stage === "paused" ? "Too many wrong answers, so taking money out early is paused until tomorrow. Your money has not moved." : "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so taking money out early is not offered here. Allow site data for Caracal and try again. Your money has not moved."}</p>
+        <p className="small muted">{stage === "paused" ? "Too many wrong answers, so taking money out early from here is paused until tomorrow. Your money has not moved, and your passkey still controls it." : "This browser is not keeping Caracal's data, so it cannot keep count of wrong answers, so taking money out early is not offered here. Allow site data for Caracal and try again. Your money has not moved."}</p>
         <button className="btn btn-text" type="submit">
           OK
         </button>
@@ -560,7 +560,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
           </button>
         </div>
         <p className="mo-fine right">
-          {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine)} {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine) === 1 ? "try" : "tries"} left before early withdrawals pause for 24 hours.
+          {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine)} {MAX_TRIES - Math.max(readTries(browserStore, x.wallet).tries, mine) === 1 ? "try" : "tries"} left before this sheet pauses early moves for 24 hours.
         </p>
       </form>
     );
@@ -570,7 +570,9 @@ function MoveForm(x: Common & { goalPotUnits: bigint; safeAfterMove: (units: big
       {qs && (
         <p className="flex items-start gap-2 small">
           <Icon id="i-unlock" className="ic-sm" />
-          <span>Flexible savings: taking money out{g ? ` before ${longDay(g.by)}` : " of your Goal pot"} needs your security questions and your passkey.</span>
+          <span>
+            Flexible savings: moving money out{g ? ` before ${longDay(g.by)}` : " of your Goal pot"} from here asks your security questions first, a pause to think twice in this browser. Your passkey is what protects the money, and the Split page can move it too.
+          </span>
         </p>
       )}
       <AmountLine id="m-amt" after="USDC" value={amt} onChange={setAmt} label="Amount in USDC" describedBy="m-help e-mamt" />

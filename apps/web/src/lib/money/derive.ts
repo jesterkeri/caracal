@@ -9,6 +9,14 @@ import type { Kind, Source } from "./plans";
 const LAGOS_OFFSET_MS = 3_600_000;
 /** Today's Lagos calendar day, YYYY-MM-DD. */
 export const lagosToday = (now = new Date()) => new Date(now.getTime() + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
+/** The Lagos calendar day of an instant, YYYY-MM-DD. */
+export const lagosDayOf = (iso: string) => new Date(Date.parse(iso) + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
+/**
+ * Whether a payment history read from the instant `from` holds every payment from the start of Lagos day `day` on.
+ * Codex design R1 #3: the instant itself, not its UTC date, so a history starting at 10:00 on the 1st does not count
+ * as the whole month. An unreadable instant holds nothing.
+ */
+export const readsWholeFrom = (from: string, day: string) => Date.parse(from) <= Date.parse(`${day}T00:00:00+01:00`);
 
 export type Pay = EarningPayment & { units: bigint; goalUnits: bigint; taxUnits: bigint; /** null when no CBN rate could be read for it */ kobo: bigint | null };
 

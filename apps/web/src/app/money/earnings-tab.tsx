@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
 import { koboText, monthName, ordinal, shortDay, unitsText } from "@/lib/money/format";
-import { regularMonthly, yearKobo, yearMonths, payerInitials, monthBack, monthKey, type Pay, type Payer } from "@/lib/money/derive";
+import { regularMonthly, yearKobo, yearMonths, payerInitials, monthBack, monthKey, lagosDayOf, readsWholeFrom, type Pay, type Payer } from "@/lib/money/derive";
 import { billMonthly, divRound, subMonthlyKobo } from "@/lib/money/math";
 import type { Kind, Plans } from "@/lib/money/plans";
 import type { DayRate } from "@/lib/money/earnings";
@@ -60,7 +60,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   const reg = regularMonthly(x.payers);
   // Regular clients are known only from payments Caracal can read (about 7 days when the history is not whole), so the
   // figure names that day instead of passing a client it cannot see as none (adversary d14).
-  const seenSince = x.complete ? "" : ` paid since ${shortDay(x.coverageFrom.slice(0, 10))}`;
+  const seenSince = x.complete ? "" : ` paid since ${shortDay(lagosDayOf(x.coverageFrom))}`;
   const rate = x.rate?.rate ?? null;
   const prizeMonth = (key: string) => x.payers.some((p) => p.kind === "prize" && (p.byMonth.get(key) ?? ZERO) > ZERO);
   const max = months.reduce((a, m) => (m.units > a ? m.units : a), ZERO);
@@ -133,7 +133,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         </span>
       </span>
       {yk.unvalued > 0 && <p className="mo-sub">{yk.unvalued} of them could not be valued in naira: the CBN rate list could not be read.</p>}
-      {!x.complete && <p className="mo-sub">Caracal can read payments from {shortDay(x.coverageFrom.slice(0, 10))} on. Earlier ones need a payment indexer.</p>}
+      {!x.complete && <p className="mo-sub">Caracal can read payments from {shortDay(lagosDayOf(x.coverageFrom))} on. Earlier ones need a payment indexer.</p>}
     </section>
   );
 
@@ -182,9 +182,9 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
   // Said from the amounts, not the rounded percent: a first payment after an empty month is not "the same" (adversary d1).
   // Last month, and the year's average, are only stated when Caracal could read them whole (adversary d12): older
   // payments are past the RPC's window, and a month it cannot see is not "nothing".
-  const readFrom = x.coverageFrom.slice(0, 10);
-  const prevKnown = x.complete || readFrom <= `${prevK}-01`;
-  const yearKnown = x.complete || readFrom <= `${year}-01-01`;
+  const readFrom = lagosDayOf(x.coverageFrom);
+  const prevKnown = x.complete || readsWholeFrom(x.coverageFrom, `${prevK}-01`);
+  const yearKnown = x.complete || readsWholeFrom(x.coverageFrom, `${year}-01-01`);
   // Everything that arrived since the day Caracal can read from, last month's part included (adversary d13).
   const sinceT = x.pays.filter((p) => p.date >= readFrom).reduce((a, p) => a + p.units, ZERO);
   const monthChange = !prevKnown

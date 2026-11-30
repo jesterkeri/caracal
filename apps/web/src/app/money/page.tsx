@@ -8,10 +8,11 @@
 import { useMemo, useState } from "react";
 import "./money.css";
 import { Loader, useToast } from "@/components/ui";
-import { goalThisMonth, monthKey, payersOf, paysOf, type Payer } from "@/lib/money/derive";
+import { goalThisMonth, lagosDayOf, lagosToday, monthKey, payersOf, paysOf, readsWholeFrom, type Payer } from "@/lib/money/derive";
+import { shortDay } from "@/lib/money/format";
 import { useLagosToday } from "@/lib/money/use-today";
 import { safeToSpend } from "@/lib/money/math";
-import { EMPTY_PLANS, writePlans } from "@/lib/money/plans";
+import { EMPTY_PLANS, taxBasis, taxWaitText, writePlans, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { browserStore } from "@/lib/auth/wallet-binding";
 import { EarningsTab } from "./earnings-tab";
@@ -54,8 +55,11 @@ export default function MoneyPage() {
   const pots = loaded?.kind === "present" ? loaded.pots : null;
   const config = loaded?.kind === "present" ? loaded.config : null;
   const goalMonth = goalThisMonth(pays, today);
+  // Safe to spend stands only on a current tax estimate (Codex design R1 #1): none, or one older than a payment, is not zero tax.
+  const basis: TaxBasis = outcome?.status === "ok" ? taxBasis(taxSeen, { payments: outcome.payments, coverageFrom: outcome.coverage.from, complete: outcome.complete }) : { kind: "none" };
+  const taxWait = basis.kind === "current" ? null : taxWaitText(basis, (iso) => shortDay(lagosToday(new Date(iso))));
   const safeOf = (spendUnits: bigint, goalPotUnits: bigint) =>
-    pots && rate ? safeToSpend({ spendUnits, goalPotUnits, taxPotUnits: pots.tax, goalThisMonthUnits: goalMonth, goals: p.goals, bills: p.bills, subs: p.subs, taxEstimateKobo: taxSeen?.totalKobo ?? BigInt(0), rate: rate.rate, today }) : null;
+    pots && rate && basis.kind === "current" ? safeToSpend({ spendUnits, goalPotUnits, taxPotUnits: pots.tax, goalThisMonthUnits: goalMonth, goals: p.goals, bills: p.bills, subs: p.subs, taxEstimateKobo: basis.seen.totalKobo, rate: rate.rate, today }) : null;
   const safe = pots ? safeOf(pots.spend, pots.goal) : null;
 
   const onWatch = (act: "okd" | "end", py: Payer) => {
@@ -179,7 +183,7 @@ export default function MoneyPage() {
             plans={p}
             goalPotUnits={pots.goal}
             goalThisMonthUnits={goalMonth}
-            monthReadFrom={!outcome.complete && outcome.coverage.from.slice(0, 10) > `${today.slice(0, 7)}-01` ? outcome.coverage.from.slice(0, 10) : null}
+            monthReadFrom={!outcome.complete && !readsWholeFrom(outcome.coverage.from, `${today.slice(0, 7)}-01`) ? lagosDayOf(outcome.coverage.from) : null}
             taxBps={config.taxBps}
             goalBps={config.goalBps}
             pays={pays}
@@ -188,7 +192,7 @@ export default function MoneyPage() {
             onPickGoal={(i) => savePlans({ ...p, gi: i }) || toast("This browser did not keep it, so nothing changed.")}
           />
         ) : (
-          <SpendingTab today={today} rate={rate} plans={p} spendUnits={pots.spend} safe={safe} taxSeen={taxSeen} onBill={(id) => setOpen({ kind: "bill", id })} onSub={(id) => setOpen({ kind: "sub", id })} />
+          <SpendingTab today={today} rate={rate} plans={p} spendUnits={pots.spend} safe={safe} taxSeen={taxSeen} taxWait={taxWait} onBill={(id) => setOpen({ kind: "bill", id })} onSub={(id) => setOpen({ kind: "sub", id })} />
         );
   }
 

@@ -27,7 +27,7 @@ export const MAX_GOALS = 3;
 const key = (wallet: string) => `caracal-money-v1:${wallet}`;
 const taxKey = (wallet: string) => `caracal-tax-seen-v1:${wallet}`;
 
-type Store = Pick<Storage, "getItem" | "setItem">;
+type Store = Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "removeItem">>;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // Wide enough for every amount the sheets accept (USDC: 15 whole digits and 7 decimals; naira: 15 and 2), so what
@@ -146,6 +146,36 @@ export function readTaxSeen(store: Store, wallet: string): TaxSeen | null {
     return { totalKobo: k, asOf: v.asOf };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Whether the saved estimate can stand behind Safe to spend now (Codex design R1 #1). Safe to spend is shown only with a
+ * current one: "none" when there is no estimate this year, "outdated" when a payment arrived after it was made, or when
+ * the payments read cannot show there was none since (its history starts after the estimate and is not whole).
+ */
+export type TaxBasis = { kind: "current"; seen: TaxSeen } | { kind: "none" } | { kind: "outdated"; seen: TaxSeen };
+
+export function taxBasis(seen: TaxSeen | null, read: { payments: readonly { occurredAt: string }[]; coverageFrom: string; complete: boolean }): TaxBasis {
+  if (!seen) return { kind: "none" };
+  const at = Date.parse(seen.asOf);
+  const from = Date.parse(read.coverageFrom);
+  if (!read.complete && !(from <= at)) return { kind: "outdated", seen };
+  return read.payments.some((p) => !(Date.parse(p.occurredAt) <= at)) ? { kind: "outdated", seen } : { kind: "current", seen };
+}
+
+/** What Safe to spend says while it waits for a current estimate, with the estimate's Lagos day when there is one. */
+export function taxWaitText(b: Exclude<TaxBasis, { kind: "current" }>, day: (iso: string) => string): string {
+  if (b.kind === "none") return "Safe to spend waits for a tax estimate, so tax money is never counted as yours to spend. Make one on the Tax page.";
+  return `Your tax estimate of ${day(b.seen.asOf)} may not count every payment since, so Safe to spend waits for a fresh one. Refresh it on the Tax page.`;
+}
+
+/** Forgets the saved estimate (a newer estimate was refused, or could not be kept): Safe to spend then waits for one. */
+export function clearTaxSeen(store: Store, wallet: string): void {
+  try {
+    store.removeItem?.(taxKey(wallet));
+  } catch {
+    // storage blocked: nothing more can be done here
   }
 }
 

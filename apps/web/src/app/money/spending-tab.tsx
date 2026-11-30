@@ -32,6 +32,8 @@ export type SpendingProps = {
   spendUnits: bigint | null;
   safe: SafeResult | null;
   taxSeen: TaxSeen | null;
+  /** Why Safe to spend is not shown yet (no current tax estimate), or null. */
+  taxWait?: string | null;
   onBill: (id: string | null) => void;
   onSub: (id: string | null) => void;
 };
@@ -67,8 +69,13 @@ export function SpendingTab(x: SpendingProps) {
     x.spendUnits === null || !r || !s ? (
       <section className="mo-hero mo-hero-spend" aria-label="Summary">
         <span className="mo-k">Safe to spend</span>
-        <span className="mo-big mo-na">Not loaded</span>
-        <span className="mo-sub">{x.spendUnits === null ? "Your balances could not be read just now." : "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out."}</span>
+        <span className="mo-big mo-na">{x.spendUnits !== null && r && x.taxWait ? "Needs a tax estimate" : "Not loaded"}</span>
+        <span className="mo-sub">{x.spendUnits === null ? "Your balances could not be read just now." : !r ? "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out." : (x.taxWait ?? "")}</span>
+        {x.spendUnits !== null && r && x.taxWait && (
+          <a className="btn btn-secondary btn-sm" href="/tax">
+            Estimate your tax
+          </a>
+        )}
       </section>
     ) : (
       <section className="mo-hero mo-hero-spend" aria-label="Summary">

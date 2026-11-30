@@ -1,6 +1,8 @@
 // Flexible goals: before money leaves the Goal pot early, the person answers two security questions of their own.
 // They are a pause to think twice, not protection (the passkey protects the money), as the design says. Only a salted
-// SHA-256 of each answer is kept, in this browser, never on chain. Three wrong tries pause early withdrawals for 24 hours.
+// SHA-256 of each answer is kept, in this browser, never on chain. Three wrong tries pause early moves from the Money
+// page's Move sheet for 24 hours. The Split page (with the passkey) can still move the Goal pot, and the pages say so:
+// a browser check cannot bind the person's own contract (Codex design R1 #2).
 
 export const QLIST = ["Name of your first primary school", "City your mother was born in", "Your first phone's brand", "Your childhood best friend's first name", "Street you grew up on"];
 

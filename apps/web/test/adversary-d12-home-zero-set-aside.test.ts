@@ -41,7 +41,8 @@ function home(spend: number) {
     split: { kind: "read", loaded: { kind: "present", split: "CSPLITD12", ledger: 100, pots: { tax: BigInt(0), goal: U(20), spend: U(spend) }, config: { owner: WALLET, token: "CUSDC", taxBps: 1000, goalBps: 2000 } } },
     earnings: { kind: "read", outcome: { status: "ok", splitContract: "CSPLITD12", payments: [], today: RATE, coverage: { fromLedger: 1, from: "2026-11-23T00:00:00Z", toLedger: 2, to: "2026-11-30T00:00:00Z" }, complete: true } },
     plans: { ok: true, plans: rent },
-    taxSeen: null,
+    // A current tax estimate: since Codex design R1, Home shows Safe to spend (and what is set aside) only with one.
+    taxSeen: { totalKobo: BigInt(0), asOf: "2026-11-30T08:00:00.000Z" },
     savePlans: () => true,
     retry: () => {},
   };
