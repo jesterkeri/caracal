@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupBar } from "@/components/setup-steps";
 import { useEffect, useState } from "react";
 import { followAccount, readSignInState } from "@/lib/auth/account";
 import { browserStore, rememberedWallet } from "@/lib/auth/wallet-binding";
@@ -7,6 +8,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
 import type { Classification, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline";
 import { ResultView, group } from "./result-view";
+import { scaled } from "@/lib/money/math";
+import { clearTaxSeen, writeTaxSeen } from "@/lib/money/plans";
 
 type Who = { kind: "checking" } | { kind: "error"; message: string } | { kind: "no-wallet" } | { kind: "ready"; wallet: string };
 type Run = { kind: "idle" } | { kind: "running" } | { kind: "failed"; message: string } | { kind: "done"; outcome: TaxOutcome };
@@ -111,6 +114,15 @@ export default function TaxPage() {
         setListed(body.payments);
         setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([id]) => ids.has(id))));
       }
+      // Kept for the Money page, which holds back tax still owed beyond the Tax pot. If this browser will not keep it,
+      // Money says it has no estimate rather than showing a Safe to spend without the tax.
+      // A refused estimate, or one this browser would not keep, also forgets the older one: Safe to spend never stands
+      // on an estimate a later attempt did not confirm (Codex design R1 #1). A service that could not answer changes nothing.
+      // It keeps the newest ledger it read (coverage.to) as the last instant it counted payments through (adversary d18).
+      if (body.status === "ok") {
+        const totalKobo = scaled(body.estimate.totalTaxNgn, 2);
+        if (totalKobo === null || !writeTaxSeen(browserStore, who.wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to, taxYear: body.context.taxYear })) clearTaxSeen(browserStore, who.wallet);
+      } else if (body.status === "refused") clearTaxSeen(browserStore, who.wallet);
       setRun({ kind: "done", outcome: body });
     } catch {
       if (current()) setRun({ kind: "failed", message: tooSlow ? TOO_SLOW : FAILED });
@@ -122,6 +134,7 @@ export default function TaxPage() {
 
   return (
     <main className="page">
+      <SetupBar step={3} done={run.kind === "done" && run.outcome.status === "ok"} />
       <h1 className="h1">Your naira tax estimate</h1>
       <p className="lead">
         Caracal reads the payments into your split contract, values each in naira at the Central Bank of Nigeria official rate for the day it arrived, and estimates your 2026

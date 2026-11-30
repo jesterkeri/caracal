@@ -178,9 +178,9 @@ describe("s3: the callback never throws and only redirects to its own origin", (
     return { to: new URL(r.headers.get("location")!), logged: logs.mock.calls.map((c) => c.join(" ")).join("\n") };
   }
 
-  it("control: a good exchange goes to /wallet", async () => {
+  it("control: a good exchange goes to /setup", async () => {
     const r = await callback(async () => ({ error: null }));
-    expect(r.to.href).toBe("https://caracal.test/wallet");
+    expect(r.to.href).toBe("https://caracal.test/setup");
   });
 
   it.each([["a string", "boom"], ["null", null], ["undefined", undefined], ["an object", { message: "x" }]])("an exchange that throws %s ends at /signin with a fixed code", async (_n, thrown) => {

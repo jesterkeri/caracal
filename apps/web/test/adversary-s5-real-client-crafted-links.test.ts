@@ -5,7 +5,7 @@
 //  1. A crafted /signin link carrying error fields (query or fragment) does not end the stored session of a signed-in person.
 //  2. A crafted fragment carrying someone else's tokens (the implicit-flow shape) signs no one in: the PKCE client refuses
 //     it before any request, and nothing is stored.
-//  3. The callback's success path sets the new account's cookie and redirects to /wallet, even when an older, expired
+//  3. The callback's success path sets the new account's cookie and redirects to /setup, even when an older, expired
 //     session cookie of another account is in the jar, and no token reaches a log line.
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
@@ -127,9 +127,9 @@ describe("s5: the callback's success path through the real server client", () =>
     return { to: new URL(r.headers.get("location")!), user, logged, secret };
   }
 
-  it("a fresh sign-in: redirected to /wallet, the new account's cookie is set, no token is logged", async () => {
+  it("a fresh sign-in: redirected to /setup, the new account's cookie is set, no token is logged", async () => {
     const r = await callback([]);
-    expect(r.to.pathname).toBe("/wallet");
+    expect(r.to.pathname).toBe("/setup");
     expect(r.user).toBe(A);
     expect(r.logged).not.toContain(r.secret);
     expect(r.logged).not.toContain("refresh-SENTINEL");
@@ -139,7 +139,7 @@ describe("s5: the callback's success path through the real server client", () =>
     const old = Math.floor(Date.now() / 1000) - 7200;
     const stale = "base64-" + Buffer.from(JSON.stringify({ access_token: jwt(B, old), refresh_token: "stale-rt", expires_at: old, expires_in: 3600, token_type: "bearer", user: { id: B, aud: "authenticated" } })).toString("base64url");
     const r = await callback([["sb-abc-auth-token", stale]]);
-    expect(r.to.pathname).toBe("/wallet");
+    expect(r.to.pathname).toBe("/setup");
     expect(r.user).toBe(A);
     expect(r.logged).not.toContain(r.secret);
   });

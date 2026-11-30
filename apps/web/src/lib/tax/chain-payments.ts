@@ -76,6 +76,10 @@ export type Payment = {
   occurredAt: string;
   /** USDC in its smallest unit (7 decimals). */
   units: bigint;
+  /** The part of it the contract put in the Goal pot, as the event recorded it (the Money page's "Added to your goal"). */
+  goalUnits: bigint;
+  /** The part it put in the Tax pot. Spend got the rest. */
+  taxUnits: bigint;
   invoiceRef: string;
   from: string;
 };
@@ -92,6 +96,13 @@ export type Coverage = {
 /** The contract's `created` event: when its constructor ran. */
 export type CreatedEvent = { eventId: string; txHash: string; ledger: number; occurredAt: string };
 
+/**
+ * USDC in the split that is not a recorded payment, which only a display read (`forDisplay`) lets through: held above the
+ * pots now ("held"), or credited to the pots by a `reconciled` event in the window ("reconciled", at its ledger's close
+ * time when readable). Caracal cannot tell whether tax is owed on it, so no estimate stands while it shows (Codex design R2).
+ */
+export type Unclassified = { kind: "held" } | { kind: "reconciled"; at?: string };
+
 export type PaymentRead =
   | {
       kind: "read";
@@ -99,6 +110,8 @@ export type PaymentRead =
       coverage: Coverage;
       /** Exactly one valid `created` event in the window, or null when there is none (the contract is older than the window). */
       created: CreatedEvent | null;
+      /** Set only by a display read, when it let unrecorded USDC through. */
+      unclassified?: Unclassified;
     }
   | { kind: "no-contract" };
 
@@ -113,6 +126,18 @@ export type SplitExpectation = {
   wasmHash: string;
   /** Caracal's own earlier split wasm, which records no `created` event: refused with its own reason, not as foreign code. */
   earlierWasmHashes?: readonly string[];
+  /**
+   * Money's display read, not an estimate. It lists the recorded payments and leaves out three refusals that only an
+   * estimate needs, each of which a stranger or an older deployment can cause, so Money would otherwise never load:
+   * - a split on one of the earlier hashes is read like the current one (adversary d26). The earlier wasm differs only in
+   *   recording no `created` event, so its payments read the same and `created` comes back null: the history is never
+   *   called whole;
+   * - USDC held above the pots (sent straight to the contract, which anyone can do) is not a recorded payment and is not
+   *   listed (adversary d27);
+   * - a `reconciled` event credits such USDC to the pots; it is not a recorded payment either and is not listed (d27).
+   * The tax estimate leaves this unset and refuses all three.
+   */
+  forDisplay?: boolean;
 };
 
 const PAGE_LIMIT = 200;
@@ -201,7 +226,7 @@ export function decodeSplitEvent(e: RawEvent, want: SplitExpectation): Payment |
   if (owner !== want.owner) return fail("belongs to a different owner than this wallet");
   if (!(invoice_ref instanceof Uint8Array)) return fail("has no invoice reference");
   if (!ISO_Z.test(e.ledgerClosedAt)) return fail("has a time Caracal cannot read");
-  return { eventId: e.id, txHash: e.txHash, ledger: e.ledger, occurredAt: e.ledgerClosedAt, units: a!, invoiceRef: refText(invoice_ref), from };
+  return { eventId: e.id, txHash: e.txHash, ledger: e.ledger, occurredAt: e.ledgerClosedAt, units: a!, goalUnits: g!, taxUnits: t!, invoiceRef: refText(invoice_ref), from };
 }
 
 /** True for the contract's `reconciled` event, whatever its version or content. */
@@ -257,12 +282,13 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
 
   const code = await chain.instance(want.contract);
   if (code.kind === "absent") return { kind: "no-contract" };
-  if (code.kind === "wasm" && code.hash !== want.wasmHash && want.earlierWasmHashes?.includes(code.hash)) {
+  const earlier = code.kind === "wasm" && code.hash !== want.wasmHash && want.earlierWasmHashes?.includes(code.hash) === true;
+  if (earlier && !want.forDisplay) {
     throw new ChainReadError(
       "This wallet's split contract runs an earlier version of Caracal's split code, which does not record when the split was opened, so Caracal cannot prove it has every payment a full-year estimate needs. A split cannot be upgraded in place; an estimate for it needs a payment history service Caracal does not have yet.",
     );
   }
-  if (code.kind !== "wasm" || code.hash !== want.wasmHash) {
+  if (!earlier && (code.kind !== "wasm" || code.hash !== want.wasmHash)) {
     throw new ChainReadError("The split contract at this wallet's address does not run Caracal's split code, so its payments cannot be trusted.");
   }
 
@@ -315,7 +341,8 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
     if (ledger < tail.latestLedger) {
       throw new ChainReadError("The Stellar RPC read the split contract's USDC at an older ledger than its payments, so Caracal cannot tell whether they agree. Try again.");
     }
-    if (held > pots) {
+    const heldAbove = held > pots;
+    if (heldAbove && !want.forDisplay) {
       throw new ChainReadError(
         "The split contract holds more USDC than its tax, goal and spend pots add up to, so some USDC arrived that was never recorded as a payment (it was sent straight to the contract and not reconciled). Caracal cannot tell what that USDC was, so it cannot show a tax estimate.",
       );
@@ -327,7 +354,9 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
       kept();
       continue;
     }
-    return finish(chain, want, health, decoded, { toLedger: tail.latestLedger, to: isoFromUnix(tail.latestLedgerCloseTime) });
+    // A display read says what it let through, so no tax estimate is treated as standing over it (Codex design R2).
+    const unclassified: Unclassified | undefined = heldAbove ? { kind: "held" } : decoded.reconciled ? { kind: "reconciled", ...(decoded.reconciled.at ? { at: decoded.reconciled.at } : {}) } : undefined;
+    return finish(chain, want, health, decoded, { toLedger: tail.latestLedger, to: isoFromUnix(tail.latestLedgerCloseTime) }, unclassified);
   }
 }
 
@@ -389,21 +418,21 @@ async function readOn(page: EventsPage, readTo: number, next: (cursor: string) =
   return { events, last, cursor: last.cursor };
 }
 
-type Decoded = { payments: Payment[]; createdEvents: CreatedEvent[] };
+type Decoded = { payments: Payment[]; createdEvents: CreatedEvent[]; reconciled: { id: string; at?: string } | null };
 
 function decodeScan(scan: Scanned, want: SplitExpectation, startLedger: number): Decoded {
   const { events, last } = scan;
   const seen = new Set<string>();
   const payments: Payment[] = [];
   const createdEvents: CreatedEvent[] = [];
-  let reconciledId: string | null = null;
+  let reconciled: { id: string; at?: string } | null = null;
   for (const e of events) {
     if (e.type !== "contract" || e.contractId !== want.contract) throw new ChainReadError("The RPC returned an event from another contract.");
     if (!Number.isSafeInteger(e.ledger) || e.ledger < startLedger || e.ledger > last.latestLedger) throw new ChainReadError("The RPC returned an event outside the ledgers asked for.");
     if (typeof e.id !== "string" || seen.has(e.id)) throw new ChainReadError("The RPC returned the same event twice.");
     seen.add(e.id);
     if (e.inSuccessfulContractCall === false) continue;
-    if (isReconciledEvent(e)) reconciledId ??= e.id;
+    if (isReconciledEvent(e)) reconciled ??= { id: e.id, ...(ISO_Z.test(e.ledgerClosedAt) ? { at: e.ledgerClosedAt } : {}) };
     const p = decodeSplitEvent(e, want);
     if (p) payments.push(p);
     const c = decodeCreatedEvent(e, want);
@@ -411,15 +440,15 @@ function decodeScan(scan: Scanned, want: SplitExpectation, startLedger: number):
   }
   // reconcile() credits USDC that was sent straight to the contract. Caracal cannot tell what that USDC was
   // (income, a transfer from the owner, a refund), so a number that leaves it out or counts it would be a guess.
-  if (reconciledId !== null) {
+  if (reconciled !== null && !want.forDisplay) {
     throw new ChainReadError(
-      `The split contract credited USDC that was sent to it directly (a "reconciled" event, ${reconciledId}). Caracal cannot tell what that USDC was, so it cannot show a tax estimate from this wallet's payments.`,
+      `The split contract credited USDC that was sent to it directly (a "reconciled" event, ${reconciled.id}). Caracal cannot tell what that USDC was, so it cannot show a tax estimate from this wallet's payments.`,
     );
   }
-  return { payments, createdEvents };
+  return { payments, createdEvents, reconciled };
 }
 
-async function finish(chain: ChainReader, want: SplitExpectation, health: Retention, d: Decoded, boundary: { toLedger: number; to: string }): Promise<PaymentRead> {
+async function finish(chain: ChainReader, want: SplitExpectation, health: Retention, d: Decoded, boundary: { toLedger: number; to: string }, unclassified?: Unclassified): Promise<PaymentRead> {
   const { payments, createdEvents } = d;
   if (payments.length > MAX_PAYMENTS) throw new ChainReadError(`There are more than ${MAX_PAYMENTS} payments, more than Caracal can check one by one today.`);
 
@@ -442,7 +471,7 @@ async function finish(chain: ChainReader, want: SplitExpectation, health: Retent
     }
   }
 
-  return { kind: "read", payments, created, coverage: { fromLedger: health.oldestLedger, from: isoFromUnix(health.oldestLedgerCloseTime), toLedger: boundary.toLedger, to: boundary.to } };
+  return { kind: "read", payments, created, coverage: { fromLedger: health.oldestLedger, from: isoFromUnix(health.oldestLedgerCloseTime), toLedger: boundary.toLedger, to: boundary.to }, ...(unclassified ? { unclassified } : {}) };
 }
 
 // ---- the real RPC ----

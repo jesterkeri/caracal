@@ -36,12 +36,12 @@ async function callback(search: string, exchange: (code: string, opts?: { flowId
 }
 
 describe("s8 1: the callback's flow id boundary", () => {
-  it("control: an 8 and a 64 character id (with - and _) reach the exchange and go to /wallet", async () => {
+  it("control: an 8 and a 64 character id (with - and _) reach the exchange and go to /setup", async () => {
     for (const id of ["abcdefgh", "A-b_C-d_" + "x".repeat(56)]) {
       const exchange = vi.fn(async () => ({ error: null }));
       const r = await callback(`?code=good&sb_flow_id=${id}`, exchange);
       expect(exchange).toHaveBeenCalledWith("good", { flowId: id });
-      expect(r.to.pathname).toBe("/wallet");
+      expect(r.to.pathname).toBe("/setup");
       vi.resetModules();
     }
   });

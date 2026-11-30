@@ -144,11 +144,11 @@ async function callbackRoute(url: string, exchange: (code: string, o?: { flowId?
 }
 
 describe("s10 2: the callback and the site root stay on this origin", () => {
-  it("control: a plain code exchanges and goes to /wallet", async () => {
+  it("control: a plain code exchanges and goes to /setup", async () => {
     const exchange = vi.fn(async () => ({ error: null }));
     const r = await callbackRoute(`${ORIGIN}/auth/callback?code=good`, exchange);
     expect(exchange).toHaveBeenCalledWith("good", undefined);
-    expect(r.to.href).toBe(`${ORIGIN}/wallet`);
+    expect(r.to.href).toBe(`${ORIGIN}/setup`);
   });
 
   it("a doubled slash, repeated and bracketed keys never leave the origin or reach a log", async () => {

@@ -152,19 +152,19 @@ describe("Codex sign-in R2 #2: two sign-ins started in two tabs each finish with
 
   it("the first tab finishes first: both sign-ins finish", async () => {
     const { a, b, finish } = await twoTabs();
-    expect(await finish("code-a", a.flowId)).toBe("/wallet");
-    expect(await finish("code-b", b.flowId)).toBe("/wallet");
+    expect(await finish("code-a", a.flowId)).toBe("/setup");
+    expect(await finish("code-b", b.flowId)).toBe("/setup");
   });
 
   it("the second tab finishes first: both sign-ins finish", async () => {
     const { a, b, finish } = await twoTabs();
-    expect(await finish("code-b", b.flowId)).toBe("/wallet");
-    expect(await finish("code-a", a.flowId)).toBe("/wallet");
+    expect(await finish("code-b", b.flowId)).toBe("/setup");
+    expect(await finish("code-a", a.flowId)).toBe("/setup");
   });
 
   it("control: an address without a flow id still uses the latest verifier (the last tab started)", async () => {
     const { finish } = await twoTabs();
-    expect(await finish("code-b", null)).toBe("/wallet");
+    expect(await finish("code-b", null)).toBe("/setup");
   });
 
   it("a malformed flow id is refused as expired before anything is exchanged", async () => {

@@ -22,13 +22,18 @@ const MAX_BODY_BYTES = 16_000;
  * process. It is not a shared quota across server instances; that comes with the database, before a public deploy
  * (docs/fix-day.md).
  */
-const perClient = new WindowLimiter(6, 60_000);
-const perInstance = new WindowLimiter(60, 60_000);
+// Guests on one Wi-Fi share one address, so the count that matters is per address and wallet (6 a minute, checked once
+// the request is read); the per-address count only stops one address flooding the route, and the per-process count
+// bounds everything.
+const perClient = new WindowLimiter(60, 60_000);
+const perWallet = new WindowLimiter(6, 60_000);
+const perInstance = new WindowLimiter(120, 60_000);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
 export async function POST(request: Request): Promise<Response> {
-  if (!perClient.take(clientKey(request, process.env))) return json({ error: "Too many estimates were asked for from this address. Wait a minute and try again." }, 429);
+  const client = clientKey(request, process.env);
+  if (!perClient.take(client)) return json({ error: "Too many estimates were asked for from this address. Wait a minute and try again." }, 429);
   if (!perInstance.take("all")) return json({ error: "Caracal is answering too many estimates right now. Try again in a minute." }, 429);
   // The deadline covers the whole request, the body's read included (Codex tax R5): a body that stalls is given up
   // at the deadline or when the caller goes away, and its stream is cancelled.
@@ -57,6 +62,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     const parsed = parseTaxRequest(body);
     if (!parsed.ok) return json({ error: parsed.message }, 400);
+    if (!perWallet.take(`${client} ${parsed.req.wallet}`)) return json({ error: "Too many estimates were asked for this wallet from this address. Wait a minute and try again." }, 429);
     if (!/^https:\/\//i.test(NETWORK.rpcUrl)) return json({ error: "This server's Stellar RPC setting must be an https address." }, 500);
     const outcome = await runTaxEstimate(parsed.req, {
       chain: rpcChainReader(NETWORK.rpcUrl, until),

@@ -200,9 +200,9 @@ describe("adversary r4j: a refusal before anything was sent is not shown as a po
   });
 
   it("the relay's rate limit (429, answered before reading anything) is not shown as a possible wallet", async () => {
-    // Every caller shares one bucket unless a trusted proxy is configured: 10 a minute.
+    // Every caller shares one bucket unless a trusted proxy is configured: 60 a minute (10 until the per-wallet count, 30 Nov).
     const relay = await relayAnswer(async (POST) => {
-      for (let i = 0; i < 10; i++) await POST(post("not json"));
+      for (let i = 0; i < 60; i++) await POST(post("not json"));
     });
     expect(relay.status).toBe(429);
     const r = await afterCreateRefusedWith(relay.error);
@@ -221,7 +221,7 @@ describe("adversary r4j: a refusal before anything was sent is not shown as a po
 
   it("after the 429, a reload still lets a person who has no wallet create one", async () => {
     const relay = await relayAnswer(async (POST) => {
-      for (let i = 0; i < 10; i++) await POST(post("not json"));
+      for (let i = 0; i < 60; i++) await POST(post("not json"));
     });
     const r = await afterCreateRefusedWith(relay.error);
     expect(r.marker, "caracal.creationUnconfirmed outlives a refusal that sent nothing").toBeUndefined();

@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupBar } from "@/components/setup-steps";
 import { useEffect, useState } from "react";
 import { bindIfStillSignedIn, followAccount, readSignInState } from "@/lib/auth/account";
 import {
@@ -174,7 +175,8 @@ type State =
   // as an explicit choice with that warning.
   | { kind: "idle"; knownWallet?: boolean; checkFirst?: boolean; remembered?: string; storageUnread?: boolean }
   | { kind: "busy"; label: string }
-  | { kind: "connected"; contractId: string; txHash?: string }
+  /** `unkept`: this browser did not record the wallet as the account's, so other pages (and a reload) will not find it. */
+  | { kind: "connected"; contractId: string; txHash?: string; unkept?: true }
   // Create is offered after an error only with createAllowed: when the page
   // knows that no wallet was made (the passkey step failed, or the relay said
   // nothing was sent) and none was known before. Otherwise only Connect is
@@ -317,7 +319,7 @@ export default function WalletPage() {
     }
     // "not-saved": the wallet is this person's for this visit, but it will not
     // be restored on a later visit (mayRestoreWallet fails closed).
-    setState({ kind: "connected", contractId, txHash });
+    setState({ kind: "connected", contractId, txHash, ...(bound === "bound" ? {} : { unkept: true as const }) });
   }
 
   async function signOut() {
@@ -608,6 +610,8 @@ export default function WalletPage() {
 
   return (
     <main className="page">
+      {/* Done only for a wallet the next pages can find: one this browser recorded as the account's (adversary d33). */}
+      <SetupBar step={1} done={state.kind === "connected" && !state.unkept} />
       <h1 className="h1">Your Caracal wallet</h1>
       {account && (
         <p className="small muted -mt-2">
@@ -725,6 +729,11 @@ export default function WalletPage() {
             <a className="link small self-start" href={explorerLink("tx", state.txHash)}>
               Deployment transaction (fee paid by the sponsor)
             </a>
+          )}
+          {state.unkept && (
+            <p className="msg msg-unsure">
+              This browser did not record this wallet as your account&apos;s (its storage refused, or your sign-in could not be checked just now), so your other pages and a reload will not find it. Allow this site to store data, then reload this page and connect it again.
+            </p>
           )}
           <button className="btn btn-secondary btn-block" onClick={disconnect}>
             Disconnect

@@ -144,8 +144,8 @@ describe("s7: sign-ins started by the real browser client survive other tabs and
     const t2 = await b.tab();
     const c = await t2.start();
     expect(a.flowId).not.toBe(c.flowId);
-    expect(await b.callback(c.code, c.flowId)).toBe("/wallet");
-    expect(await b.callback(a.code, a.flowId)).toBe("/wallet");
+    expect(await b.callback(c.code, c.flowId)).toBe("/setup");
+    expect(await b.callback(a.code, a.flowId)).toBe("/setup");
   });
 
   it("a third tab opened at /signin (real readSignInState, no session) leaves both pending sign-ins finishable", async () => {
@@ -156,8 +156,8 @@ describe("s7: sign-ins started by the real browser client survive other tabs and
     const third = await b.tab();
     expect((await third.state()).kind).toBe("signed-out");
     expect([...b.jar.keys()].sort()).toEqual(before);
-    expect(await b.callback(a.code, a.flowId)).toBe("/wallet");
-    expect(await b.callback(c.code, c.flowId)).toBe("/wallet");
+    expect(await b.callback(a.code, a.flowId)).toBe("/setup");
+    expect(await b.callback(c.code, c.flowId)).toBe("/setup");
   });
 
   it("a third tab at /signin?code=junk (no flow id): both flow slots survive and both sign-ins finish", async () => {
@@ -166,8 +166,8 @@ describe("s7: sign-ins started by the real browser client survive other tabs and
     const c = await (await b.tab()).start();
     const third = await b.tab("?code=junk");
     await third.state();
-    expect(await b.callback(a.code, a.flowId)).toBe("/wallet");
-    expect(await b.callback(c.code, c.flowId)).toBe("/wallet");
+    expect(await b.callback(a.code, a.flowId)).toBe("/setup");
+    expect(await b.callback(c.code, c.flowId)).toBe("/setup");
   });
 
   it("a third tab at /signin?code=junk&sb_flow_id=<well-formed, names no flow> spends nothing", async () => {
@@ -178,8 +178,8 @@ describe("s7: sign-ins started by the real browser client survive other tabs and
     const third = await b.tab("?code=junk&sb_flow_id=0123456789abcdef");
     await third.state();
     expect([...b.jar.keys()].sort()).toEqual(before);
-    expect(await b.callback(a.code, a.flowId)).toBe("/wallet");
-    expect(await b.callback(c.code, c.flowId)).toBe("/wallet");
+    expect(await b.callback(a.code, a.flowId)).toBe("/setup");
+    expect(await b.callback(c.code, c.flowId)).toBe("/setup");
   });
 
   it("a crafted callback address (junk code, with no flow id or an unknown one) spends neither pending sign-in", async () => {
@@ -190,8 +190,8 @@ describe("s7: sign-ins started by the real browser client survive other tabs and
     expect(await b.callback("junk", "0123456789abcdef")).toBe("/signin?error=expired");
     expect([...b.jar.keys()].sort()).toEqual(before);
     expect(await b.callback("junk", null)).toBe("/signin?error=expired");
-    expect(await b.callback(a.code, a.flowId)).toBe("/wallet");
-    expect(await b.callback(c.code, c.flowId)).toBe("/wallet");
+    expect(await b.callback(a.code, a.flowId)).toBe("/setup");
+    expect(await b.callback(c.code, c.flowId)).toBe("/setup");
   });
 
   it("seven sign-ins in one browser: the two oldest are expired, the five newest finish, and the cookies stay bounded", async () => {
@@ -204,7 +204,7 @@ describe("s7: sign-ins started by the real browser client survive other tabs and
     const results: string[] = [];
     for (const f of flows) results.push(await b.callback(f.code, f.flowId));
     expect(results.slice(0, 2)).toEqual(["/signin?error=expired", "/signin?error=expired"]);
-    expect(results.slice(2)).toEqual(["/wallet", "/wallet", "/wallet", "/wallet", "/wallet"]);
+    expect(results.slice(2)).toEqual(["/setup", "/setup", "/setup", "/setup", "/setup"]);
     expect([...b.jar.keys()].filter((k) => k.includes("-flow-"))).toEqual([]);
   });
 });

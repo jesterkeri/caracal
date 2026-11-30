@@ -1,6 +1,8 @@
 "use client";
 
+import { SetupBar } from "@/components/setup-steps";
 import { useEffect, useState } from "react";
+import { prefillOf } from "@/lib/split/prefill";
 import { followAccount } from "@/lib/auth/account";
 import { browserStore } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -74,7 +76,9 @@ const STALE = STALE_TEXT;
 
 export default function SplitPage() {
   const [view, setView] = useState<View>({ kind: "checking" });
-  const [form, setForm] = useState<Form>(EMPTY_FORM);
+  // The form shows only once the wallet is read, after the first render, so filling it from the link here cannot
+  // differ from the server's render (lib/split/prefill.ts).
+  const [form, setForm] = useState<Form>(() => (typeof window === "undefined" ? EMPTY_FORM : { ...EMPTY_FORM, ...prefillOf(window.location.search) }));
   const [note, setNote] = useState<Note>({});
   const [account, setAccount] = useState<Account | null>(null);
   // Bumped every few seconds so the hold on writes (below) is read again and lifts on its own.
@@ -365,6 +369,7 @@ export default function SplitPage() {
 
   return (
     <main className="page">
+      <SetupBar step={2} done={view.kind === "ready" && view.loaded.kind === "present"} />
       <h1 className="h1">Your split and pots</h1>
       <p className="lead">
         Each payment you receive is divided on Stellar testnet into three pots, Tax, Goal and Spend, by a contract that only your passkey can move money out of.
@@ -471,7 +476,7 @@ export default function SplitPage() {
             </button>
           </section>
 
-          <section className="card">
+          <section className="card scroll-mt-20" id="move">
             <h2 className="h2">Move between pots</h2>
             <label className="field">
               From
@@ -502,7 +507,7 @@ export default function SplitPage() {
             </button>
           </section>
 
-          <section className="card">
+          <section className="card scroll-mt-20" id="change">
             <h2 className="h2">Change the split</h2>
             <p className="small muted">This applies to payments that arrive after the change. Money already in the pots stays where it is.</p>
             <label className="field">

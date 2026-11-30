@@ -112,6 +112,9 @@ describe("reading the real captured answers", () => {
         ledger: 5923564,
         occurredAt: "2026-11-25T21:17:43Z",
         units: BigInt(100000),
+        // The Goal and Tax pots' parts, as the real event recorded them (added for the Money page, 2026-11-28).
+        goalUnits: BigInt(15000),
+        taxUnits: BigInt(10000),
         invoiceRef: "INV-DAY2-2",
         from: OWNER,
       },
