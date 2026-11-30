@@ -233,9 +233,11 @@ export async function POST(request: Request) {
     // Simulated with every signature enforced and every wasm checked; see sponsor.ts.
     if (!built.ok) return refuse(built.error, built.status);
     // Counted per wallet only at the send itself, after every check that can still refuse: once the simulation has
-    // enforced every signature (Codex design R3), and after the last "too late" check, so a request refused for any
-    // reason uses up no wallet's count (adversary d39). The per-address and per-process counts above still bound
-    // everything before the policy and the simulation run.
+    // enforced every signature (Codex design R3), and after the last "too late" check, so a request Caracal itself
+    // refuses uses up no wallet's count (adversary d39). Upstream is called after the count, so a refusal by Channels
+    // or the proxy, even one known to come before anything was submitted, still uses it up (Codex design R4: no
+    // refund). The per-address and per-process counts above still bound everything before the policy and the
+    // simulation run.
     const counted = () => (perWallet.takeAll(actorsOf(verdict.body).map((a) => `${client} ${a}`)) ? null : refuse("Too many requests for this wallet. Wait a minute.", 429));
 
     if (!toProxy) {
