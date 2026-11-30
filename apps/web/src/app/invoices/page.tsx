@@ -43,16 +43,26 @@ const OPENING_UNKNOWN_KEY = "caracal.invoiceOpeningUnknown";
 /** Invoice ids whose opening answer was lost, and when: kept in this tab, and in localStorage across a reload. */
 const openingUnknown = new Map<string, number>();
 
-function rememberUnknownOpening(ref: string) {
+/** The saved openings map, or an empty one for a missing, damaged or non-object value (which is then overwritten). */
+function savedOpenings(): Record<string, unknown> {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(OPENING_UNKNOWN_KEY) ?? "{}") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Records that this opening may still land, in this tab and in localStorage (a damaged saved value is replaced). */
+function rememberUnknownOpening(ref: string): void {
   const at = Date.now();
   openingUnknown.set(ref, at);
   try {
-    const saved = JSON.parse(window.localStorage.getItem(OPENING_UNKNOWN_KEY) ?? "{}") as Record<string, unknown>;
     // Old entries are dropped so the record stays small.
-    const kept = Object.fromEntries(Object.entries(saved).filter(([, t]) => typeof t === "number" && at - t < OPENING_SETTLE_MS));
+    const kept = Object.fromEntries(Object.entries(savedOpenings()).filter(([, t]) => typeof t === "number" && at - t < OPENING_SETTLE_MS));
     window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...kept, [ref]: at }));
   } catch {
-    // storage blocked: this tab still remembers it
+    // storage blocked: this tab still remembers it, and after a reload the list's entry holds Create (openingMayStillLand)
   }
 }
 
@@ -60,7 +70,7 @@ function rememberUnknownOpening(ref: string) {
 function forgetOpening(ref: string) {
   openingUnknown.delete(ref);
   try {
-    const saved = JSON.parse(window.localStorage.getItem(OPENING_UNKNOWN_KEY) ?? "{}") as Record<string, unknown>;
+    const saved = savedOpenings();
     delete saved[ref];
     window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify(saved));
   } catch {
@@ -254,18 +264,16 @@ function mayStillOpen(ref: string): boolean {
 }
 
 /**
- * Whether an earlier opening from this browser may still land: its answer was lost (or the page sending it went away)
- * less than OPENING_SETTLE_MS ago, in this tab or another (localStorage), and the list does not show it on chain.
+ * Whether an earlier opening may still land: an entry in the list is not on chain and not yet proven unable to open,
+ * or this browser recorded one (its answer was lost, or the page sending it went away) less than OPENING_SETTLE_MS
+ * ago, in this tab or another (localStorage), that the list does not show on chain.
  * Create waits for it, since each press makes a fresh ref the contract cannot see as a repeat (adversary i32).
  */
 function openingMayStillLand(rows: readonly ShownRow[]): boolean {
-  const refs = new Set(openingUnknown.keys());
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(OPENING_UNKNOWN_KEY) ?? "{}") as unknown;
-    if (saved && typeof saved === "object" && !Array.isArray(saved)) for (const k of Object.keys(saved)) refs.add(k);
-  } catch {
-    // nothing saved, or storage blocked: this tab's own record still counts
-  }
+  // An entry the network has not shown, and has not yet read past the last ledger its opening could land at, may
+  // still open: from this browser or any other device, whatever this browser's storage kept (adversary i33).
+  if (rows.some((r) => r.chain === null && !cannotOpenAnyMore(r))) return true;
+  const refs = new Set([...openingUnknown.keys(), ...Object.keys(savedOpenings())]);
   const onChain = new Set(rows.filter((r) => r.chain !== null && r.chain !== "unreadable").map((r) => r.invoice_ref));
   return [...refs].some((ref) => !onChain.has(ref) && mayStillOpen(ref));
 }
