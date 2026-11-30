@@ -106,10 +106,11 @@ describe("Codex sign-in R1 #1: a fragment holding tokens is always cleared", () 
     expect(r.logged).not.toContain("SENTINEL");
   });
 
-  it("control: a refused replaceState with only error fields keeps the page (and its shown cause), loading nothing again", async () => {
+  // Changed by Codex sign-in R2 (disclosed): any field's value may carry a token, so a refused replaceState now loads
+  // the page again without the fragment whatever its fields are. This was a control here that expected no reload.
+  it("a refused replaceState with only error fields also loads the page again without the fragment", async () => {
     const r = await visit("?error=not_started", "#error=invalid_request&error_code=flow_state_already_used", { historyRefuses: true });
-    expect(r.replace).not.toHaveBeenCalled();
-    expect(r.message).toBe(SIGNIN_ERRORS.expired);
+    expect(r.replace).toHaveBeenCalledWith("/signin?error=not_started");
   });
 });
 

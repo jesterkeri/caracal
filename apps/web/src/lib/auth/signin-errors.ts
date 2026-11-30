@@ -119,6 +119,19 @@ export function upstreamLogLabel(value: string | null): string {
   return LOGGABLE_UPSTREAM.has(value) ? value : "unrecognized";
 }
 
+/** The shape auth-js gives a PKCE flow id (auth-js 2.119.2 lib/helpers.ts PKCE_FLOW_ID_PATTERN). */
+const FLOW_ID = /^[a-zA-Z0-9_-]{8,64}$/;
+
+/**
+ * The sign-in's flow id from a callback address (sb_flow_id): the id itself, "none" when the address has none, or
+ * "invalid" for a value auth-js would not accept (Codex sign-in R2).
+ */
+export function callbackFlowId(params: URLSearchParams): string | "none" | "invalid" {
+  const v = params.get("sb_flow_id");
+  if (v === null) return "none";
+  return FLOW_ID.test(v) ? v : "invalid";
+}
+
 /** Same-origin /signin URL carrying an error code. */
 export function signinUrl(origin: string, code: SigninErrorCode | null): URL {
   const to = new URL("/signin", origin);

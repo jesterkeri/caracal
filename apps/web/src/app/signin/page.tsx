@@ -19,14 +19,11 @@ let signingOutHere = false;
 let signOutsHere = 0;
 /** Supabase's error from the address fragment, kept briefly for an effect run again at once (see the effect). */
 let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null = null;
-/** The fragment's fields that are only an error report. Anything else (a token above all) must not stay in the address. */
-const ERROR_FIELDS = new Set(["error", "error_code", "error_description"]);
-
 /**
  * Reads the error fields of the address fragment, logs the error's name if it is a known one, and clears the fragment.
  * Returns undefined when there is no fragment, else the cause it names (null for none). If the browser refuses
- * history.replaceState (a sandboxed frame, a rate limit) and the fragment holds anything but error fields, the page is
- * loaded again without it, so a token is never left in the address (adversary s3, Codex sign-in R1).
+ * history.replaceState (a sandboxed frame, a rate limit), the page is loaded again without the fragment, so a token is
+ * never left in the address, whichever field carries it (adversary s3, Codex sign-in R1 and R2).
  */
 function takeFragmentCause(): SigninErrorCode | null | undefined {
   const rawHash = window.location.hash ?? "";
@@ -38,13 +35,13 @@ function takeFragmentCause(): SigninErrorCode | null | undefined {
   try {
     history.replaceState(null, "", without);
   } catch (e) {
+    // Any field's value may carry a token (a crafted #error_description=..., say), so the page is loaded again without
+    // the fragment whatever its fields are (Codex sign-in R2).
     console.error("could not clear the address fragment:", e instanceof Error ? e.name : "unknown");
-    if ([...hash.keys()].some((k) => !ERROR_FIELDS.has(k))) {
-      try {
-        window.location.replace(without);
-      } catch (e2) {
-        console.error("could not reload without the address fragment:", e2 instanceof Error ? e2.name : "unknown");
-      }
+    try {
+      window.location.replace(without);
+    } catch (e2) {
+      console.error("could not clear the address fragment by loading the page again either, so it may still hold it:", e2 instanceof Error ? e2.name : "unknown");
     }
   }
   return cause;
