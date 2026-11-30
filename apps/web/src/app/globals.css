@@ -378,14 +378,14 @@ body {
   html:has(.setup-foot) main.page > h1.h1 { display: none; }
   .setup-foot { position: fixed; z-index: 30; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%);
     display: flex; width: min(calc(100% - 2rem), 26rem); align-items: center; justify-content: space-between; gap: 0.75rem; padding: 6px; border-radius: 999px;
-    background: rgb(20 20 20 / 0.86); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
-    box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08); }
-  .setup-back { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 999px; color: #fff; background: rgb(255 255 255 / 0.1); }
+    background: color-mix(in srgb, var(--c-card) 55%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+    box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.35), inset 0 0 0 1px color-mix(in srgb, var(--c-text) 10%, transparent); }
+  .setup-back { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 999px; color: var(--c-text); background: color-mix(in srgb, var(--c-text) 7%, transparent); }
   .setup-back:active { transform: scale(0.96); }
   .setup-foot .btn { min-height: 48px; padding: 0 1.5rem; }
   .setup-next:not(:disabled)::after { content: "\2192"; }
-  .setup-foot .setup-next:disabled { opacity: 1; background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.4); }
-  .setup-skip { color: #fff; background: rgb(255 255 255 / 0.12); }
+  .setup-foot .setup-next:disabled { opacity: 1; background: color-mix(in srgb, var(--c-text) 7%, transparent); color: color-mix(in srgb, var(--c-text) 40%, transparent); }
+  .setup-skip { color: var(--c-text); background: color-mix(in srgb, var(--c-text) 8%, transparent); }
   html:has(.setup-foot) .tabbar { display: none; }
   /* /wallet's Disconnect would out-weigh the dock's Next during setup: a small muted link there. */
   html:has(.setup-foot) .wallet-disconnect { min-height: 0; width: auto; align-self: flex-start; padding: 0; background: none; box-shadow: none; font-size: 0.875rem; font-weight: 500; color: var(--c-muted); text-decoration: underline; text-underline-offset: 3px; }
