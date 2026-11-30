@@ -1,13 +1,13 @@
 // Shared Wi-Fi (Joshua's decision, 30 Nov, before the Lagos showcase): guests on one Wi-Fi share one public address,
 // so the relay, the Money page's payments read and the tax estimate count requests per address AND wallet, with a
 // looser per-address count and the per-process count as the outer bounds.
-// Real: the three routes, the relay's policy (checkPayload, actorOf), clientKey on Vercel (VERCEL=1). Faked: the
+// Real: the three routes, the relay's policy (checkPayload, actorsOf), clientKey on Vercel (VERCEL=1). Faked: the
 // chain's answers (every contract reads as a Caracal passkey wallet; the fee account cannot be loaded, so a relay
 // request that passed its counts ends in a 503 before anything is built), and the payments and estimate reads
 // (an RPC that never answers until the caller goes away).
 import { Address, rpc, StrKey, xdr } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { actorOf } from "../src/lib/relay/policy";
+import { actorsOf, WindowLimiter } from "../src/lib/relay/policy";
 import { SMART_ACCOUNT, TOKENS } from "../src/lib/stellar/config";
 import { SHARED_DEPLOYER, SPLIT_ID, transferArgs } from "./relay-fixtures";
 
@@ -96,8 +96,8 @@ describe("shared Wi-Fi: the relay counts per address and wallet", () => {
     expect(next.error).toMatch(/^Too many requests\. Wait a minute\. Nothing was sent\.$/);
   });
 
-  it("actorOf: the signing passkey wallet; for a creation by the shared deployer, the deployer and the salt", () => {
-    expect(actorOf(JSON.parse(transferBy(wallet(3))))).toBe(wallet(3));
+  it("actorsOf: the signing passkey wallets; for a creation by the shared deployer alone, the deployer and the salt", () => {
+    expect(actorsOf(JSON.parse(transferBy(wallet(3))))).toEqual([wallet(3)]);
     const create = (salt: number) =>
       xdr.HostFunction.hostFunctionTypeCreateContractV2(
         new xdr.CreateContractArgsV2({
@@ -106,9 +106,21 @@ describe("shared Wi-Fi: the relay counts per address and wallet", () => {
           constructorArgs: [],
         }),
       ).toXDR("base64");
-    const a = actorOf({ func: create(1), auth: [] });
+    const [a] = actorsOf({ func: create(1), auth: [] });
     expect(a).toBe(`${SHARED_DEPLOYER}/${"01".repeat(32)}`);
-    expect(actorOf({ func: create(2), auth: [] })).not.toBe(a);
+    expect(actorsOf({ func: create(2), auth: [] })).not.toEqual([a]);
+  });
+});
+
+describe("WindowLimiter.takeAll", () => {
+  it("records every key only when all have room, so a refusal uses up nobody's count", () => {
+    const l = new WindowLimiter(2, 60_000);
+    expect(l.takeAll(["a", "b"], 0)).toBe(true);
+    expect(l.takeAll(["a", "a"], 1)).toBe(true); // one hit, not two
+    expect(l.takeAll(["a", "b"], 2)).toBe(false); // a is full
+    expect(l.takeAll(["b"], 3)).toBe(true); // b kept its room
+    expect(l.takeAll(["b"], 4)).toBe(false);
+    expect(l.takeAll(["a", "b"], 60_000)).toBe(true); // a fresh window
   });
 });
 

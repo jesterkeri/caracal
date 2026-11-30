@@ -42,7 +42,7 @@ import { refusalText } from "@/lib/relay/refusal";
 import { Keypair, rpc, xdr } from "@stellar/stellar-sdk";
 import { NETWORK, SMART_ACCOUNT, SPLIT_CALLABLE_WASM } from "@/lib/stellar/config";
 import { CARACAL_POLICY } from "@/lib/relay/caracal-policy";
-import { actorOf, checkPayload, clientKey, readBounded, WindowLimiter } from "@/lib/relay/policy";
+import { actorsOf, checkPayload, clientKey, readBounded, WindowLimiter } from "@/lib/relay/policy";
 import { REFUSED_BEFORE_SUBMIT, channelsClient, codeOf, isTxHash, safeTransactionId, submitToChannels, type Submitter } from "@/lib/relay/channels";
 import { buildSponsoredTx, serial, type SponsorDeps } from "@/lib/relay/sponsor";
 import { isLoopback, rpcContractLookup } from "@/lib/relay/wasm-lookup";
@@ -170,7 +170,7 @@ export async function POST(request: Request) {
   // was sent": the wallet page needs it to offer creation again, and the
   // invoice and split pages need it to tell a refusal from a lost answer.
   if (!verdict.ok) return refuse(verdict.error, verdict.status);
-  if (!perWallet.take(`${client} ${actorOf(verdict.body)}`)) return refuse("Too many requests for this wallet. Wait a minute.", 429);
+  if (!perWallet.takeAll(actorsOf(verdict.body).map((a) => `${client} ${a}`))) return refuse("Too many requests for this wallet. Wait a minute.", 429);
 
   // Only the shared deployer's wallet deployment goes to SDF's proxy as
   // { func, auth }: it names its exact code hash and no existing contract's

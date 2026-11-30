@@ -414,6 +414,24 @@ export class WindowLimiter {
     private readonly maxKeys = 10_000,
   ) {}
 
+  /**
+   * Records a hit for every key in `keys`, only if none of them is over its limit; returns false (recording nothing)
+   * otherwise, so a refused request does not use up the counts of the keys that had room.
+   */
+  takeAll(keys: string[], now = Date.now()): boolean {
+    const unique = [...new Set(keys)];
+    const fresh = unique.filter((k) => {
+      const h = this.hits.get(k);
+      return !h || now - h.start >= this.windowMs || now < h.start;
+    });
+    if (unique.some((k) => !fresh.includes(k) && this.hits.get(k)!.n >= this.limit)) return false;
+    const newKeys = fresh.filter((k) => !this.hits.has(k)).length;
+    if (newKeys > 0 && this.hits.size + newKeys > this.maxKeys) this.sweep(now);
+    if (newKeys > 0 && this.hits.size + newKeys > this.maxKeys) return false;
+    for (const k of unique) this.take(k, now);
+    return true;
+  }
+
   /** Records a hit for `key`; returns false when the key is over its limit. */
   take(key: string, now = Date.now()): boolean {
     const h = this.hits.get(key);
@@ -437,19 +455,25 @@ export class WindowLimiter {
 
 /**
  * Who a request that passed checkPayload acts for, so the relay can count requests per wallet as well as per
- * address (guests on one Wi-Fi share one address). It is the passkey wallet that signs it; for a wallet creation
- * signed by the kit's shared deployer, it is that deployer and the creation's salt, which name the new wallet. Only
- * a key for counting: nothing is allowed or refused by it beyond the count.
+ * address (guests on one Wi-Fi share one address). It is every passkey wallet that signs it, each counted, so an
+ * extra entry from another wallet cannot move the count off the wallet the call is for (adversary d36); for a wallet
+ * creation signed only by the kit's shared deployer, it is that deployer and the creation's salt, which name the new
+ * wallet. Only keys for counting: nothing is allowed or refused by them beyond the count.
  */
-export function actorOf(body: { func: string; auth: string[] }): string {
+export function actorsOf(body: { func: string; auth: string[] }): string[] {
+  const wallets = new Set<string>();
   for (const a of body.auth) {
     const cr = xdr.SorobanAuthorizationEntry.fromXDR(a, "base64").credentials();
     const name = cr.switch().name;
     if (name !== "sorobanCredentialsAddressV2" && name !== "sorobanCredentialsAddress") continue;
     const signer = Address.fromScAddress((name === "sorobanCredentialsAddressV2" ? cr.addressV2() : cr.address()).address()).toString();
-    if (signer.startsWith("C")) return signer;
+    if (signer.startsWith("C")) wallets.add(signer);
   }
-  const fn = xdr.HostFunction.fromXDR(body.func, "base64");
+  return wallets.size > 0 ? [...wallets] : [actorOfCall(body.func)];
+}
+
+function actorOfCall(func: string): string {
+  const fn = xdr.HostFunction.fromXDR(func, "base64");
   const kind = fn.switch().name;
   if (kind === "hostFunctionTypeCreateContract" || kind === "hostFunctionTypeCreateContractV2") {
     const pre = (kind === "hostFunctionTypeCreateContractV2" ? fn.createContractV2() : fn.createContract()).contractIdPreimage();
