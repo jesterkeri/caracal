@@ -10,7 +10,7 @@ import { splitAddressFor } from "@/lib/stellar/split-address";
 import { NETWORK } from "@/lib/stellar/config";
 import { credentialInKitError, walletAddressFor, walletStatus, type LedgerReader } from "@/lib/stellar/wallet-lookup";
 import { formatUsdc, parseUsdc } from "@/lib/invoices/amount";
-import { attemptIn, beginAttempt, cancelSlot, endAttempt, refusedText } from "@/lib/invoices/attempt";
+import { attemptIn, beginAttempt, cancelSlot, endAttempt, isLedger, refusedText } from "@/lib/invoices/attempt";
 import { browserLocks, type Locks } from "@/lib/auth/creation-lock";
 import { confirmedOf, payKey, updateConfirmed, type Confirmed } from "@/lib/invoices/confirmed";
 import { OPENING_LEDGERS, bounded, cancelInvoice, createInvoice, isCaracalSplit, latestLedger, readConfig, readInvoiceAt, type WriteOutcome } from "@/lib/invoices/chain";
@@ -180,8 +180,8 @@ function renewOpening(ref: string): void {
 const OPENING_BY_KEY = "caracal.invoiceOpeningBy";
 
 /**
- * The saved last ledgers: the map; "damaged" for a value that is not an object of whole ledgers; null when storage
- * cannot be read. Neither is ever read as none.
+ * The saved last ledgers: the map; "damaged" for a value that is not an object of ledgers (whole numbers 1 to 2^32 - 1);
+ * null when storage cannot be read. Neither is ever read as none.
  */
 function readOpeningsBy(): Record<string, number> | "damaged" | null {
   let raw: string | null;
@@ -195,7 +195,8 @@ function readOpeningsBy(): Record<string, number> | "damaged" | null {
     const v: unknown = JSON.parse(raw);
     if (!v || typeof v !== "object" || Array.isArray(v)) return "damaged";
     const entries = Object.entries(v as Record<string, unknown>);
-    if (entries.some(([, b]) => !Number.isSafeInteger(b))) return "damaged";
+    // A ledger the network can never reach (beyond u32) would hold Create for ever, so it is damaged too (adversary i44).
+    if (entries.some(([, b]) => !isLedger(b))) return "damaged";
     return Object.fromEntries(entries as [string, number][]);
   } catch {
     return "damaged";

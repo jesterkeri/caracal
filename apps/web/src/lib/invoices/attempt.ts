@@ -22,7 +22,8 @@ export type Attempt = { id: string; by: number };
 /** Where one invoice's record lives: its last ledger and its id, and the Web Lock that guards them. */
 export type Slot = { lock: string; get(): { by: unknown; id: unknown }; set(a: Attempt): void; remove(): void };
 
-const isLedger = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= 0xffff_ffff;
+/** A Stellar ledger number: a whole number from 1 to 2^32 - 1 (ledgers are numbered with a u32). */
+export const isLedger = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= 0xffff_ffff;
 
 const parseJson = (raw: string | null): unknown => {
   try {
