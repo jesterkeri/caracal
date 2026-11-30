@@ -327,6 +327,11 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
   const pct = (bps: number) => `${bpsText(bps)}%`;
   /** A slider's value (percent) to basis points. */
   const fromRange = (v: string) => Math.round(Number(v) * 100);
+  // A saved split can be outside the sliders' usual ranges (/split takes any Tax and Goal up to 100% together), so
+  // each slider reaches at least the saved value, and a move never takes Tax and Goal past 100% (adversary d15).
+  const max = { tax: Math.max(MAXS.tax, saved.tax / 100), goal: Math.max(MAXS.goal, saved.goal / 100) };
+  const setTax = (bps: number) => setCur({ ...cur, tax: Math.min(bps, 10_000 - cur.goal) });
+  const setGoal = (bps: number) => setCur({ ...cur, goal: Math.min(bps, 10_000 - cur.tax) });
   return (
     <section className={`mo-split ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
       <button className="mo-li" type="button" aria-expanded={open} aria-controls="split-body" onClick={() => setOpen(!open)}>
@@ -357,11 +362,11 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
           </div>
           <label className="field">
             <span className="sr-only">Tax share</span>
-            <input className="sp-range" type="range" min={0} max={MAXS.tax} step={0.5} value={cur.tax / 100} aria-label="Tax share" aria-valuetext={`Tax ${pct(cur.tax)}, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setCur({ ...cur, tax: fromRange(e.target.value) })} />
+            <input className="sp-range" type="range" min={0} max={max.tax} step={0.5} value={cur.tax / 100} aria-label="Tax share" aria-valuetext={`Tax ${pct(cur.tax)}, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setTax(fromRange(e.target.value))} />
           </label>
           <label className="field">
             <span className="sr-only">Goal share</span>
-            <input className="sp-range" type="range" min={0} max={MAXS.goal} step={0.5} value={cur.goal / 100} aria-label="Goal share" aria-valuetext={`Goal ${pct(cur.goal)}, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setCur({ ...cur, goal: fromRange(e.target.value) })} />
+            <input className="sp-range" type="range" min={0} max={max.goal} step={0.5} value={cur.goal / 100} aria-label="Goal share" aria-valuetext={`Goal ${pct(cur.goal)}, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setGoal(fromRange(e.target.value))} />
           </label>
           <dl className="sp-legend num">
             <div>

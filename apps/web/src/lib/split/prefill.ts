@@ -4,7 +4,8 @@
 
 export type Prefill = { newTax?: string; newGoal?: string; moveFrom?: "Goal"; moveTo?: "Spend"; moveAmount?: string };
 
-const PCT = /^\d{1,2}(\.\d{1,2})?$/;
+/** 0 to 99.99, or 100 (a whole pot: a saved split can give one side all of it, adversary d15). */
+const PCT = /^(\d{1,2}(\.\d{1,2})?|100(\.0{1,2})?)$/;
 const USDC = /^\d{1,12}(\.\d{1,7})?$/;
 
 export function prefillOf(search: string): Prefill {

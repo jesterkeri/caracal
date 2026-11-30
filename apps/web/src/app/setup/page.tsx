@@ -18,7 +18,8 @@ export default function SetupPage() {
   const loaded = split.kind === "read" ? split.loaded : null;
 
   const wallet: Status = who.kind === "ready" ? "done" : who.kind === "no-wallet" ? "todo" : "unknown";
-  const splitStatus: Status = wallet === "todo" ? "todo" : loaded?.kind === "present" ? "done" : loaded?.kind === "absent" ? "todo" : "unknown";
+  // An archived split was read: it is not done (it needs attention on step 2), not "could not be checked" (adversary d15).
+  const splitStatus: Status = wallet === "todo" ? "todo" : loaded?.kind === "present" ? "done" : loaded?.kind === "absent" || loaded?.kind === "archived" ? "todo" : "unknown";
   const tax: Status = wallet !== "done" ? "todo" : taxSeen ? "done" : "todo";
   const statuses: Status[] = [wallet, splitStatus, tax];
   const ready = wallet === "done" && splitStatus === "done";
