@@ -210,9 +210,9 @@ export default function HomePage() {
               </span>
             )}
             <p className="mo-note">
-              {goal ? `${goal.name}, ${Math.min(100, Number((goalSaved * BigInt(100)) / goal.target))}% of ${unitsText(goal.target)} USDC. ` : "No goal yet. "}
+              {!plans.ok ? "The plans saved in this browser could not be read. " : goal ? `${goal.name}, ${Math.min(100, Number((goalSaved * BigInt(100)) / goal.target))}% of ${unitsText(goal.target)} USDC. ` : "No goal yet. "}
               <a className="link" href="/money#savings">
-                {goal ? "Edit goal" : "Set a goal"}
+                {!plans.ok ? "Open Money" : goal ? "Edit goal" : "Set a goal"}
               </a>
             </p>
           </StackCard>

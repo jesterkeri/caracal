@@ -8,11 +8,22 @@ export type Question = { q: string; salt: string; hash: string };
 
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-/** Answers match whatever the case and spacing. */
-export const normal = (a: string) => a.trim().toLowerCase().replace(/\s+/g, " ");
+/** Answers match whatever the case, spacing and Unicode spelling (an accented letter typed as one character or as a letter and a mark, adversary d10). */
+export const normal = (a: string) => a.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+/** The form answers were kept in before d10, without Unicode normalisation. */
+const legacyNormal = (a: string) => a.trim().toLowerCase().replace(/\s+/g, " ");
+
+const digest = async (salt: string, text: string) => hex(await crypto.subtle.digest("SHA-256", enc.encode(`${salt}:${text}`)));
 
 export async function hashAnswer(answer: string, salt: string): Promise<string> {
-  return hex(await crypto.subtle.digest("SHA-256", enc.encode(`${salt}:${normal(answer)}`)));
+  return digest(salt, normal(answer));
+}
+
+/** One answer against its kept hash: the NFC form, or, for an answer kept before d10 in whichever spelling it was typed, the decomposed or as-typed form. */
+async function answerMatches(x: Question, answer: string): Promise<boolean> {
+  const forms = new Set([normal(answer), legacyNormal(answer.normalize("NFD")), legacyNormal(answer)]);
+  for (const f of forms) if ((await digest(x.salt, f)) === x.hash) return true;
+  return false;
 }
 
 export async function makeQuestion(q: string, answer: string): Promise<Question> {
@@ -21,8 +32,8 @@ export async function makeQuestion(q: string, answer: string): Promise<Question>
 }
 
 export async function answersMatch(qs: Question[], answers: string[]): Promise<boolean> {
-  const got = await Promise.all(qs.map((x, i) => hashAnswer(answers[i] ?? "", x.salt)));
-  return got.every((h, i) => h === qs[i]!.hash);
+  const got = await Promise.all(qs.map((x, i) => answerMatches(x, answers[i] ?? "")));
+  return got.every(Boolean);
 }
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;

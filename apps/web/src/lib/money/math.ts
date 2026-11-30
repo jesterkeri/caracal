@@ -121,7 +121,10 @@ export function safeToSpend(x: SafeInput): SafeResult | null {
     if (k === null) return null;
     subsKobo += k;
   }
-  const goalGapUnits = x.goals.reduce((a, g) => a + max0(goalQuota(g, x.goalPotUnits, x.today) - shareOf(x.goalThisMonthUnits, g.share)), ZERO);
+  // A goal's need this month is worked from the pot as it stood when the month began, then this month's arrivals are
+  // taken off it once. Working it from today's pot as well counted them twice (adversary d3, d7, d10).
+  const startPot = max0(x.goalPotUnits - x.goalThisMonthUnits);
+  const goalGapUnits = x.goals.reduce((a, g) => a + max0(goalQuota(g, startPot, x.today) - shareOf(x.goalThisMonthUnits, g.share)), ZERO);
   const goalGapKobo = unitsToKobo(goalGapUnits, x.rate)!;
   const taxGapKobo = max0(x.taxEstimateKobo - taxPotKobo);
   const heldKobo = billsKobo + subsKobo + goalGapKobo + taxGapKobo;
