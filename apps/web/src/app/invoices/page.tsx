@@ -179,6 +179,14 @@ function renewOpening(ref: string): void {
  */
 const OPENING_BY_KEY = "caracal.invoiceOpeningBy";
 
+/** The entry that stands in for a damaged ledgers record: a hold by ledger, like any other entry (Codex invoices R12 #1). */
+const DAMAGED_OPENINGS = "(damaged record)";
+/**
+ * How far past the ledger read for a send a damaged ledgers record holds Create: twice an opening's own window, as an
+ * opening in it may have read its ledger a little after this tab read `tip`.
+ */
+const DAMAGED_HOLD_LEDGERS = 2 * OPENING_LEDGERS;
+
 /**
  * The saved last ledgers: the map; "damaged" for a value that is not an object of ledgers (whole numbers 1 to 2^32 - 1);
  * null when storage cannot be read. Neither is ever read as none.
@@ -222,14 +230,16 @@ async function holdForSend(ref: string, opensBy: number, tip: number, locks: Loc
         const by = readOpeningsBy();
         if (o.kind !== "ok" || by === null) return void (out = { ok: false, why: "unreadable" });
         if (by === "damaged") {
-          // What it held cannot be told, so it becomes a hold from now in the openings record (as a damaged openings
-          // record does, openingsHeld), which ends after OPENING_SETTLE_MS, and the ledgers start again: kept as it
-          // was, it would hold Create for ever (adversary i43).
+          // What it held cannot be told. Kept as it was, it would hold Create for ever (adversary i43); a hold by the
+          // device clock would end early when the clock jumps (Codex invoices R12 #1). So it is replaced by one hold
+          // by ledger, from the network's ledger read for this send: no opening recorded in it can land after
+          // DAMAGED_HOLD_LEDGERS past that, as each could land for OPENING_LEDGERS past a ledger read about then.
+          // Only that one write is made, and it is read back; nothing is sent this time either way.
+          const held = { [DAMAGED_OPENINGS]: tip + DAMAGED_HOLD_LEDGERS };
           try {
-            window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...o.map, [UNREADABLE_OPENING]: Date.now() }));
-            window.localStorage.setItem(OPENING_BY_KEY, "{}");
+            window.localStorage.setItem(OPENING_BY_KEY, JSON.stringify(held));
           } catch {
-            // not kept: the damaged record stays, and the next press tries again
+            // not kept: the damaged record stays, and still holds Create
           }
           return void (out = { ok: false, why: "unreadable" });
         }

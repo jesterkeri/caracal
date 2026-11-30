@@ -6,7 +6,7 @@
 // the entries it keeps are only those at or above the tip, and forgetOpening drops only its own ref.
 // Real: the invoices page, src/lib/invoices/*, the repo's shared test Web Locks. Faked: React state, network, the chain
 // write, the wallet kit's load, localStorage (a Map), the clock (Date.now, shifted). Harness from adversary-i43.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { splitAddressFor } from "../src/lib/stellar/split-address";
 import { TOKENS } from "../src/lib/stellar/config";
 
@@ -15,6 +15,8 @@ const SPLIT = splitAddressFor(WALLET);
 const BY_KEY = "caracal.invoiceOpeningBy";
 const OTHER_REF = "00112233445566778899aabbccddeeff";
 const TIP = 1000;
+/** The network's latest ledger the page reads (Codex invoices R12 #1: "an hour later" moves the network on too). */
+let networkTip = TIP;
 
 type El = { props?: { children?: unknown; onSubmit?: (e: { preventDefault(): void }) => unknown } };
 function walk(node: unknown, f: (el: El) => void) {
@@ -96,7 +98,7 @@ async function tab(b: ReturnType<typeof browser>) {
   vi.doMock("@/lib/supabase/client", () => ({ supabaseBrowser: () => ({ auth }) }));
   vi.doMock("@/lib/stellar/kit", () => ({
     HTTPS_RPC_REQUIRED: "https required",
-    getKit: async () => ({ rpc: { getLatestLedger: async () => ({ sequence: TIP }) }, connectWallet: async () => ({ contractId: WALLET }) }),
+    getKit: async () => ({ rpc: { getLatestLedger: async () => ({ sequence: networkTip }) }, connectWallet: async () => ({ contractId: WALLET }) }),
   }));
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
@@ -123,6 +125,10 @@ const IMPOSSIBLE: [string, number][] = [
 ];
 
 describe("adversary i44: an opening's last ledger no network can reach", () => {
+  beforeEach(() => {
+    networkTip = TIP;
+  });
+
   it("control: a record whose only entry is a ledger the network is already past does not hold Create", async () => {
     const b = browser();
     b.kept.set(BY_KEY, JSON.stringify({ [OTHER_REF]: TIP - 1 }));
@@ -150,6 +156,9 @@ describe("adversary i44: an opening's last ledger no network can reach", () => {
     const before = b.created.length;
     // An hour on the device's clock: every stamp the page keeps has long expired.
     clockJumps(60 * 60_000);
+    // ...and on the network, about 720 ledgers (changed in Codex invoices R12 #1: a damaged record now holds by ledger,
+    // not by the clock, so an hour that only the clock saw is no longer enough; the assertion is unchanged).
+    networkTip = TIP + 720;
     const later = await tab(b);
     await later.press();
     await until("the second answer", () => said(later.notices) !== "");
