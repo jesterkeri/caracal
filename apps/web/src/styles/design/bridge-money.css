@@ -1,0 +1,24 @@
+/* Money and Cash out: what the design's own sheets (nv-head, amt-hero, tf) need where this app's shared <Sheet> draws the head
+   and the fields keep their .input class (tests find them by it). Scoped to the two pages; imported after the design's sheets. */
+main:has(> .mo, > .co) dialog.sheet .sheet-h { margin-bottom: 14px; }
+main:has(> .mo, > .co) dialog.sheet .sheet-h h2 { margin: 0; font-size: 1.375rem; font-weight: 500; letter-spacing: -0.01em; }
+main:has(> .mo, > .co) dialog.sheet .sheet-x { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--color-on-surface); cursor: pointer; }
+main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
+/* the design's text field: the label sits left and the value right, whatever else .input says */
+.tf input.input, .tf select.select { width: auto; min-height: 52px; padding: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 1rem; }
+.sheet .nv-btns { margin-top: 16px; }
+.sheet form > .tf-group, .sheet form > .amt-hero { margin-bottom: 12px; }
+.gm-pair { display: grid; gap: 8px; }
+/* Cash out's confirm receipt carries long account addresses: the row stacks and the address wraps */
+.co-rcpt .rr.co-addr { flex-direction: column; align-items: stretch; gap: 6px; }
+.co-rcpt .v.addr { text-align: left; word-break: break-all; font-weight: 400; }
+.co-wallet-hide { display: none; }
+/* Cash out's amount is the design's bare number on the hero, whatever .input says */
+.co-amt-line input.input { width: 100%; min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; padding: 0; }
+.co-amt-line { width: 100%; }
+.co { grid-template-columns: minmax(0, 1fr); }
+.co .addr { overflow-wrap: anywhere; word-break: break-all; }
+.co-rcpt .rr { gap: 12px; }
+.co-rcpt .rr .lt { flex: none; }
+.co-rcpt .rr .v { min-width: 0; white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.co-rcpt .rt .v { font-size: 1.0625rem; }

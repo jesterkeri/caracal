@@ -29,7 +29,7 @@ function heldBackKobo(spendUnits: bigint, billKobo: bigint): bigint | null {
   const plans: Plans = { ...EMPTY_PLANS, bills: [{ id: "b1", name: "Rent", kobo: billKobo, every: "month", due: "2026-12-01" }] };
   const safe = safeToSpend({ spendUnits, goalPotUnits: BigInt(0), taxPotUnits: BigInt(0), goalThisMonthUnits: BigInt(0), goals: [], bills: plans.bills, subs: [], taxEstimateKobo: BigInt(0), rate: RATE, today: TODAY });
   const tab = mount(SpendingTab, { today: TODAY, rate: { rate: RATE, day: TODAY }, plans, spendUnits, safe, taxSeen: null, onBill: () => {}, onSub: () => {} })();
-  const stat = find(tab, (e) => cls(e, "mo-stat") && /held back/.test(text(e)));
+  const stat = find(tab, (e) => cls(e, "iv-stat") && /held back/.test(text(e)));
   if (!stat) return null;
   const k = find(stat, (e) => typeof e.props.k === "bigint")?.props.k;
   return typeof k === "bigint" ? k : null;

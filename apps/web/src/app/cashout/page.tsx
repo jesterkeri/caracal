@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import "@/styles/design/profile.css";
+import "@/styles/design/invoices.css";
+import "@/styles/design/money.css";
+import "@/styles/design/cashout.css";
+import "@/styles/design/bridge-money.css";
+import { Ic } from "@/components/design/parts";
+import { CashBack, CashCat } from "@/components/design/money-parts";
 import type { contract } from "@stellar/stellar-sdk";
 import { followAccount, readSignInState } from "@/lib/auth/account";
 import { browserStore, mayRestoreWallet } from "@/lib/auth/wallet-binding";
@@ -687,9 +694,16 @@ export default function CashoutPage() {
       : problem;
 
   return (
-    <main className="page">
-      <h1 className="h1">Cash out</h1>
-      <p className="notice">{SIMULATION_NOTE}</p>
+    <main className="main" id="main" tabIndex={-1}>
+      <div className="page-head co-head">
+        <CashBack />
+        <h1 id="title">Cash out</h1>
+      </div>
+      <div className="co" id="co">
+      <div className="co-banner" role="note">
+        <Ic id="i-info" />
+        <span>{SIMULATION_NOTE}</span>
+      </div>
 
       {boot.kind === "loading" && <p className="muted">Opening your wallet...</p>}
       {boot.kind === "error" && <p className="msg msg-bad">{boot.message}</p>}
@@ -701,63 +715,89 @@ export default function CashoutPage() {
 
       {boot.kind === "ready" && (
         <>
-          <div className="card num gap-2">
-            Wallet: <span className="addr addr-box">{boot.wallet}</span>
-            <br className="hidden" />
-            USDC in the wallet: {balance === null ? "not available right now" : `${fromStroops(balance)} USDC`}
-          </div>
+          <section className="co-card num">
+            <p className="co-fine">
+              <span>
+                Wallet: <span className="addr addr-box">{boot.wallet}</span>
+                <br className="hidden" />
+                USDC in the wallet: {balance === null ? "not available right now" : `${fromStroops(balance)} USDC`}
+              </span>
+            </p>
+          </section>
           {infoError && <p className="msg msg-bad">{infoError}</p>}
           {!infoError && !info && <p className="muted small">Reading the anchor&apos;s limits...</p>}
 
           {info && phase === "preview" && (
-            <div className="card">
-              <label className="field">
-                Amount to cash out, in USDC
-                <input
-                  className="input money-lg num min-h-16"
-                  inputMode="decimal"
-                  value={amountText}
-                  onChange={(e) => setAmountText(e.target.value)}
-                  placeholder="2"
-                />
-              </label>
-              {amountText.trim() !== "" && preview && !preview.ok && <p className="msg msg-bad">{preview.reason}</p>}
+            <>
+              <section className="iv-hero-wrap co-hero-wrap" aria-label="Summary">
+                <CashCat />
+                <div className="iv-hero mo-hero spend co-hero" id="hero">
+                  <label className="iv-k" htmlFor="co-amt">
+                    Amount to cash out, in USDC
+                  </label>
+                  <div className="co-amt-row">
+                    <span className="co-amt-line">
+                      <input
+                        id="co-amt"
+                        className="input money-lg num min-h-16"
+                        inputMode="decimal"
+                        value={amountText}
+                        onChange={(e) => setAmountText(e.target.value)}
+                        placeholder="2"
+                      />
+                    </span>
+                  </div>
+                  {amountText.trim() !== "" && preview && !preview.ok && (
+                    <span className="co-err" role="alert">
+                      {preview.reason}
+                    </span>
+                  )}
+                </div>
+              </section>
               {preview?.ok && (
-                <dl className="kv card-sunken num gap-0 py-1">
-                  <div className="kv-row">
-                  <dt>You send</dt>
-                  <dd className="text-right">{fromStroops(preview.amount)} USDC</dd>
+                <section className="mo-rcpt co-rcpt num" aria-label="What you get">
+                  <div className="rr">
+                    <span className="lt">
+                      <b>You send</b>
+                    </span>
+                    <span className="v">{fromStroops(preview.amount)} USDC</span>
                   </div>
-                  <div className="kv-row">
-                  <dt>Anchor fee</dt>
-                  <dd className="text-right">{preview.fee === null ? "Quoted by the anchor in its form" : `${fromStroops(preview.fee)} USDC`}</dd>
+                  <div className="rr">
+                    <span className="lt">
+                      <b>Anchor fee</b>
+                    </span>
+                    <span className="v">{preview.fee === null ? "Quoted by the anchor in its form" : `${fromStroops(preview.fee)} USDC`}</span>
                   </div>
-                  <div className="kv-row kv-total [&>dd]:font-semibold">
-                  <dt>Arrives</dt>
-                  <dd className="text-right">{preview.arrives === null ? "Shown after the anchor quotes its fee" : `${fromStroops(preview.arrives)} USDC`}</dd>
+                  <div className="rr rt">
+                    <span className="lt">
+                      <b>Arrives</b>
+                    </span>
+                    <span className="v">{preview.arrives === null ? "Shown after the anchor quotes its fee" : `${fromStroops(preview.arrives)} USDC`}</span>
                   </div>
-                </dl>
+                </section>
               )}
               {hold.held && <p className="msg msg-unsure">{holdText(hold)}</p>}
               {hold.held && hold.reason === "unknown-expiry" && (
-                <button className="btn btn-secondary btn-sm self-start" onClick={checkedBalance}>
+                <button className="btn btn-outline btn-sm sl self-start" onClick={checkedBalance}>
                   I have checked my balance
                 </button>
               )}
               {stale && problem !== STALE && <p className="msg msg-unsure">{STALE}</p>}
-              <button className="btn btn-primary btn-block" disabled={!preview?.ok || gate} onClick={start}>
-                Continue to the anchor
-              </button>
-              <p className="muted small">
-                Next, your passkey signs you in to the anchor (it cannot move money), then the anchor&apos;s own form opens in a pop-up. Nothing is sent from your wallet until you confirm the anchor&apos;s quote here.
-              </p>
-            </div>
+              <div className="co-cta">
+                <button className="btn btn-green sl" disabled={!preview?.ok || gate} onClick={start}>
+                  Continue to the anchor
+                </button>
+                <p className="co-fine c">
+                  Next, your passkey signs you in to the anchor (it cannot move money), then the anchor&apos;s own form opens in a pop-up. Nothing is sent from your wallet until you confirm the anchor&apos;s quote here.
+                </p>
+              </div>
+            </>
           )}
 
           {phase === "starting" && <p className="msg msg-info">Signing in to the anchor with your passkey...</p>}
 
           {phase === "form" && session && !done && !lostSession && (
-            <div className="flex flex-col gap-3">
+            <section className="co-card">
               <div className="msg msg-info">
               <p>Finish the anchor&apos;s form in the pop-up window. This page moves on by itself when the anchor is ready for your USDC.</p>
               </div>
@@ -765,39 +805,49 @@ export default function CashoutPage() {
               {popupNote === "blocked" && <p>Your browser blocked the pop-up.</p>}
               {popupNote === "closed" && <p>The pop-up was closed before the anchor&apos;s form could open in it.</p>}
               </div>
-              <p className="muted small flex flex-col items-center gap-2 text-center">
-                <a className="btn btn-secondary btn-block" href={session.url} target="_blank" rel="noopener noreferrer">
+              <p className="co-fine c flex flex-col items-center gap-2 text-center">
+                <a className="btn btn-outline sl" href={session.url} target="_blank" rel="noopener noreferrer">
                   Open the anchor&apos;s form
                 </a>{" "}
                 if you closed the pop-up.
               </p>
-            </div>
+            </section>
           )}
 
           {(phase === "confirm" || phase === "sending") && txn && (
-            <div className="card">
-              <dl className="kv num">
-                <div className="kv-row">
-                <dt>The anchor wants</dt>
-                <dd className="text-right">{txn.amountIn ?? "?"} {assetLabel(txn.amountInAsset)}</dd>
+            <section className="co-card">
+              <div className="mo-rcpt co-rcpt num">
+                <div className="rr">
+                  <span className="lt">
+                    <b>The anchor wants</b>
+                  </span>
+                  <span className="v">{txn.amountIn ?? "?"} {assetLabel(txn.amountInAsset)}</span>
                 </div>
-                <div className="kv-row">
-                <dt>Anchor fee</dt>
-                <dd className="text-right">{txn.feeTotal === null ? "not stated" : `${txn.feeTotal} ${assetLabel(txn.feeAsset)}`}</dd>
+                <div className="rr">
+                  <span className="lt">
+                    <b>Anchor fee</b>
+                  </span>
+                  <span className="v">{txn.feeTotal === null ? "not stated" : `${txn.feeTotal} ${assetLabel(txn.feeAsset)}`}</span>
                 </div>
-                <div className="kv-row kv-total [&>dd]:font-semibold">
-                <dt>Arrives ({payoutUnit(txn.amountOutAsset)})</dt>
-                <dd className="text-right">{txn.amountOut ?? "not stated"} (simulated)</dd>
+                <div className="rr rt">
+                  <span className="lt">
+                    <b>Arrives ({payoutUnit(txn.amountOutAsset)})</b>
+                  </span>
+                  <span className="v">{txn.amountOut ?? "not stated"} (simulated)</span>
                 </div>
-                <div className="kv-row flex-col items-stretch gap-2">
-                <dt>Pay to account</dt>
-                <dd className="addr addr-box text-left font-normal">{txn.withdrawAnchorAccount ?? "not stated"}</dd>
+                <div className="rr co-addr">
+                  <span className="lt">
+                    <b>Pay to account</b>
+                  </span>
+                  <span className="v addr addr-box">{txn.withdrawAnchorAccount ?? "not stated"}</span>
                 </div>
-                <div className="kv-row">
-                <dt>Memo ({txn.withdrawMemoType ?? "none"})</dt>
-                <dd className="addr">{txn.withdrawMemo ?? "not stated"}</dd>
+                <div className="rr">
+                  <span className="lt">
+                    <b>Memo ({txn.withdrawMemoType ?? "none"})</b>
+                  </span>
+                  <span className="v addr">{txn.withdrawMemo ?? "not stated"}</span>
                 </div>
-              </dl>
+              </div>
               {phase !== "sending" && !paidInUsdc(txn) ? (
                 // paymentFor refuses any other asset, so no Send is offered for one.
                 <p className="msg msg-bad">The anchor asks to be paid in {txn.amountInAsset}, not Circle testnet USDC, so Caracal cannot pay this cash-out, and this page sent nothing. Start again for a new one.</p>
@@ -814,12 +864,12 @@ export default function CashoutPage() {
                       is not offered while the hold holds, and the hold is shown here too (adversary c32). */}
                   {phase === "confirm" && hold.held && <p className="msg msg-unsure">{holdText(hold)}</p>}
                   {phase === "confirm" && hold.held && hold.reason === "unknown-expiry" && (
-                    <button className="btn btn-secondary btn-sm self-start" onClick={checkedBalance}>
+                    <button className="btn btn-outline btn-sm sl self-start" onClick={checkedBalance}>
                       I have checked my balance
                     </button>
                   )}
                   {phase === "confirm" && stale && problem !== STALE && <p className="msg msg-unsure">{STALE}</p>}
-                  <button className="btn btn-primary btn-block" disabled={phase === "sending" || gate} onClick={send}>
+                  <button className="btn btn-green sl" disabled={phase === "sending" || gate} onClick={send}>
                     {phase === "sending" ? "Waiting for your passkey..." : `Send ${txn.amountIn ?? ""} USDC to the anchor`}
                   </button>
                 </>
@@ -828,26 +878,26 @@ export default function CashoutPage() {
                 // takes a payment again, Send is offered here again.
                 <>
                   <p className="msg msg-bad">The anchor no longer takes a payment for this cash-out, and this page sent none. {statusText(txn)} When the anchor is ready for your USDC again, this page offers to send it.</p>
-                  <a className="btn btn-secondary btn-block" href={session.url} target="_blank" rel="noopener noreferrer">
+                  <a className="btn btn-outline sl" href={session.url} target="_blank" rel="noopener noreferrer">
                     Open the anchor&apos;s form
                   </a>
                 </>
               ) : (
                 <p className="msg msg-bad">The anchor no longer takes a payment for this cash-out, and this page sent none. {statusText(txn)} Start again for a new one.</p>
               )}
-              <p className="muted small">Caracal pays the network fee. Your passkey confirms this one payment.</p>
+              <p className="co-fine">Caracal pays the network fee. Your passkey confirms this one payment.</p>
               {phase === "confirm" && (
-                <button className="btn btn-secondary btn-block" onClick={startAgain}>
+                <button className="btn btn-outline sl" onClick={startAgain}>
                   Start again
                 </button>
               )}
-            </div>
+            </section>
           )}
 
           {shownProblem && <p className={phase === "watching" ? "msg msg-unsure" : "msg msg-bad"}>{shownProblem}</p>}
 
           {txn && (phase === "watching" || done) && (
-            <div className="card">
+            <section className="co-card">
               <p className={txn.status === "completed" ? "font-semibold" : ""}>{statusText(txn, sendConfirmed)}</p>
               {sentHash && (
                 <a className="addr link" href={explorerLink("tx", sentHash)} target="_blank" rel="noopener noreferrer">
@@ -856,10 +906,10 @@ export default function CashoutPage() {
               )}
               <p className="addr muted">Anchor transaction id: {txn.id}</p>
               {txn.status === "completed" && txn.amountOut && <p>The anchor recorded {txn.amountOut} as paid out (simulated).</p>}
-            </div>
+            </section>
           )}
           {txn && phase === "watching" && !done && session && FORM_STATUSES.has(txn.status) && (
-            <a className="btn btn-secondary btn-block" href={session.url} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-outline sl" href={session.url} target="_blank" rel="noopener noreferrer">
               Open the anchor&apos;s form
             </a>
           )}
@@ -871,7 +921,7 @@ export default function CashoutPage() {
             </p>
           )}
           {txn && phase === "watching" && !done && session && txn.status === "incomplete" && (
-            <a className="btn btn-secondary btn-block" href={session.url} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-outline sl" href={session.url} target="_blank" rel="noopener noreferrer">
               Open the anchor&apos;s form
             </a>
           )}
@@ -906,7 +956,7 @@ export default function CashoutPage() {
           {pollNote && <p className="msg msg-unsure">{pollNote}</p>}
           {canStartAnother && (
             <button
-              className="btn btn-secondary btn-block"
+              className="btn btn-outline sl"
               onClick={startAgain}
             >
               Start another cash-out
@@ -915,9 +965,19 @@ export default function CashoutPage() {
         </>
       )}
 
-      <p className="notice small [&>span]:mt-2 [&>span]:block [&>span]:opacity-80">
-        {STAMP_DUTY_NOTE.text} <span>Source: {STAMP_DUTY_NOTE.source}</span>
-      </p>
+      <section className="co-card co-stamp">
+        <div className="co-row">
+          <span className="lic t-brown">
+            <Ic id="i-stamp" />
+          </span>
+          <span className="lt">
+            <span>
+              {STAMP_DUTY_NOTE.text} <span>Source: {STAMP_DUTY_NOTE.source}</span>
+            </span>
+          </span>
+        </div>
+      </section>
+      </div>
     </main>
   );
 }

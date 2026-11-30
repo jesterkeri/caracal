@@ -60,7 +60,7 @@ async function typeTarget(plans: Plans) {
   (find(render(), (e) => e.props.id === "g-amt")!.props.onChange as (v: string) => void)("1000");
   (find(render(), (e) => e.props.className === "input" && e.props.autoComplete === "off")!.props.onChange as (e: unknown) => void)(change("Laptop"));
   const tree = render();
-  const says = text(find(tree, (e) => e.type === "p" && e.props["aria-live"] === "polite" && e.props.className === "small num")!);
+  const says = text(find(tree, (e) => e.type === "p" && e.props["aria-live"] === "polite" && e.props.className === "mo-out num")!);
   await (find(tree, (e) => e.type === "form")!.props.onSubmit as (e: unknown) => Promise<void>)(submit());
   return { says, saved: saved as Plans | null };
 }

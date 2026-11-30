@@ -59,7 +59,7 @@ function faces(rate: EarningPayment["rate"]) {
     onWatch: () => {},
     okd: () => undefined,
   })();
-  const hero = all(tree).find((e) => e.type === "span" && e.props.className === "mo-big num")!;
+  const hero = all(tree).find((e) => e.type === "span" && e.props.className === "iv-big num")!;
   const amt = all(hero).find((e) => "ngn" in e.props && "usdc" in e.props)!;
   return { ngn: text(amt.props.ngn), usdc: text(amt.props.usdc), all: text(tree) };
 }
