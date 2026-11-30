@@ -179,8 +179,11 @@ function renewOpening(ref: string): void {
  */
 const OPENING_BY_KEY = "caracal.invoiceOpeningBy";
 
-/** The saved last ledgers, or null when they cannot be read (never read as none). */
-function readOpeningsBy(): Record<string, number> | null {
+/**
+ * The saved last ledgers: the map; "damaged" for a value that is not an object of whole ledgers; null when storage
+ * cannot be read. Neither is ever read as none.
+ */
+function readOpeningsBy(): Record<string, number> | "damaged" | null {
   let raw: string | null;
   try {
     raw = window.localStorage.getItem(OPENING_BY_KEY);
@@ -190,12 +193,12 @@ function readOpeningsBy(): Record<string, number> | null {
   if (raw === null) return {};
   try {
     const v: unknown = JSON.parse(raw);
-    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return "damaged";
     const entries = Object.entries(v as Record<string, unknown>);
-    if (entries.some(([, b]) => !Number.isSafeInteger(b))) return null;
+    if (entries.some(([, b]) => !Number.isSafeInteger(b))) return "damaged";
     return Object.fromEntries(entries as [string, number][]);
   } catch {
-    return null;
+    return "damaged";
   }
 }
 
@@ -217,6 +220,18 @@ async function holdForSend(ref: string, opensBy: number, tip: number, locks: Loc
         const o = readOpenings();
         const by = readOpeningsBy();
         if (o.kind !== "ok" || by === null) return void (out = { ok: false, why: "unreadable" });
+        if (by === "damaged") {
+          // What it held cannot be told, so it becomes a hold from now in the openings record (as a damaged openings
+          // record does, openingsHeld), which ends after OPENING_SETTLE_MS, and the ledgers start again: kept as it
+          // was, it would hold Create for ever (adversary i43).
+          try {
+            window.localStorage.setItem(OPENING_UNKNOWN_KEY, JSON.stringify({ ...o.map, [UNREADABLE_OPENING]: Date.now() }));
+            window.localStorage.setItem(OPENING_BY_KEY, "{}");
+          } catch {
+            // not kept: the damaged record stays, and the next press tries again
+          }
+          return void (out = { ok: false, why: "unreadable" });
+        }
         if (lostOpenings.has(ref) || !Object.hasOwn(o.map, ref)) {
           lostOpenings.add(ref);
           return void (out = { ok: false, why: "lost" });
@@ -229,7 +244,7 @@ async function holdForSend(ref: string, opensBy: number, tip: number, locks: Loc
           return void (out = { ok: false, why: "storage" });
         }
         const back = readOpeningsBy();
-        out = back !== null && back[ref] === opensBy ? { ok: true } : { ok: false, why: "storage" };
+        out = back !== null && back !== "damaged" && back[ref] === opensBy ? { ok: true } : { ok: false, why: "storage" };
       });
     } catch {
       return { ok: false, why: "busy" };
@@ -255,7 +270,7 @@ function forgetOpening(ref: string) {
     // Recorded again in this tab since: that record stands.
     if (openingUnknown.has(ref)) return;
     const by = readOpeningsBy();
-    if (by !== null && Object.hasOwn(by, ref)) {
+    if (by !== null && by !== "damaged" && Object.hasOwn(by, ref)) {
       delete by[ref];
       window.localStorage.setItem(OPENING_BY_KEY, JSON.stringify(by));
     }

@@ -160,7 +160,8 @@ export function cursorLedger(cursor: unknown): number | null {
 export async function findPaymentTx(server: EventReader, split: string, ref: string): Promise<string | null> {
   const wanted = refBytes(ref);
   if (!wanted) return null;
-  const until = Date.now() + EVENT_LOOKUP_MS;
+  // A monotonic clock: a device clock that steps forward cannot end the scan early (adversary i43).
+  const until = performance.now() + EVENT_LOOKUP_MS;
   try {
     const tip = (await bounded(server.getLatestLedger(), "The Stellar network")).sequence;
     const filters = [{ type: "contract" as const, contractIds: [split] }];
@@ -178,7 +179,7 @@ export async function findPaymentTx(server: EventReader, split: string, ref: str
       // At the tip ledger, a full page may end inside it with the payment later in it (Codex invoices R5 #2): the scan
       // stops there only once the cursor is past it, or a page that reached it came back short.
       const tipDone = at !== null && (at > tip || (at === tip && page.events.length < 200));
-      if (cursor === null || cursor === asked || tipDone || Date.now() > until) return null;
+      if (cursor === null || cursor === asked || tipDone || performance.now() > until) return null;
       asked = cursor;
       page = await bounded(server.getEvents({ cursor, filters, limit: 200 }), "The Stellar network");
     }
