@@ -198,11 +198,18 @@ export default function HomePage() {
                     ? taxWaitText(basis, (iso) => shortDay(lagosToday(new Date(iso))))
                     : ""}
             </span>
-            {plans.ok && r && basis.kind !== "current" && (
-              <a className="btn btn-secondary btn-sm" href="/tax">
-                Estimate your tax
+            {/* Cash out never waits on Safe to spend: /cashout reads its own balance (adversary d27). */}
+            <div className="mo-acts">
+              {plans.ok && r && basis.kind !== "current" && (
+                <a className="btn btn-secondary btn-sm" href="/tax">
+                  Estimate your tax
+                </a>
+              )}
+              <a className="btn btn-sm mo-ghost" href="/cashout">
+                <Icon id="i-cashout" className="ic-sm" />
+                Cash out
               </a>
-            )}
+            </div>
           </>
         )}
       </section>

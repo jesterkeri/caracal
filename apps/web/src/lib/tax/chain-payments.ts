@@ -118,11 +118,17 @@ export type SplitExpectation = {
   /** Caracal's own earlier split wasm, which records no `created` event: refused with its own reason, not as foreign code. */
   earlierWasmHashes?: readonly string[];
   /**
-   * Read a split on one of the earlier hashes like the current one (Money's display, adversary d26). The earlier wasm
-   * differs only in recording no `created` event, so its payments read the same and `created` comes back null: the
-   * history is never called whole. The tax estimate leaves this unset and refuses such a split.
+   * Money's display read, not an estimate. It lists the recorded payments and leaves out three refusals that only an
+   * estimate needs, each of which a stranger or an older deployment can cause, so Money would otherwise never load:
+   * - a split on one of the earlier hashes is read like the current one (adversary d26). The earlier wasm differs only in
+   *   recording no `created` event, so its payments read the same and `created` comes back null: the history is never
+   *   called whole;
+   * - USDC held above the pots (sent straight to the contract, which anyone can do) is not a recorded payment and is not
+   *   listed (adversary d27);
+   * - a `reconciled` event credits such USDC to the pots; it is not a recorded payment either and is not listed (d27).
+   * The tax estimate leaves this unset and refuses all three.
    */
-  readEarlier?: boolean;
+  forDisplay?: boolean;
 };
 
 const PAGE_LIMIT = 200;
@@ -268,7 +274,7 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
   const code = await chain.instance(want.contract);
   if (code.kind === "absent") return { kind: "no-contract" };
   const earlier = code.kind === "wasm" && code.hash !== want.wasmHash && want.earlierWasmHashes?.includes(code.hash) === true;
-  if (earlier && !want.readEarlier) {
+  if (earlier && !want.forDisplay) {
     throw new ChainReadError(
       "This wallet's split contract runs an earlier version of Caracal's split code, which does not record when the split was opened, so Caracal cannot prove it has every payment a full-year estimate needs. A split cannot be upgraded in place; an estimate for it needs a payment history service Caracal does not have yet.",
     );
@@ -326,7 +332,7 @@ export async function readSplitPayments(chain: ChainReader, want: SplitExpectati
     if (ledger < tail.latestLedger) {
       throw new ChainReadError("The Stellar RPC read the split contract's USDC at an older ledger than its payments, so Caracal cannot tell whether they agree. Try again.");
     }
-    if (held > pots) {
+    if (held > pots && !want.forDisplay) {
       throw new ChainReadError(
         "The split contract holds more USDC than its tax, goal and spend pots add up to, so some USDC arrived that was never recorded as a payment (it was sent straight to the contract and not reconciled). Caracal cannot tell what that USDC was, so it cannot show a tax estimate.",
       );
@@ -422,7 +428,7 @@ function decodeScan(scan: Scanned, want: SplitExpectation, startLedger: number):
   }
   // reconcile() credits USDC that was sent straight to the contract. Caracal cannot tell what that USDC was
   // (income, a transfer from the owner, a refund), so a number that leaves it out or counts it would be a guess.
-  if (reconciledId !== null) {
+  if (reconciledId !== null && !want.forDisplay) {
     throw new ChainReadError(
       `The split contract credited USDC that was sent to it directly (a "reconciled" event, ${reconciledId}). Caracal cannot tell what that USDC was, so it cannot show a tax estimate from this wallet's payments.`,
     );
