@@ -8,8 +8,13 @@ export type Kind = "regular" | "project" | "prize";
 /** `okd`: the month ("YYYY-MM") the person said a late payment is on its way, so the alert stays quiet until the next month. */
 export type Source = { kind: Kind; ended?: boolean; okd?: string };
 
-/** The last tax estimate the Tax page made for this wallet. */
-export type TaxSeen = { totalKobo: bigint; asOf: string };
+/**
+ * The last tax estimate the Tax page made for this wallet. `asOf`: when it was made (the server's clock). `through`: the
+ * instant it counted payments through, the close time of the newest ledger it read (its coverage.to). A payment closing
+ * after `through` is in no estimate, even one before `asOf`, so it makes the estimate outdated (adversary d18). A record
+ * without `through` cannot show what it counted, so it is never current.
+ */
+export type TaxSeen = { totalKobo: bigint; asOf: string; through?: string };
 
 export type Plans = {
   goals: Goal[];
@@ -143,7 +148,8 @@ export function readTaxSeen(store: Store, wallet: string): TaxSeen | null {
     const k = big(v.totalKobo);
     // Only the ISO time the Tax page writes: the pages slice its date, so any other Date.parse-able text is refused (adversary d5).
     if (k === null || typeof v.asOf !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(v.asOf) || Number.isNaN(Date.parse(v.asOf))) return null;
-    return { totalKobo: k, asOf: v.asOf };
+    const through = typeof v.through === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v.through) && !Number.isNaN(Date.parse(v.through)) ? v.through : undefined;
+    return { totalKobo: k, asOf: v.asOf, ...(through === undefined ? {} : { through }) };
   } catch {
     return null;
   }
@@ -152,13 +158,16 @@ export function readTaxSeen(store: Store, wallet: string): TaxSeen | null {
 /**
  * Whether the saved estimate can stand behind Safe to spend now (Codex design R1 #1). Safe to spend is shown only with a
  * current one: "none" when there is no estimate this year, "outdated" when a payment arrived after it was made, or when
- * the payments read cannot show there was none since (its history starts after the estimate and is not whole).
+ * the payments read cannot show there was none since (its history starts after the estimate and is not whole). "After" means
+ * after the newest ledger it read (`through`), not after the moment it was made (adversary d18).
  */
 export type TaxBasis = { kind: "current"; seen: TaxSeen } | { kind: "none" } | { kind: "outdated"; seen: TaxSeen };
 
 export function taxBasis(seen: TaxSeen | null, read: { payments: readonly { occurredAt: string }[]; coverageFrom: string; complete: boolean }): TaxBasis {
   if (!seen) return { kind: "none" };
-  const at = Date.parse(seen.asOf);
+  // What it counted runs to `through`, not to when it was made (adversary d18); without it, nothing can be shown current.
+  const at = seen.through === undefined ? NaN : Date.parse(seen.through);
+  if (Number.isNaN(at)) return { kind: "outdated", seen };
   const from = Date.parse(read.coverageFrom);
   if (!read.complete && !(from <= at)) return { kind: "outdated", seen };
   return read.payments.some((p) => !(Date.parse(p.occurredAt) <= at)) ? { kind: "outdated", seen } : { kind: "current", seen };
@@ -181,7 +190,7 @@ export function clearTaxSeen(store: Store, wallet: string): void {
 
 /** Kept by the Tax page after an estimate, so Money can hold back tax still owed. False when it was not kept. */
 export function writeTaxSeen(store: Store, wallet: string, seen: TaxSeen): boolean {
-  const text = JSON.stringify({ totalKobo: seen.totalKobo.toString(), asOf: seen.asOf });
+  const text = JSON.stringify({ totalKobo: seen.totalKobo.toString(), asOf: seen.asOf, ...(seen.through === undefined ? {} : { through: seen.through }) });
   try {
     store.setItem(taxKey(wallet), text);
     return store.getItem(taxKey(wallet)) === text;

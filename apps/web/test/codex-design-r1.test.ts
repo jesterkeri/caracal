@@ -16,7 +16,7 @@ import HomePage from "../src/app/home/page";
 import MoneyPage from "../src/app/money/page";
 import { lagosDayOf, readsWholeFrom } from "../src/lib/money/derive";
 import { shortDay } from "../src/lib/money/format";
-import { EMPTY_PLANS, readTaxSeen, taxBasis, type Plans, type TaxSeen } from "../src/lib/money/plans";
+import { EMPTY_PLANS, readTaxSeen, taxBasis, writeTaxSeen, type Plans, type TaxSeen } from "../src/lib/money/plans";
 import type { EarningPayment } from "../src/lib/money/earnings";
 import { all, componentNamed, mount, text } from "./adversary-d1-harness";
 
@@ -74,7 +74,7 @@ function moneyTab(hash: string, name: string) {
   return text(mount(tab.type as (p: unknown) => unknown, tab.props)());
 }
 
-const SEEN = (asOf: string): TaxSeen => ({ totalKobo: BigInt(0), asOf });
+const SEEN = (asOf: string): TaxSeen => ({ totalKobo: BigInt(0), asOf, through: asOf });
 
 beforeEach(() => {
   state.today = "2026-11-30";
@@ -98,6 +98,17 @@ describe("Codex design R1 P1: the tax basis Safe to spend stands on", () => {
   });
   it("control: a partial history starting before the estimate, with nothing since: current", () => {
     expect(taxBasis(SEEN("2026-11-25T00:00:00.000Z"), read([], { from: "2026-11-23T00:00:00Z", complete: false })).kind).toBe("current");
+  });
+  it("adversary d18: a record with no 'through' (what it counted) is never current", () => {
+    expect(taxBasis({ totalKobo: BigInt(0), asOf: "2026-11-29T12:00:00.000Z" }, read([])).kind).toBe("outdated");
+  });
+  it("adversary d18: 'through' is kept and read back, and a bad one is dropped", () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    expect(writeTaxSeen(store, WALLET, { totalKobo: BigInt(5), asOf: "2026-11-29T12:00:00.000Z", through: "2026-11-29T11:59:30Z" })).toBe(true);
+    expect(readTaxSeen(store, WALLET)).toEqual({ totalKobo: BigInt(5), asOf: "2026-11-29T12:00:00.000Z", through: "2026-11-29T11:59:30Z" });
+    m.set(`caracal-tax-seen-v1:${WALLET}`, JSON.stringify({ totalKobo: "5", asOf: "2026-11-29T12:00:00.000Z", through: "Nov 29" }));
+    expect(readTaxSeen(store, WALLET)?.through).toBeUndefined();
   });
   it("a payment time that cannot be read: outdated, never current", () => {
     expect(taxBasis(SEEN("2026-11-25T00:00:00.000Z"), read(["not a time"])).kind).toBe("outdated");

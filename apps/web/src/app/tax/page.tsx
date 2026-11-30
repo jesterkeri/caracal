@@ -118,9 +118,10 @@ export default function TaxPage() {
       // Money says it has no estimate rather than showing a Safe to spend without the tax.
       // A refused estimate, or one this browser would not keep, also forgets the older one: Safe to spend never stands
       // on an estimate a later attempt did not confirm (Codex design R1 #1). A service that could not answer changes nothing.
+      // It keeps the newest ledger it read (coverage.to) as the last instant it counted payments through (adversary d18).
       if (body.status === "ok") {
         const totalKobo = scaled(body.estimate.totalTaxNgn, 2);
-        if (totalKobo === null || !writeTaxSeen(browserStore, who.wallet, { totalKobo, asOf: body.context.asOf })) clearTaxSeen(browserStore, who.wallet);
+        if (totalKobo === null || !writeTaxSeen(browserStore, who.wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to })) clearTaxSeen(browserStore, who.wallet);
       } else if (body.status === "refused") clearTaxSeen(browserStore, who.wallet);
       setRun({ kind: "done", outcome: body });
     } catch {

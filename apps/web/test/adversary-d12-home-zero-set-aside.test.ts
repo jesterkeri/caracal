@@ -42,7 +42,7 @@ function home(spend: number) {
     earnings: { kind: "read", outcome: { status: "ok", splitContract: "CSPLITD12", payments: [], today: RATE, coverage: { fromLedger: 1, from: "2026-11-23T00:00:00Z", toLedger: 2, to: "2026-11-30T00:00:00Z" }, complete: true } },
     plans: { ok: true, plans: rent },
     // A current tax estimate: since Codex design R1, Home shows Safe to spend (and what is set aside) only with one.
-    taxSeen: { totalKobo: BigInt(0), asOf: "2026-11-30T08:00:00.000Z" },
+    taxSeen: { totalKobo: BigInt(0), asOf: "2026-11-30T08:00:00.000Z", through: "2026-11-30T08:00:00.000Z" },
     savePlans: () => true,
     retry: () => {},
   };
