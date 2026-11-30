@@ -11,7 +11,7 @@ import { NETWORK } from "@/lib/stellar/config";
 import { credentialInKitError, walletAddressFor, walletStatus, type LedgerReader } from "@/lib/stellar/wallet-lookup";
 import { formatUsdc, parseUsdc } from "@/lib/invoices/amount";
 import { attemptIn, beginAttempt, cancelSlot, endAttempt, refusedText } from "@/lib/invoices/attempt";
-import { confirmedOf, updateConfirmed, type Confirmed } from "@/lib/invoices/confirmed";
+import { confirmedOf, payKey, updateConfirmed, type Confirmed } from "@/lib/invoices/confirmed";
 import { OPENING_LEDGERS, bounded, cancelInvoice, createInvoice, isCaracalSplit, latestLedger, readConfig, readInvoiceAt, type WriteOutcome } from "@/lib/invoices/chain";
 import { checkDetails, deleteDetails, listDetails, saveDetails, type Db } from "@/lib/invoices/details";
 import { newInvoiceRef, payPath } from "@/lib/invoices/ref";
@@ -100,6 +100,12 @@ const CANCELLING_TEXT = (by: number) =>
 
 /** The row as shown: a confirmed outcome the read has not caught up with is shown as confirmed, and dropped once it has. */
 function shown(r: Row): ShownRow {
+  // Paid and cancelled are final on chain. This browser keeps either once it has read it (here or on the pay page, the
+  // shared pay:<split>:<ref> record), and a later read from a node still behind that shows it open is not believed
+  // (adversary i29, as the pay page does since i27 and i28).
+  const finalChain = typeof r.chain === "object" && r.chain !== null ? r.chain : null;
+  if (finalChain && finalChain.status !== "open") void updateConfirmed(payKey(r.split, r.invoice_ref), finalChain.status).catch(() => {});
+  const final = finalChain?.status === "open" ? confirmedOf(payKey(r.split, r.invoice_ref)) : null;
   const pendingCancel = attemptIn(cancelSlot(r.invoice_ref));
   if (pendingCancel !== null && typeof r.chain === "object" && r.chain !== null) {
     // Settled once the invoice reads cancelled or paid (a paid invoice cannot be cancelled), or open past cancelBy:
@@ -121,8 +127,10 @@ function shown(r: Row): ShownRow {
     } else if (r.chain.status !== "open" || (typeof r.readAt === "number" && r.readAt > pendingCancel.by)) {
       settledCancels.add(settledKey(r.invoice_ref, pendingCancel));
       void endAttempt(cancelSlot(r.invoice_ref), pendingCancel.id, undefined, pendingCancel.by);
-    } else if (!settledCancels.has(settledKey(r.invoice_ref, pendingCancel))) return { ...r, cancelling: pendingCancel.by };
+    } else if (final !== "paid" && !settledCancels.has(settledKey(r.invoice_ref, pendingCancel))) return { ...r, cancelling: pendingCancel.by };
   }
+  if (finalChain && final === "paid") return { ...r, chain: { ...finalChain, status: "paid" } };
+  if (final === "cancelled") return { ...r, ahead: "cancelled" };
   const done = confirmedOf(r.invoice_ref);
   const chain = typeof r.chain === "object" && r.chain !== null ? r.chain : null;
   if (done === "opened") {
@@ -146,6 +154,10 @@ function shown(r: Row): ShownRow {
  */
 function heldNow(r: ShownRow): ShownRow {
   if (r.ahead || r.cancelling !== undefined || typeof r.chain !== "object" || r.chain === null || r.chain.status !== "open") return r;
+  // Seen paid or cancelled since the list was read (here or on this browser's pay page): final (adversary i29).
+  const final = confirmedOf(payKey(r.split, r.invoice_ref));
+  if (final === "paid") return { ...r, chain: { ...r.chain, status: "paid" } };
+  if (final === "cancelled") return { ...r, ahead: "cancelled" };
   // A cancellation confirmed since the list was read (its list read may have failed) holds it too (adversary i17).
   if (confirmedOf(r.invoice_ref) === "cancelled") return { ...r, ahead: "cancelled" };
   const cancelBy = cancelPendingOf(r.invoice_ref);
