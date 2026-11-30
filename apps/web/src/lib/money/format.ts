@@ -46,6 +46,12 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 export const monthName = (i: number) => MONTHS[i]!;
 /** "2026-11-18" as "18 Nov". */
 export const shortDay = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]!.slice(0, 3)}`;
+
+/** Why there is no rate for today: CBN's list holds a day with no single readable rate, or none was read (adversary d35). */
+export const noRateText = (unclear?: string) =>
+  unclear
+    ? `CBN's rate list has no single readable rate for ${shortDay(unclear)}, so naira amounts cannot be worked out.`
+    : "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out.";
 /** "2027-06-30" as "30 Jun 2027". */
 export const longDay = (day: string) => `${shortDay(day)} ${day.slice(0, 4)}`;
 export const ordinal = (n: number) => n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");

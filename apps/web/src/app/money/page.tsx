@@ -52,6 +52,7 @@ export default function MoneyPage() {
   const p = plans.ok ? plans.plans : EMPTY_PLANS;
   const payers = useMemo(() => payersOf(pays, p.sources, today), [pays, p.sources, today]);
   const rate = outcome?.status === "ok" ? outcome.today : null;
+  const rateUnclear = outcome?.status === "ok" ? outcome.todayUnclear : undefined;
   const pots = loaded?.kind === "present" ? loaded.pots : null;
   const config = loaded?.kind === "present" ? loaded.config : null;
   const goalMonth = goalThisMonth(pays, today);
@@ -199,7 +200,7 @@ export default function MoneyPage() {
             }}
           />
         ) : (
-          <SpendingTab today={today} rate={rate} plans={p} spendUnits={pots.spend} safe={safe} taxSeen={taxSeen} taxWait={taxWait} taxOnHold={basis.kind === "unclassified"} onBill={(id) => setOpen({ kind: "bill", id })} onSub={(id) => setOpen({ kind: "sub", id })} />
+          <SpendingTab today={today} rate={rate} rateUnclear={rateUnclear} plans={p} spendUnits={pots.spend} safe={safe} taxSeen={taxSeen} taxWait={taxWait} taxOnHold={basis.kind === "unclassified"} onBill={(id) => setOpen({ kind: "bill", id })} onSub={(id) => setOpen({ kind: "sub", id })} />
         );
   }
 

@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
-import { koboText, shortDay, unitsText } from "@/lib/money/format";
+import { koboText, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
@@ -27,6 +27,8 @@ const ZERO = BigInt(0);
 export type SpendingProps = {
   today: string;
   rate: DayRate | null;
+  /** The day CBN's list holds with no single readable rate, when that is why `rate` is null. */
+  rateUnclear?: string;
   plans: Plans;
   /** null when the Spend pot is not read yet or could not be */
   spendUnits: bigint | null;
@@ -70,7 +72,7 @@ export function SpendingTab(x: SpendingProps) {
       <section className="mo-hero mo-hero-spend" aria-label="Summary">
         <span className="mo-k">Safe to spend</span>
         <span className="mo-big mo-na">{x.spendUnits !== null && r && x.taxWait ? (x.taxOnHold ? "On hold" : "Needs a tax estimate") : "Not loaded"}</span>
-        <span className="mo-sub">{x.spendUnits === null ? "Your balances could not be read just now." : !r ? "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out." : (x.taxWait ?? "")}</span>
+        <span className="mo-sub">{x.spendUnits === null ? "Your balances could not be read just now." : !r ? noRateText(x.rateUnclear) : (x.taxWait ?? "")}</span>
         {/* Cash out never waits on Safe to spend: /cashout reads its own balance (adversary d27). */}
         <div className="mo-acts">
           {x.spendUnits !== null && r && x.taxWait && !x.taxOnHold && (

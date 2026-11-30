@@ -44,6 +44,8 @@ export type EarningsOutcome =
       payments: EarningPayment[];
       /** The latest rate CBN published on or before today (Lagos), or null when none could be read. */
       today: DayRate | null;
+      /** The Lagos day CBN's list holds with no single readable rate, which left `today` null (adversary d35). */
+      todayUnclear?: string;
       coverage: Coverage;
       /** True when the contract's creation is in the window, so every payment it ever recorded is in `payments`. */
       complete: boolean;
@@ -112,6 +114,11 @@ export async function readEarnings(wallet: string, deps: EarningsDeps, networkPa
     // Without CBN's list, no payment is valued; the page says so and shows USDC only.
   }
   const today = lagosDate(deps.now().toISOString());
+  const todayOf = (t: RateTable | null, day: string): { today: DayRate | null; todayUnclear?: string } => {
+    if (!t) return { today: null };
+    const { rate, unclear } = rateLookup(t, day);
+    return unclear ? { today: rate, todayUnclear: unclear } : { today: rate };
+  };
   const valued = (t: RateTable | null, date: string): Pick<EarningPayment, "rate" | "rateUnread" | "rateUnclear"> => {
     if (!t) return { rate: null, rateUnread: true };
     const { rate, unclear } = rateLookup(t, date);
@@ -135,7 +142,7 @@ export async function readEarnings(wallet: string, deps: EarningsDeps, networkPa
         ...valued(table, date),
       };
     }),
-    today: table ? rateOnOrBefore(table, today) : null,
+    ...todayOf(table, today),
     coverage: read.coverage,
     complete: read.created !== null,
     ...(read.unclassified ? { unclassified: read.unclassified } : {}),

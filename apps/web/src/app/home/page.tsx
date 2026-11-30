@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import "../money/money.css";
 import { Icon } from "@/components/icons";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
-import { koboText, monthName, shortDay, unitsText } from "@/lib/money/format";
+import { koboText, monthName, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, monthRead, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
 import { safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
@@ -40,6 +40,7 @@ export default function HomePage() {
   const pays = useMemo(() => (outcome?.status === "ok" ? paysOf(outcome.payments) : []), [outcome]);
   const p = plans.ok ? plans.plans : EMPTY_PLANS;
   const rate = outcome?.status === "ok" ? outcome.today : null;
+  const rateUnclear = outcome?.status === "ok" ? outcome.todayUnclear : undefined;
   const pots = loaded?.kind === "present" ? loaded.pots : null;
   const config = loaded?.kind === "present" ? loaded.config : null;
   // Safe to spend stands only on a current tax estimate: none, or one older than a payment, is never counted as zero
@@ -193,7 +194,7 @@ export default function HomePage() {
               {!plans.ok
                 ? "The plans saved in this browser could not be read. Open Money to see why."
                 : !r
-                  ? "No CBN rate could be read for the last 10 days, so naira amounts cannot be worked out."
+                  ? noRateText(rateUnclear)
                   : basis.kind !== "current"
                     ? taxWaitText(basis, (iso) => shortDay(lagosToday(new Date(iso))))
                     : ""}
