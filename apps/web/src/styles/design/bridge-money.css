@@ -22,3 +22,5 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
 .co-rcpt .rr .lt { flex: none; }
 .co-rcpt .rr .v { min-width: 0; white-space: normal; text-align: right; overflow-wrap: anywhere; }
 .co-rcpt .rt .v { font-size: 1.0625rem; }
+/* The bill's date chip sits on one line beside its icon: app.css's two-line clamp for .ms-head .lt span is meant for the subtitle text, not the chip */
+.ms-head .lt span.ms-due { display: inline-flex; -webkit-line-clamp: unset; overflow: visible; white-space: nowrap !important; }

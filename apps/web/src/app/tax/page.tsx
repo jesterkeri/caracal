@@ -137,6 +137,7 @@ export default function TaxPage() {
     }
   }
 
+  const okShown = run.kind === "done" && run.outcome.status === "ok";
   return (
     <main className="main" id="main" tabIndex={-1}>
       <div className="page-head">
@@ -146,9 +147,12 @@ export default function TaxPage() {
       </div>
 
       <div className="mo tx">
+        {/* An estimate takes the design's place at the top (its hero, receipt and cards); the answers it came from stay below. */}
+        {okShown && <ResultView outcome={run.outcome} />}
         <div className="mo-panel">
           <div className="mo-col">
             {/* The design's brown hero with the caracal at its calculator; its words are the page's own heading and lead. */}
+            {!okShown && (
             <section className="iv-hero-wrap" aria-label="Summary">
               <ProfileCat kind="calc" />
               <div className="iv-hero mo-hero tax">
@@ -167,6 +171,7 @@ export default function TaxPage() {
               </div>
               <CalcPaws />
             </section>
+            )}
 
             {who.kind === "checking" && <p className="small muted">Checking your sign-in...</p>}
             {who.kind === "error" && <p className="msg msg-bad">{who.message}</p>}
@@ -248,7 +253,7 @@ export default function TaxPage() {
             )}
 
             {run.kind === "failed" && <p className="msg msg-bad">{run.message}</p>}
-            {run.kind === "done" && <ResultView outcome={run.outcome} />}
+            {run.kind === "done" && !okShown && <ResultView outcome={run.outcome} />}
           </div>
         </div>
       </div>

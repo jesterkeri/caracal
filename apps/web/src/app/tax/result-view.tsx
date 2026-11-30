@@ -4,6 +4,7 @@
 // shown with its rule and source; a refusal shows its reasons and no numbers.
 
 import { Ic } from "@/components/design/parts";
+import { CalcPaws, ProfileCat } from "@/components/design/profile-parts";
 import { explorerLink } from "@/lib/stellar/config";
 import type { Estimate } from "@caracal/tax";
 import type { Context, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline";
@@ -93,53 +94,105 @@ function Coverage({ c, estimated }: { c: Context; estimated: boolean }) {
     </Card>
   );
 }
-function Money({ e }: { e: Estimate }) {
+/** A naira amount as one text run ("N1,234.50"), its first letter drawn as the design's ₦ by CSS (.tx-n). */
+const Ngn = ({ s, neg = false }: { s: string; neg?: boolean }) => (
+  <>
+    {neg && "-"}
+    <span className="tx-n">{naira(s)}</span>
+  </>
+);
+
+/** The estimate as the design's brown hero (design/site/tax.html): the caracal at its calculator, the total, the line under it. */
+function Hero({ e }: { e: Estimate }) {
+  const [whole = "", dec] = group(e.totalTaxNgn).split(".");
   return (
-    <>
-      <section className="iv-hero-wrap" aria-label="Your estimate">
-        <div className="iv-hero mo-hero tax">
-          <h2 className="iv-k">Your {e.taxYear} estimate</h2>
-          <p className="iv-big num tx-big">{naira(e.totalTaxNgn)}</p>
-          <p className="iv-sub">
-            Estimated tax on {naira(e.taxableIncomeNgn)} taxable income ({naira(e.grossIncomeNgn)} income). Effective rate {pct(e.effectiveRate)}. {NOT_ADVICE}
-          </p>
-        </div>
-      </section>
+    <section className="iv-hero-wrap" aria-label="Your estimate">
+      <ProfileCat kind="calc" />
+      <div className="iv-hero mo-hero tax">
+        <h2 className="iv-k">Your {e.taxYear} estimate</h2>
+        <p className="iv-big num tx-big">
+          <span className="tx-n">{`N${whole}`}</span>
+          {dec !== undefined && <span className="dec">.{dec}</span>}
+        </p>
+        <p className="iv-sub">
+          Estimated tax on <Ngn s={e.taxableIncomeNgn} /> taxable income (<Ngn s={e.grossIncomeNgn} /> income). Effective rate {pct(e.effectiveRate)}. {NOT_ADVICE}
+        </p>
+      </div>
+      <CalcPaws />
+    </section>
+  );
+}
 
-      <section className="mo-sec mo-fold" data-open="true">
-        <div className="mo-sec-h">
-          <h2>How the tax is worked out</h2>
+/** How the engine got there, as the design's receipt: each line a label, its detail, and its amount. */
+function Worked({ e }: { e: Estimate }) {
+  return (
+    <section className="mo-sec">
+      <div className="mo-sec-h">
+        <h2>How the tax is worked out</h2>
+      </div>
+      <div className="mo-rcpt num" role="table" aria-label="How the tax estimate is worked out">
+        <div className="rr" role="row">
+          <span className="lt" role="cell">
+            <b>Income</b>
+          </span>
+          <span className="v" role="cell">
+            <Ngn s={e.grossIncomeNgn} />
+          </span>
         </div>
-        <div className="mo-rcpt num">
-          {e.reliefs.map((r) => (
-            <div key={r.ruleId} className="rr">
-              <span className="lt">
-                <b>
-                  Relief, {r.label}: {naira(r.amountNgn)} (rule {r.ruleId})
-                </b>
-              </span>
-            </div>
-          ))}
-          {e.reliefs.length === 0 && (
-            <div className="rr">
-              <span className="lt">
-                <b>No reliefs applied.</b>
-              </span>
-            </div>
-          )}
-          {e.bands.map((b) => (
-            <div key={b.ruleId} className="rr">
-              <span className="lt">
-                <b>
-                  {naira(b.from)} to {b.to === null ? "no limit" : naira(b.to)} at {pct(b.rate)}: {naira(b.taxableInBand)} taxed, {naira(b.taxInBand)} tax (rule {b.ruleId})
-                </b>
-              </span>
-            </div>
-          ))}
+        {e.reliefs.map((r) => (
+          <div key={r.ruleId} className="rr" role="row">
+            <span className="lt" role="cell">
+              <b>Relief, {r.label}</b>
+              <span>Rule {r.ruleId}</span>
+            </span>
+            <span className="v" role="cell">
+              <Ngn s={r.amountNgn} neg />
+            </span>
+          </div>
+        ))}
+        {e.reliefs.length === 0 && (
+          <div className="rr" role="row">
+            <span className="lt" role="cell">
+              <b>No reliefs applied.</b>
+            </span>
+          </div>
+        )}
+        <div className="rr" role="row">
+          <span className="lt" role="cell">
+            <b>Taxable income</b>
+          </span>
+          <span className="v" role="cell">
+            <Ngn s={e.taxableIncomeNgn} />
+          </span>
         </div>
-      </section>
-
-    </>
+        <div className="rh" role="row">
+          <span role="cell">Tax rates rise in steps</span>
+        </div>
+        {e.bands.map((b) => (
+          <div key={b.ruleId} className="rr" role="row">
+            <span className="lt" role="cell">
+              <b>
+                <Ngn s={b.from} /> to {b.to === null ? "no limit" : <Ngn s={b.to} />} at {pct(b.rate)}:
+              </b>
+              <span>
+                <Ngn s={b.taxableInBand} /> taxed, rule {b.ruleId}
+              </span>
+            </span>
+            <span className="v" role="cell">
+              <Ngn s={b.taxInBand} />
+            </span>
+          </div>
+        ))}
+        <div className="rr rt" role="row">
+          <span className="lt" role="cell">
+            <b>Estimated tax</b>
+          </span>
+          <span className="v" role="cell">
+            <Ngn s={e.totalTaxNgn} />
+          </span>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -159,7 +212,7 @@ function IncomeCard({ e, excluded }: { e: Estimate; excluded: PaymentRow[] }) {
                 <div className="li mo-li tx-wrap">
                   <div className="lt">
                     <p className="num tx-h">
-                      {group(l.amount)} {l.asset} = <strong>{naira(l.ngnValue)}</strong>
+                      {group(l.amount)} {l.asset} = <strong className="tx-n">{naira(l.ngnValue)}</strong>
                     </p>
                     <p className="tx-s">
                       Rate: {group(l.ngnPerUnit)} naira per US dollar ({l.ratePair}), {l.rateProvider}, dated {l.rateDate}.{" "}
@@ -257,17 +310,22 @@ function SourcesCard({ e }: { e: Estimate }) {
 export function ResultView({ outcome }: { outcome: TaxOutcome }) {
   return (
     <>
-      <p className="mo-note tx-adv">{NOT_ADVICE}</p>
+      {outcome.status !== "ok" && <p className="mo-note tx-adv">{NOT_ADVICE}</p>}
       {outcome.status === "ok" && (
-        <>
-          <Money e={outcome.estimate} />
-          <div className="mo-stack">
-            <IncomeCard e={outcome.estimate} excluded={outcome.context.excludedByAnswer} />
-            <Coverage c={outcome.context} estimated />
-            <NotesCard e={outcome.estimate} />
-            <SourcesCard e={outcome.estimate} />
+        <div className="mo-panel tx-done">
+          <div className="mo-col">
+            <Hero e={outcome.estimate} />
+            <Worked e={outcome.estimate} />
           </div>
-        </>
+          <div className="mo-col">
+            <div className="mo-stack">
+              <IncomeCard e={outcome.estimate} excluded={outcome.context.excludedByAnswer} />
+              <Coverage c={outcome.context} estimated />
+              <NotesCard e={outcome.estimate} />
+              <SourcesCard e={outcome.estimate} />
+            </div>
+          </div>
+        </div>
       )}
       {outcome.status === "refused" && (
         <>
