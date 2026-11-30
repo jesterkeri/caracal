@@ -121,15 +121,18 @@ export type Ended = { error: unknown } | void;
 /** The part of the Supabase auth client used to end a session. */
 export type SessionAuth = {
   signOut(options?: { scope?: "global" | "local" | "others" }): Promise<{ error: unknown }>;
-  getSession(): Promise<{ data: { session: unknown } }>;
+  getSession(): Promise<{ data: { session: unknown }; error?: unknown }>;
 };
 
 /**
  * End the Supabase session in this browser. Tries to revoke it everywhere
  * first; if that fails (offline, server error), supabase-js keeps the session,
  * so this falls back to signing out this browser only, which removes the
- * session from storage before any network call. Reports an error only if the
- * session is still there afterwards.
+ * session from storage before any network call. Reports an error if the
+ * session is still there afterwards, or if that cannot be told: the lookup
+ * failed, did not answer in time, or answered with an error (supabase-js can
+ * answer { session: null, error } after a failed refresh while the session
+ * stays stored; readSignInState counts that as unverified too) (Codex sign-in R5).
  */
 export async function endSupabaseSession(auth: SessionAuth): Promise<Ended> {
   // A revoke that never answers counts as failed, so the fallback still runs.
@@ -140,7 +143,7 @@ export async function endSupabaseSession(auth: SessionAuth): Promise<Ended> {
   const local = await settleWithin(auth.signOut({ scope: "local" }), SESSION_STEP_TIMEOUT_MS, "signing out this browser");
   if (local.error != null) console.error("could not sign out this browser:", authErrorLabel(local.error));
   const stored = await settleWithin(
-    auth.getSession().then(({ data }) => ({ error: data.session ? new Error("the session is still stored in this browser") : null })),
+    auth.getSession().then(({ data, error }) => ({ error: error != null ? error : data.session ? new Error("the session is still stored in this browser") : null })),
     SESSION_STEP_TIMEOUT_MS,
     "checking the session",
   );
