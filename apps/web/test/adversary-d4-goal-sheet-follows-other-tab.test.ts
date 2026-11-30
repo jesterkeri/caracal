@@ -61,7 +61,7 @@ async function editThenSave(otherTabPicks: number | null): Promise<Plans | null>
       return true;
     },
     toast: () => {},
-    goalPotUnits: BigInt(0),
+    goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(0),
     safeNow: null,
     safeAfterMove: () => null,
   });

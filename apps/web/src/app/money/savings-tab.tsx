@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Amt } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsText } from "@/lib/money/format";
-import { goalQuota, shareOf, type Goal } from "@/lib/money/math";
+import { goalMonth, shareOf, type Goal } from "@/lib/money/math";
 import { payerInitials, type Pay } from "@/lib/money/derive";
 import type { Plans } from "@/lib/money/plans";
 import { bpsText } from "@/lib/split/amounts";
@@ -41,11 +41,11 @@ export function SavingsTab(x: SavingsProps) {
   const tot = g ? goalSaved(g, x.goalPotUnits) : ZERO;
   const reached = !!g && tot >= g.target;
   const pct = g ? Math.min(100, Number((tot * BigInt(100)) / g.target)) : 0;
-  // From the pot as the month began, so this month's arrivals count once (adversary d10), as Safe to spend does.
-  const startPot = x.goalPotUnits > x.goalThisMonthUnits ? x.goalPotUnits - x.goalThisMonthUnits : ZERO;
-  const quota = g ? goalQuota(g, startPot, x.today) : ZERO;
-  const month = g ? shareOf(x.goalThisMonthUnits, g.share) : ZERO;
-  const short = quota > month ? quota - month : ZERO;
+  // The same figures Safe to spend uses: this month's arrivals counted once, and only while still in the pot.
+  const gm = g ? goalMonth(g, x.goalPotUnits, x.goalThisMonthUnits, x.today) : null;
+  const quota = gm?.quota ?? ZERO;
+  const month = gm?.saved ?? ZERO;
+  const short = gm?.short ?? ZERO;
   const r = x.rate;
   const both = (units: bigint, after: string, afterU: string) =>
     r ? (

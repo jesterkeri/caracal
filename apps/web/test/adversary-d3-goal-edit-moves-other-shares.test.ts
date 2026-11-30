@@ -63,7 +63,7 @@ async function renameOnly(goals: Goal[], gi: number): Promise<Goal[]> {
       return true;
     },
     toast: () => {},
-    goalPotUnits: BigInt(0),
+    goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(0),
     safeNow: null,
     safeAfterMove: () => null,
   });

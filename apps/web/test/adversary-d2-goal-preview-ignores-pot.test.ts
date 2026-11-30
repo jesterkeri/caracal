@@ -51,7 +51,7 @@ async function typeTarget(plans: Plans) {
     rate: { rate: "1500.00", day: TODAY },
     savePlans: (p) => ((saved = p), true),
     toast: () => {},
-    goalPotUnits: POT,
+    goalThisMonthUnits: BigInt(0), goalPotUnits: POT,
     safeNow: null,
     safeAfterMove: () => null,
   });

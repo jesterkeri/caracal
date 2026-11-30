@@ -43,7 +43,7 @@ beforeEach(() => {
 const keep = (p: Plans) => writePlans(store, WALLET, p);
 
 const sheets = (open: Parameters<typeof MoneySheets>[0]["open"]) =>
-  MoneySheets({ open, onClose: () => {}, plans: start, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans: keep, toast: () => {}, goalPotUnits: BigInt(0), safeNow: null, safeAfterMove: () => null });
+  MoneySheets({ open, onClose: () => {}, plans: start, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans: keep, toast: () => {}, goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(0), safeNow: null, safeAfterMove: () => null });
 
 /** Types the amount (the sheet's AmountLine), the two answers if asked, and a name, then presses the form's submit. */
 async function submitWith(component: "GoalForm" | "SubForm", amount: string, answers: boolean) {

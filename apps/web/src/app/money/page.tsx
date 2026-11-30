@@ -231,6 +231,7 @@ export default function MoneyPage() {
           savePlans={savePlans}
           toast={toast}
           goalPotUnits={pots?.goal ?? BigInt(0)}
+          goalThisMonthUnits={goalMonth}
           safeNow={safe?.safeKobo ?? null}
           safeAfterMove={(v) => (pots ? (safeOf(pots.spend + v, pots.goal - v)?.safeKobo ?? null) : null)}
         />

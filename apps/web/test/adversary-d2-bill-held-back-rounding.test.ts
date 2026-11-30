@@ -37,7 +37,7 @@ function addBill(naira: string, every: "month" | "quarter" | "year") {
     rate: { rate: "1500.00", day: "2026-11-29" },
     savePlans: (p) => ((saved = p), true),
     toast: (t) => void toasts.push(t),
-    goalPotUnits: BigInt(0),
+    goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(0),
     safeNow: null,
     safeAfterMove: () => null,
   });

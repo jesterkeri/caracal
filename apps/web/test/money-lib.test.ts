@@ -45,7 +45,8 @@ describe("Safe to spend", () => {
     // Spend 100 USDC at ₦1,500 = ₦150,000. Rent ₦600,000 / 12 = ₦50,000. Figma $12 = ₦18,000.
     // Laptop: 60 USDC over 6 months = 10 a month, 4 already arrived this month: 6 USDC = ₦9,000.
     // Tax: estimate ₦50,000, pot 20 USDC = ₦30,000: ₦20,000. Held back ₦97,000, safe ₦53,000.
-    const r = safeToSpend({ spendUnits: USDC(100), goalPotUnits: B(0), taxPotUnits: USDC(20), goalThisMonthUnits: USDC(4), goals: [laptop], bills: [rent], subs: [app], taxEstimateKobo: B(5_000_000), rate: "1500", today: "2026-11-29" });
+    // The pot holds the 4 that arrived this month (it read 0 until d11: 4 arrived and gone, which no longer counts).
+    const r = safeToSpend({ spendUnits: USDC(100), goalPotUnits: USDC(4), taxPotUnits: USDC(20), goalThisMonthUnits: USDC(4), goals: [laptop], bills: [rent], subs: [app], taxEstimateKobo: B(5_000_000), rate: "1500", today: "2026-11-29" });
     expect(r).toEqual({
       spendKobo: B(15_000_000),
       billsKobo: B(5_000_000),

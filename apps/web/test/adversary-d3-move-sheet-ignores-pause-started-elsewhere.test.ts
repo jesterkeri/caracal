@@ -41,7 +41,7 @@ beforeEach(async () => {
 
 /** Opens the Move sheet, presses Move, and returns the questions stage with a way to answer it. */
 function atQuestions() {
-  const sheets = MoneySheets({ open: { kind: "move" }, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans: () => true, toast: () => {}, goalPotUnits: BigInt(1_000_000_000), safeNow: null, safeAfterMove: () => null });
+  const sheets = MoneySheets({ open: { kind: "move" }, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans: () => true, toast: () => {}, goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(1_000_000_000), safeNow: null, safeAfterMove: () => null });
   const el = componentNamed(sheets, "MoveForm")!;
   const render = mount(el.type as (p: unknown) => unknown, el.props);
   (find(render(), (e) => e.type === "form")!.props.onSubmit as (e: unknown) => void)(submit());

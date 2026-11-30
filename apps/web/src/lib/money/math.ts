@@ -73,6 +73,22 @@ export function goalQuota(g: Goal, goalPotUnits: bigint, today: string): bigint 
 }
 
 /**
+ * A goal's month, the one figure Safe to spend, the Savings tab and the goal sheet all use (adversary d10, d11).
+ * This month's Goal arrivals count toward this month's need once, and only while they are still in the pot: money moved
+ * out lowers what the goal has, so the need is spread again over the months left (as the Move sheet says). `kept` is
+ * this month's arrivals still in the pot (at most the pot), `quota` the monthly need worked from the pot without them
+ * (the pot as the month began, less anything moved out), `saved` this goal's share of `kept`, `short` what is still
+ * needed this month.
+ */
+export function goalMonth(g: Goal, goalPotUnits: bigint, monthUnits: bigint, today: string): { quota: bigint; saved: bigint; short: bigint } {
+  const pot = max0(goalPotUnits);
+  const kept = max0(monthUnits) < pot ? max0(monthUnits) : pot;
+  const quota = goalQuota(g, pot - kept, today);
+  const saved = shareOf(kept, g.share);
+  return { quota, saved, short: max0(quota - saved) };
+}
+
+/**
  * Safe to spend in USDC: the Spend pot less what is held back, converted. Worked from the pot's own units, so with
  * nothing held back it is exactly the pot, never a cent off from converting kobo back (adversary d6).
  */
@@ -121,10 +137,8 @@ export function safeToSpend(x: SafeInput): SafeResult | null {
     if (k === null) return null;
     subsKobo += k;
   }
-  // A goal's need this month is worked from the pot as it stood when the month began, then this month's arrivals are
-  // taken off it once. Working it from today's pot as well counted them twice (adversary d3, d7, d10).
-  const startPot = max0(x.goalPotUnits - x.goalThisMonthUnits);
-  const goalGapUnits = x.goals.reduce((a, g) => a + max0(goalQuota(g, startPot, x.today) - shareOf(x.goalThisMonthUnits, g.share)), ZERO);
+  // Each goal's need this month: this month's arrivals counted once, and only while still in the pot (goalMonth).
+  const goalGapUnits = x.goals.reduce((a, g) => a + goalMonth(g, x.goalPotUnits, x.goalThisMonthUnits, x.today).short, ZERO);
   const goalGapKobo = unitsToKobo(goalGapUnits, x.rate)!;
   const taxGapKobo = max0(x.taxEstimateKobo - taxPotKobo);
   const heldKobo = billsKobo + subsKobo + goalGapKobo + taxGapKobo;

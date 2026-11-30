@@ -41,7 +41,7 @@ function sheetText(target: number, amount: string) {
   const goal: Goal = { id: "g1", name: "Laptop", target: usdc(target), by: "2027-06-30", share: 100 };
   const plans: Plans = { goals: [goal], gi: 0, bills: [], subs: [], sources: {} };
   const safe = (spend: bigint, pot: bigint) => safeToSpend({ spendUnits: spend, goalPotUnits: pot, taxPotUnits: BigInt(0), goalThisMonthUnits: BigInt(0), goals: [goal], bills: [], subs: [], taxEstimateKobo: BigInt(0), rate: RATE, today: TODAY })!.safeKobo;
-  const sheets = MoneySheets({ open: { kind: "move" }, onClose: () => {}, plans, wallet: WALLET, today: TODAY, rate: { rate: RATE, day: TODAY }, savePlans: () => true, toast: () => {}, goalPotUnits: POT, safeNow: safe(SPEND, POT), safeAfterMove: (v) => safe(SPEND + v, POT - v) });
+  const sheets = MoneySheets({ open: { kind: "move" }, onClose: () => {}, plans, wallet: WALLET, today: TODAY, rate: { rate: RATE, day: TODAY }, savePlans: () => true, toast: () => {}, goalThisMonthUnits: BigInt(0), goalPotUnits: POT, safeNow: safe(SPEND, POT), safeAfterMove: (v) => safe(SPEND + v, POT - v) });
   const el = componentNamed(sheets, "MoveForm")!;
   const render = mount(el.type as (p: unknown) => unknown, el.props);
   (find(render(), (e) => e.props.id === "m-amt")!.props.onChange as (v: string) => void)(amount);

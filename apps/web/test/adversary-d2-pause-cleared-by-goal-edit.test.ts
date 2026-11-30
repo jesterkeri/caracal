@@ -43,7 +43,7 @@ beforeEach(async () => {
 });
 
 const sheets = (open: Parameters<typeof MoneySheets>[0]["open"], savePlans: (p: Plans) => boolean = () => true) =>
-  MoneySheets({ open, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans, toast: () => {}, goalPotUnits: BigInt(1_000_000_000), safeNow: null, safeAfterMove: () => null });
+  MoneySheets({ open, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans, toast: () => {}, goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(1_000_000_000), safeNow: null, safeAfterMove: () => null });
 
 /** The Move to Spend sheet, freshly opened. */
 const moveSheet = () => {

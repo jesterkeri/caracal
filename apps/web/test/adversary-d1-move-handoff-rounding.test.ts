@@ -44,7 +44,7 @@ function moveForm(pot: bigint) {
     rate: { rate: "1500.00", day: "2026-11-29" },
     savePlans: () => true,
     toast: () => {},
-    goalPotUnits: pot,
+    goalThisMonthUnits: BigInt(0), goalPotUnits: pot,
     safeNow: null,
     safeAfterMove: () => null,
   });

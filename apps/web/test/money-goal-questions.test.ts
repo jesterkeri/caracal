@@ -31,7 +31,7 @@ beforeEach(async () => {
 });
 
 async function changeWith(current: [string, string], fresh: [string, string], savePlans: (p: Plans) => boolean = () => true) {
-  const sheets = MoneySheets({ open: { kind: "goal", isNew: false }, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans, toast: () => {}, goalPotUnits: BigInt(0), safeNow: null, safeAfterMove: () => null });
+  const sheets = MoneySheets({ open: { kind: "goal", isNew: false }, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans, toast: () => {}, goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(0), safeNow: null, safeAfterMove: () => null });
   const el = componentNamed(sheets, "GoalForm")!;
   const render = mount(el.type as (p: unknown) => unknown, el.props);
   let tree = render();

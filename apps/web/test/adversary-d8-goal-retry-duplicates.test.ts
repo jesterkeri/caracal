@@ -62,7 +62,7 @@ function openGoalSheet() {
     plans = next;
     return true;
   };
-  const build = () => MoneySheets({ open: { kind: "goal", isNew: false }, onClose: () => {}, plans, wallet: WALLET, today: TODAY, rate: { rate: "1500.00", day: TODAY }, savePlans, toast: () => {}, goalPotUnits: BigInt(0), safeNow: null, safeAfterMove: () => null });
+  const build = () => MoneySheets({ open: { kind: "goal", isNew: false }, onClose: () => {}, plans, wallet: WALLET, today: TODAY, rate: { rate: "1500.00", day: TODAY }, savePlans, toast: () => {}, goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(0), safeNow: null, safeAfterMove: () => null });
   const el = componentNamed(build(), "GoalForm")!;
   const props = { ...el.props } as Record<string, unknown>;
   const render = mount(el.type as (p: unknown) => unknown, props);

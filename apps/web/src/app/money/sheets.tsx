@@ -9,7 +9,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Sheet } from "@/components/ui";
 import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
-import { EVERY_MONTHS, goalDates, goalQuota, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
+import { EVERY_MONTHS, goalDates, goalMonth, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
 import { MAX_GOALS, isDay, reshare, type Kind, type Plans } from "@/lib/money/plans";
 import { MAX_TRIES, QLIST, answersMatch, keepsTries, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
 import { payerInitials, type Pay, type Payer } from "@/lib/money/derive";
@@ -91,7 +91,7 @@ const NairaSign = () => (
   </span>
 );
 
-export function MoneySheets(x: Common & { open: Open; goalPotUnits: bigint; safeAfterMove: (units: bigint) => bigint | null; safeNow: bigint | null }) {
+export function MoneySheets(x: Common & { open: Open; goalPotUnits: bigint; goalThisMonthUnits: bigint; safeAfterMove: (units: bigint) => bigint | null; safeNow: bigint | null }) {
   const o = x.open;
   const title =
     o?.kind === "bill" ? (o.id ? "Edit bill" : "Add a bill") : o?.kind === "sub" ? (o.id ? "Edit subscription" : "Add a subscription") : o?.kind === "goal" ? (o.isNew ? "Add a goal" : x.plans.goals.length ? "Edit goal" : "Set a goal") : o?.kind === "move" ? "Move to Spend" : o?.kind === "source" ? `${payerInitials(o.payer.from)}, ${o.payer.from.slice(0, 4)}…${o.payer.from.slice(-4)}` : undefined;
@@ -266,7 +266,7 @@ function SubForm(x: Common & { id: string | null }) {
 
 /* ---------- goal ---------- */
 
-function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
+function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMonthUnits: bigint }) {
   const goals = x.plans.goals;
   // Which goal this sheet edits is fixed when it opens, by id: another tab may pick, add or delete goals meanwhile, and a
   // save must never land on a goal the person was not editing (adversary d4).
@@ -295,7 +295,8 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint }) {
 
   const t = usdcOf(amt);
   // The share this goal has once saved: reshare gives it the stepper's share, or all of it when it is the only goal.
-  const q = t ? goalQuota({ id: "", name: "", target: t, by, share: n === 1 ? 100 : share }, x.goalPotUnits, x.today) : null;
+  // The monthly need as the Savings tab will show it (adversary d11): this month's arrivals still in the pot set apart.
+  const q = t ? goalMonth({ id: "", name: "", target: t, by, share: n === 1 ? 100 : share }, x.goalPotUnits, x.goalThisMonthUnits, x.today).quota : null;
   const tK = t ? toNaira(t, x.rate) : null;
   const qK = q ? toNaira(q, x.rate) : null;
 

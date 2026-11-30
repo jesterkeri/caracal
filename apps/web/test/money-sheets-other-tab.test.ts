@@ -37,7 +37,7 @@ beforeEach(() => {
 
 function sheet(open: Parameters<typeof MoneySheets>[0]["open"], plans: Plans, saved: Plans[]) {
   const el = componentNamed(
-    MoneySheets({ open, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans: (p) => (saved.push(p), true), toast: () => {}, goalPotUnits: BigInt(1_000_000_000), safeNow: null, safeAfterMove: () => null }),
+    MoneySheets({ open, onClose: () => {}, plans, wallet: WALLET, today: "2026-11-29", rate: { rate: "1500.00", day: "2026-11-29" }, savePlans: (p) => (saved.push(p), true), toast: () => {}, goalThisMonthUnits: BigInt(0), goalPotUnits: BigInt(1_000_000_000), safeNow: null, safeAfterMove: () => null }),
     open?.kind === "bill" ? "BillForm" : open?.kind === "sub" ? "SubForm" : "MoveForm",
   )!;
   const props = { ...el.props } as { plans: Plans };

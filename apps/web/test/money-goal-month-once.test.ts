@@ -26,8 +26,10 @@ describe("a goal's monthly need counts this month's arrivals once", () => {
     expect(run(80, 40).goalGapUnits).toBe(usdc(20));
   });
 
-  it("this month's arrivals larger than the pot (some moved out) do not make the start-of-month pot negative", () => {
-    expect(run(10, 40).goalGapUnits).toBe(usdc(60));
+  // Corrected with d11: this test first pinned 60 here, crediting arrivals that had left the pot. 30 of the 40 were
+  // moved out and the pot holds 10, so the goal still needs 90 this month.
+  it("this month's arrivals larger than the pot (some moved out): only what is still in the pot counts, 90 is held back", () => {
+    expect(run(10, 40).goalGapUnits).toBe(usdc(90));
   });
 });
 

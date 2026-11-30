@@ -348,6 +348,9 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         amt={
           noNeed ? (
             <small>No bills yet</small>
+          ) : need === null || potsK === null ? (
+            // No rate or no pots: no length of time is known, so none is shown (adversary d11).
+            <small>Not known</small>
           ) : (
             <>
               <span className="ms-big">{monthsLeftOf.toFixed(1)}</span>
