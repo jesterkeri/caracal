@@ -189,7 +189,8 @@ export function SavingsTab(x: SavingsProps) {
       </span>
       <span className="mo-row">
         <span className="mo-stat">
-          {both(quota, "a month", "USDC a month")} until {longDay(g.by).replace(/^\d+ /, "")}
+          {/* A goal whose date has passed needs the whole of what is left now, so it says so rather than "until" a past month (adversary d22). */}
+          {both(quota, "a month", "USDC a month")} {g.by < x.today ? `now: its date, ${longDay(g.by)}, has passed` : `until ${longDay(g.by).replace(/^\d+ /, "")}`}
         </span>
         <span className="mo-stat">
           {r ? (

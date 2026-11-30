@@ -467,6 +467,8 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
 function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint; safeAfterMove: (units: bigint) => bigint | null; safeNow: bigint | null }) {
   const pot = x.goalPotUnits;
   const g = x.plans.goals[x.plans.gi] ?? x.plans.goals[0];
+  // Once the goal's date has passed, a move is not "before" it; the questions are still asked (adversary d22).
+  const passed = g !== undefined && g.by < x.today;
   const [amt, setAmt] = useState(unitsPlain(pot));
   const [stage, setStage] = useState<"amount" | "questions" | "paused" | "unkept">(() => (readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : "amount"));
   // Wrong tries in this sheet, also when this browser stops keeping the stored count mid-way: the sheet still pauses after three.
@@ -546,7 +548,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
     return (
       <form className="flex flex-col gap-4" noValidate onSubmit={check}>
         <p className="small">
-          You are taking {unitsPlain(v!)} USDC out of your Goal pot{g ? ` before ${longDay(g.by)}` : ""}. Answer these, then confirm the move with your passkey on your split page.
+          You are taking {unitsPlain(v!)} USDC out of your Goal pot{g && !passed ? ` before ${longDay(g.by)}` : ""}. Answer these, then confirm the move with your passkey on your split page.
         </p>
         {qs.map((qq, i) => (
           <label key={i} className="field">
@@ -577,7 +579,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
         <p className="flex items-start gap-2 small">
           <Icon id="i-unlock" className="ic-sm" />
           <span>
-            Flexible savings: moving money out{g ? ` before ${longDay(g.by)}` : " of your Goal pot"} from here asks your security questions first, a pause to think twice in this browser. Your passkey is what protects the money, and the Split page can move it too.
+            Flexible savings: moving money out{g && !passed ? ` before ${longDay(g.by)}` : " of your Goal pot"} from here asks your security questions first, a pause to think twice in this browser. Your passkey is what protects the money, and the Split page can move it too.
           </span>
         </p>
       )}

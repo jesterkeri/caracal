@@ -21,6 +21,13 @@ import { Big, Msg, N, StackCard, kobo } from "../money/parts";
 
 const ZERO = BigInt(0);
 
+/** "same as", "up 12% on" or "down under 1% on" the month before, worded as the Earnings tab words it (adversary d22). */
+function monthChangeText(now: bigint, prev: bigint): string {
+  if (now === prev) return "same as";
+  const pct = ((now > prev ? now - prev : prev - now) * BigInt(100)) / prev;
+  return `${now > prev ? "up" : "down"} ${pct === ZERO ? "under 1" : pct.toString()}% on`;
+}
+
 export default function HomePage() {
   const { who, split, earnings, plans, taxSeen, retry } = useMoney();
   const [how, setHow] = useState(false);
@@ -290,7 +297,7 @@ export default function HomePage() {
               <span className="mo-stat">
                 <b>{unitsText(nowM.units)} USDC</b>
                 {monthWhole ? "this month" : `since ${shortDay(readFrom)}`}
-                {monthWhole && prevWhole && prevM.units > ZERO ? `, ${nowM.units >= prevM.units ? "up" : "down"} ${Number(((nowM.units >= prevM.units ? nowM.units - prevM.units : prevM.units - nowM.units) * BigInt(100)) / prevM.units)}% on ${monthName(Number(prevM.key.slice(5)) - 1)}` : ""}
+                {monthWhole && prevWhole && prevM.units > ZERO ? `, ${monthChangeText(nowM.units, prevM.units)} ${monthName(Number(prevM.key.slice(5)) - 1)}` : ""}
               </span>
               <span className="mo-stat">
                 <b>{unitsText(yearUnits)} USDC</b>
