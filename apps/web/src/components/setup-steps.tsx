@@ -6,6 +6,7 @@
 // The bar only links between pages: nothing is sent or signed from it.
 
 import { useSyncExternalStore } from "react";
+import { Icon, type IconId } from "@/components/icons";
 
 export const SETUP_STEPS = [
   { href: "/wallet", title: "Create your passkey wallet" },
@@ -30,27 +31,37 @@ export function useSetupMode(): boolean {
 const noSubscribe = () => () => {};
 
 /**
- * A setup step's frame, shown only while the page is a setup step (?setup=1): a slim progress strip above the page
- * (where the person is), and a bar pinned to the bottom of the screen (Joshua, 30 Nov: "the UI doesn't mentally direct
- * the person to the next flow"; Next at the bottom right). The bottom bar says what this step left done and what comes
- * next, with Back on the left and the way on always in the same place on the right: Next greyed out until the step is
- * done, then live.
+ * A setup step's frame, shown only while the page is a setup step (?setup=1), in Caracal's own look (Joshua, 30 Nov: "the
+ * UI doesn't mentally direct the person to the next flow"; Next at the bottom right; then "use a more modern interface
+ * that follows Caracal's design"). Top: the green hero card (as Home's) with the step's progress, its icon, a title that
+ * turns into what the step left done, and one line on what to do here or what comes next; it stands in for the page's
+ * own heading. Bottom: a floating dock like the tab bar, round Back on the left, the way on at the right: Next greyed
+ * until the step is done, then live. The list of steps stays for screen readers.
  */
 export function SetupBar({ step, done }: { step: SetupStep; done: boolean }) {
   return useSetupMode() ? <Bar step={step} done={done} /> : null;
 }
 
-/** What the bottom bar says once a step is done: what it left done, and what the next step is for. */
-const DONE_TEXT: Record<SetupStep, string> = {
-  1: "Your wallet is ready. Next up: choose how each payment is shared between tax, your goal and spending.",
-  2: "Your split is set up. Next up: an optional naira tax estimate.",
-  3: "Your estimate is saved. Setup is complete.",
+const STEP_ICON: Record<SetupStep, IconId> = { 1: "i-wallet", 2: "i-pie", 3: "i-tax" };
+
+/** The hero's title once a step is done. */
+const DONE_TITLE: Record<SetupStep, string> = {
+  1: "Your wallet is ready",
+  2: "Your split is set up",
+  3: "Your estimate is saved",
 };
 
-/** What the bottom bar says before a step is done: the action on this page that leads on (an outside review: a greyed Next needs its reason). */
+/** The hero's line once a step is done: what comes next. */
+const DONE_TEXT: Record<SetupStep, string> = {
+  1: "Next up: choose how each payment is shared between tax, your goal and spending.",
+  2: "Next up: an optional naira tax estimate.",
+  3: "Setup is complete. Home shows what you can safely spend.",
+};
+
+/** The hero's line before a step is done: the action on this page that leads on (an outside review: a greyed Next needs its reason). */
 const TODO_TEXT: Record<SetupStep, string> = {
-  1: "Create your wallet above to go on.",
-  2: "Deploy your split above to go on.",
+  1: "Create your wallet below to go on. Your passkey signs it, and there is no seed phrase.",
+  2: "Deploy your split below to go on. It sorts every payment into tax, goal and spending pots.",
   3: "Optional. You will find it in the Tax tab after setup.",
 };
 
@@ -58,52 +69,59 @@ function Bar({ step, done }: { step: SetupStep; done: boolean }) {
   const last = step === SETUP_STEPS.length;
   const next = last ? "/home" : stepHref((step + 1) as SetupStep);
   const back = step === 1 ? "/setup?steps=1" : stepHref((step - 1) as SetupStep);
-  const status = done ? DONE_TEXT[step] : TODO_TEXT[step];
   return (
     <nav className="setup-strip" aria-label="Setup steps">
-      <span className="small muted">
-        Step {step} of {SETUP_STEPS.length}
-      </span>
-      <ol className="setup-row">
+      <section className="card-hero setup-hero">
+        <span className="setup-top">
+          <span className="setup-chip">
+            Step {step} of {SETUP_STEPS.length}
+          </span>
+          <span className="setup-bars" aria-hidden="true">
+            {SETUP_STEPS.map((s, i) => (
+              <i key={s.href} className={i + 1 < step || (i + 1 === step && done) ? "full" : i + 1 === step ? "half" : ""} />
+            ))}
+          </span>
+        </span>
+        <span className="setup-icon" aria-hidden="true">
+          <Icon id={done ? "i-check" : STEP_ICON[step]} />
+        </span>
+        <p className="setup-title">{done ? DONE_TITLE[step] : SETUP_STEPS[step - 1].title}</p>
+        <p className="setup-line" aria-live="polite">
+          {done ? DONE_TEXT[step] : TODO_TEXT[step]}
+        </p>
+      </section>
+      <ol className="sr-only">
         {SETUP_STEPS.map((s, i) => {
           const n = i + 1;
           const state = n < step ? "before" : n === step ? (done ? "done" : "now") : "after";
           return (
-            <li key={s.href} className={`setup-item ${state}`} aria-current={n === step ? "step" : undefined}>
-              <span className="setup-dot" aria-hidden="true">
-                {state === "done" ? "✓" : n}
-              </span>
-              <span className="setup-name">{s.title}</span>
-              {state === "done" && <span className="setup-tag">Done</span>}
+            <li key={s.href} aria-current={n === step ? "step" : undefined}>
+              {state === "done" ? "✓" : `${n}. `}
+              {s.title}
+              {state === "done" ? " (done)" : ""}
             </li>
           );
         })}
       </ol>
-      {/* Pinned to the bottom of the screen by globals.css; inside the nav, as it is this nav's way back and on. */}
+      {/* Floats at the bottom of the screen (globals.css); inside the nav, as it is this nav's way back and on. */}
       <div className="setup-foot">
-        <div className="setup-foot-in">
-          <p className={`small ${done ? "text-good" : "muted"}`} aria-live="polite">
-            {status}
-          </p>
-          <span className="setup-acts">
-            <a className="btn btn-secondary" href={back}>
-              Back
-            </a>
-            {done ? (
-              <a className="btn btn-green setup-next" href={next}>
-                {last ? "Finish" : "Next"}
-              </a>
-            ) : last ? (
-              <a className="btn btn-secondary" href="/home">
-                Skip for now
-              </a>
-            ) : (
-              <button type="button" className="btn btn-green setup-next" disabled>
-                Next
-              </button>
-            )}
-          </span>
-        </div>
+        <a className="setup-back" href={back}>
+          <Icon id="i-back" className="ic-sm" />
+          <span className="sr-only">Back</span>
+        </a>
+        {done ? (
+          <a className="btn btn-green setup-next" href={next}>
+            {last ? "Finish" : "Next"}
+          </a>
+        ) : last ? (
+          <a className="btn setup-skip" href="/home">
+            Skip for now
+          </a>
+        ) : (
+          <button type="button" className="btn btn-green setup-next" disabled>
+            Next
+          </button>
+        )}
       </div>
     </nav>
   );
