@@ -452,7 +452,8 @@ export default function SplitPage() {
             </button>
           </section>
 
-          <section className="card">
+          {/* split-manage: hidden while this page is a setup step (globals.css); nothing to withdraw, move or change yet */}
+          <section className="card split-manage">
             <h2 className="h2">Withdraw to your wallet</h2>
             <label className="field">
               From pot
@@ -476,7 +477,7 @@ export default function SplitPage() {
             </button>
           </section>
 
-          <section className="card scroll-mt-20" id="move">
+          <section className="card scroll-mt-20 split-manage" id="move">
             <h2 className="h2">Move between pots</h2>
             <label className="field">
               From
@@ -507,7 +508,7 @@ export default function SplitPage() {
             </button>
           </section>
 
-          <section className="card scroll-mt-20" id="change">
+          <section className="card scroll-mt-20 split-manage" id="change">
             <h2 className="h2">Change the split</h2>
             <p className="small muted">This applies to payments that arrive after the change. Money already in the pots stays where it is.</p>
             <label className="field">

@@ -390,6 +390,9 @@ body {
   /* /wallet's Disconnect would out-weigh the dock's Next during setup: a small muted link there. */
   html:has(.setup-foot) .wallet-disconnect { min-height: 0; width: auto; align-self: flex-start; padding: 0; background: none; box-shadow: none; font-size: 0.875rem; font-weight: 500; color: var(--c-muted); text-decoration: underline; text-underline-offset: 3px; }
   html:has(.setup-foot) body { padding-bottom: 7rem; }
+  /* /split during setup (Joshua, 30 Nov: the step "offers nothing" past the deploy): with nothing in the pots yet,
+     Withdraw, Move and Change the split are left to the Money tab and /split, so the step ends at the pots and Next. */
+  html:has(.setup-foot) .split-manage { display: none; }
   /* on a phone the list of steps and the word Back are for screen readers only */
   .setup-steps, .setup-sr, .setup-back-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Laptop: the hero is a full-height panel beside the menu that also lists the steps; the page sits to its right under
