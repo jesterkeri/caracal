@@ -52,6 +52,17 @@ function useMe(): Me | null {
   return me;
 }
 
+/** ", Ada" after Home's greeting, as the design writes it: the first word of the signed-in name, or nothing without one. */
+export function GreetName() {
+  const me = useMe();
+  const first = me?.name?.trim().split(/\s+/)[0];
+  return first ? (
+    <>
+      ,<span className="gbr" /> {first}
+    </>
+  ) : null;
+}
+
 const labelOf = (me: Me | null) => (me ? `Profile: ${me.name ? `${me.name}, ` : ""}${me.email ?? ""}` : "Profile");
 
 const I = ({ id, cls = "i" }: { id: string; cls?: string }) => (

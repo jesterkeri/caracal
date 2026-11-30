@@ -17,6 +17,7 @@ import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
 import { explorerLink } from "@/lib/stellar/config";
 import { Big, N, R, kobo } from "../money/parts";
+import { GreetName } from "@/components/app-nav";
 import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, Wavy, dayPartOf, longDay } from "@/components/design/parts";
 
 const ZERO = BigInt(0);
@@ -59,7 +60,10 @@ export default function HomePage() {
     <div className="page-head">
       <div>
         <h1 id="title">
-          <span id="greet">{hello ?? "Home"}</span>
+          <span id="greet">
+            {hello ?? "Home"}
+            {hello && <GreetName />}
+          </span>
           {hello && <GreetIcon part={part} />}
         </h1>
         {today && <p className="date">{longDay(today)}</p>}
