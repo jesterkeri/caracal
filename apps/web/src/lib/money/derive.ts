@@ -114,10 +114,14 @@ export const regularMonthly = (payers: Payer[], skip?: string) => sum(payers.fil
 /** The Goal pot's arrivals in `today`'s month. */
 export const goalThisMonth = (pays: Pay[], today: string) => sum(pays.filter((p) => monthKey(p.date) === monthKey(today)).map((p) => p.goalUnits));
 
-/** Naira for the year, each payment at its CBN rate, and how many could not be valued. */
-export function yearKobo(pays: Pay[], today: string): { kobo: bigint; unvalued: number } {
+/**
+ * Naira for the year, each payment at its CBN rate, and how many could not be valued: `unread` of them because CBN's
+ * list could not be read, the rest because the list read holds no rate within 10 days before them (adversary d29).
+ */
+export function yearKobo(pays: Pay[], today: string): { kobo: bigint; unvalued: number; unread: number } {
   const ps = pays.filter((p) => inYearSoFar(p, today));
-  return { kobo: sum(ps.map((p) => p.kobo ?? ZERO)), unvalued: ps.filter((p) => p.kobo === null).length };
+  const none = ps.filter((p) => p.kobo === null);
+  return { kobo: sum(ps.map((p) => p.kobo ?? ZERO)), unvalued: none.length, unread: none.filter((p) => p.rateUnread).length };
 }
 
 /** Two letters for a payer's icon from its address: the first two after the type letter. */

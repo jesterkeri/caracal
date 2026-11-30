@@ -135,7 +135,17 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           )}
         </span>
       </span>
-      {yk.unvalued > 0 && <p className="mo-sub">{yk.unvalued} of them could not be valued in naira: the CBN rate list could not be read.</p>}
+      {/* Why, as the payment's sheet says it: the list unread, or read with no rate near the payment (adversary d29). */}
+      {yk.unvalued > 0 && (
+        <p className="mo-sub">
+          {yk.unvalued} of them could not be valued in naira:{" "}
+          {yk.unread === yk.unvalued
+            ? "the CBN rate list could not be read."
+            : yk.unread === 0
+              ? "CBN published no rate within 10 days before them."
+              : "for some the CBN rate list could not be read, and for the rest CBN published no rate within 10 days before them."}
+        </p>
+      )}
       {!x.complete && <p className="mo-sub">Caracal can read payments from {shortDay(lagosDayOf(x.coverageFrom))} on. Earlier ones need a payment indexer.</p>}
     </section>
   );

@@ -137,7 +137,7 @@ export function SavingsTab(x: SavingsProps) {
           }
         />
       </span>
-      <span className="mo-sub num">Goal reached. {r ? <Amt swap ngn={<>About <N kobo={kobo(tot, r)} /> at today&apos;s rate</>} usdc={<>{unitsText(tot)} USDC in your Goal pot</>} /> : <>{unitsText(tot)} USDC in your Goal pot</>}</span>
+      <span className="mo-sub num">Goal reached. {r ? <Amt swap ngn={<>About <N kobo={kobo(tot, r)} /> at the latest CBN rate</>} usdc={<>{unitsText(tot)} USDC in your Goal pot</>} /> : <>{unitsText(tot)} USDC in your Goal pot</>}</span>
       <span className="mo-progress" aria-hidden="true">
         <i style={{ width: "100%" }} />
       </span>
