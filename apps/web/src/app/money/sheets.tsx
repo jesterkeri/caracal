@@ -628,9 +628,10 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
               Safe to spend goes up by about <b><N kobo={up} /></b>, not the full <N kobo={vK} />: the rest first covers what Safe to spend sets aside for your bills, subscriptions or tax.
             </>
           ) : (
-            // The pot still covers the goal after the move, so nothing extra is held back (adversary d8).
+            // Nothing extra is held back (adversary d8): this month's need is still met, which says nothing of the whole
+            // target, so the sheet does not say the pot covers the goal (adversary d24).
             <>
-              Safe to spend goes up by about <b><N kobo={up} /></b>, all of the <N kobo={vK} /> you move. Your Goal pot still covers {g.name}.
+              Safe to spend goes up by about <b><N kobo={up} /></b>, all of the <N kobo={vK} /> you move. What {g.name} needs this month is still met.
             </>
           )}
         </p>
