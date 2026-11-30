@@ -169,11 +169,11 @@ body {
   .choice input { width: 1.125rem; height: 1.125rem; accent-color: var(--c-green); }
 
   /* outcome tones: success, failure and unsure must never look alike */
-  .msg { border-radius: 14px; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.5; box-shadow: inset 3px 0 0 currentColor; }
+  .msg { border-radius: 14px; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.5; }
   .msg-good { background: var(--c-green-soft); color: var(--c-on-green-soft); }
   .msg-bad { background: var(--c-bad-soft); color: var(--c-on-bad-soft); }
   .msg-unsure { background: var(--c-unsure-soft); color: var(--c-on-unsure-soft); }
-  .msg-info { background: var(--c-sunken); color: var(--c-text); box-shadow: none; }
+  .msg-info { background: var(--c-sunken); color: var(--c-text); }
   .text-good { color: var(--c-green-text); }
   .text-bad { color: var(--c-bad); }
   .text-unsure { color: var(--c-unsure); }
