@@ -1,0 +1,89 @@
+/* Tax: what the app's own content needs beyond the design's tax.css, money.css and invoices.css (copied verbatim from
+   design/site/assets). The look is the design's; this only dresses the app's form and its longer lines in the same tokens. */
+
+.tx p { margin: 0; }
+.tx fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tx legend { padding: 0; width: 100%; margin-bottom: 10px; }
+.tx .mo-sec-h h2 { font-size: 1.5rem; font-weight: 300; letter-spacing: -0.035em; line-height: 1.2; }
+
+/* the hero: the lead is a paragraph, the wallet a single stat across */
+.tx .iv-hero .iv-sub { line-height: 1.55; font-size: var(--text-small); }
+.tx .iv-hero .iv-row { grid-template-columns: minmax(0, 1fr); }
+.tx .iv-stat .tx-addr { display: block; margin-top: 2px; color: #fff; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.02em; overflow-wrap: anywhere; background: none; padding: 0; }
+.tx .tx-big { font-size: clamp(2rem, 9vw, 3rem); overflow-wrap: anywhere; }
+
+/* the questions: each choice a tile of the design's segmented list; the chosen one fills green */
+.tx-q { display: grid; gap: 10px; }
+.tx-choices { display: grid; gap: 2px; }
+.tx-choices .choice { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 12px 16px; border-radius: 4px; cursor: pointer; font-size: 1rem; font-weight: 500; line-height: 1.35;
+  background: color-mix(in srgb, var(--color-on-surface) 4.5%, var(--color-card)); transition: background-color var(--duration-short) var(--ease-standard), color var(--duration-short) var(--ease-standard); }
+:root[data-theme="dark"] .tx-choices .choice { background: #161616; }
+.tx-choices .choice:first-child { border-radius: 20px 20px 4px 4px; }
+.tx-choices .choice:last-child { border-radius: 4px 4px 20px 20px; }
+.tx-choices .choice:has(input:checked) { background: var(--color-green); color: #fff; }
+.tx-choices .choice input { appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 2px var(--color-muted); }
+.tx-choices .choice input:checked { background: #fff; box-shadow: inset 0 0 0 6px #fff, inset 0 0 0 11px var(--color-green); }
+.tx-choices .choice:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 5px var(--color-green); }
+.tx-two { grid-template-columns: 1fr 1fr; }
+.tx-two .choice { min-height: 52px; border-radius: 4px; }
+.tx-two .choice:first-child { border-radius: 18px 4px 4px 18px; }
+.tx-two .choice:last-child { border-radius: 4px 18px 18px 4px; }
+
+/* the number fields: a tile with the question above the box, like the design's text fields */
+.tx-fields { display: grid; gap: 2px; }
+.tx-fields .field { display: grid; gap: 8px; padding: 14px 16px 16px; border-radius: 4px; font-size: var(--text-small); font-weight: 500; color: var(--color-muted); line-height: 1.45;
+  background: color-mix(in srgb, var(--color-on-surface) 4.5%, var(--color-card)); }
+:root[data-theme="dark"] .tx-fields .field { background: #161616; }
+.tx-fields .field:first-child { border-radius: 20px 20px 4px 4px; }
+.tx-fields .field:last-child { border-radius: 4px 4px 20px 20px; }
+.tx-fields .field:only-child { border-radius: 20px; }
+.tx-fields .input { min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--color-card); color: var(--color-on-surface); font: inherit; font-size: 1.0625rem;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+:root[data-theme="dark"] .tx-fields .input { background: #0d0d0d; }
+.tx-fields .input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--color-green); }
+.tx-go { width: 100%; }
+.tx-go[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* a payment to answer for */
+.tx-pays { gap: 12px; }
+.tx-pay { display: grid; gap: 4px; padding: 14px 16px 16px; border-radius: 24px; background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .tx-pay { background: #141414; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.tx-pay .tx-pay-h { font-size: 1rem; }
+.tx-pay .tx-pay-f { font-size: var(--text-small); color: var(--color-muted); overflow-wrap: anywhere; margin-bottom: 8px; }
+.tx .addr { overflow-wrap: anywhere; word-break: break-all; }
+
+/* the result: the design's stack of cards, all open, later cards sitting on the one before */
+.tx .mo-stack > .ms-card:nth-child(1) { z-index: 1; } .tx .mo-stack > .ms-card:nth-child(2) { z-index: 2; }
+.tx .mo-stack > .ms-card:nth-child(3) { z-index: 3; } .tx .mo-stack > .ms-card:nth-child(4) { z-index: 4; }
+.tx .ms-head { min-height: 64px; }
+.tx .ms-head .lt { font-size: 1rem; font-weight: 600; }
+.tx .ms-body > div { opacity: 1; padding-bottom: 14px; }
+.tx .ms-card[data-open="true"] .ms-body > div { padding-bottom: 14px; }
+.tx .ms-body .lt p { white-space: normal; opacity: 1; }
+.tx .ms-body .tx-h { font-size: 0.9375rem; font-weight: 500; }
+.tx .ms-body .tx-s { margin-top: 2px; font-size: var(--text-small); line-height: 1.5; opacity: 0.78; overflow-wrap: anywhere; }
+.tx .ms-body .tx-p { padding: 0 8px; font-size: var(--text-small); line-height: 1.55; opacity: 0.85; overflow-wrap: anywhere; }
+.tx .ms-body .li { min-height: 0; align-items: flex-start; }
+.tx .ms-body .lt { gap: 2px; }
+.tx .ms-card a.link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.tx .ms-outs .tx-s, .tx .ms-outs .mo-note { color: #fff; }
+
+/* the worked-out receipt: its lines are sentences, so they wrap */
+.tx .mo-rcpt .rr .lt b { font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; white-space: normal; }
+.tx-adv { font-weight: 600; color: var(--color-on-surface); }
+
+/* refusal: each reason in the design's "to fix" card */
+.tx .fx-card .lic { width: 40px; height: 40px; flex: none; }
+.tx .fx-tx p { font-size: 0.9375rem; line-height: 1.5; color: var(--color-on-surface); }
+.tx .iv-msg .addr { max-width: 100%; }
+.tx .fx-card .lic.t-brown { background: var(--color-brown-soft); color: var(--color-brown-text); border-radius: 50%; display: grid; place-items: center; }
+:root[data-theme="dark"] .tx .fx-card .lic.t-brown { background: #3a2617; color: #d4a57d; }
+
+/* long unbroken text (addresses, entry ids) wraps inside its column instead of widening it */
+.tx .mo-col, .tx .mo-sec, .tx .ms-card, .tx .iv-hero { min-width: 0; overflow-wrap: anywhere; }
+.tx .fx-tx { min-width: 0; }
+
+/* the chosen answer's words stay white on its green tile */
+.tx .tx-pay .tx-choices .choice:has(input:checked) { color: #fff; -webkit-text-fill-color: #fff; }
+.tx .mo-sec .lt .tx-s { font-size: var(--text-small); line-height: 1.5; }
+.tx .mo-sec .lt .addr { font-size: 0.8125rem; }

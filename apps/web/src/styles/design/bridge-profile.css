@@ -1,0 +1,11 @@
+/* Profile: what Next.js needs beyond the design's own profile.css (copied verbatim from design/site/assets). */
+
+/* The design's .nv-btns (invoices.css) is used by the sign-out confirm. */
+.nv-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.nv-btns.two { display: grid; grid-template-columns: 1fr 1fr; }
+.nv-btns .btn { min-height: 48px; }
+
+/* The mockup shows the person's name over their email; Caracal knows only the email, so it takes the name's place and wraps. */
+.me-name { max-width: 100%; overflow-wrap: anywhere; font-size: 1.25rem; }
+/* The longer wallet-address line wraps under the address. */
+.lt small { white-space: normal; }
