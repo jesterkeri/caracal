@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import CaracalMark from "@/components/caracal-mark";
 import { followAccount, followSignInOrOut, readSignInState, type SignInState } from "@/lib/auth/account";
-import { logSafe } from "@/lib/auth/log-safe";
-import { SIGNIN_ERRORS, signinErrorMessage, upstreamErrorCode, type SigninErrorCode } from "@/lib/auth/signin-errors";
+import { SIGNIN_ERRORS, signinErrorMessage, upstreamErrorCode, upstreamLogLabel, type SigninErrorCode } from "@/lib/auth/signin-errors";
 import { SIGN_OUT_FAILED, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
@@ -20,6 +19,36 @@ let signingOutHere = false;
 let signOutsHere = 0;
 /** Supabase's error from the address fragment, kept briefly for an effect run again at once (see the effect). */
 let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null = null;
+/** The fragment's fields that are only an error report. Anything else (a token above all) must not stay in the address. */
+const ERROR_FIELDS = new Set(["error", "error_code", "error_description"]);
+
+/**
+ * Reads the error fields of the address fragment, logs the error's name if it is a known one, and clears the fragment.
+ * Returns undefined when there is no fragment, else the cause it names (null for none). If the browser refuses
+ * history.replaceState (a sandboxed frame, a rate limit) and the fragment holds anything but error fields, the page is
+ * loaded again without it, so a token is never left in the address (adversary s3, Codex sign-in R1).
+ */
+function takeFragmentCause(): SigninErrorCode | null | undefined {
+  const rawHash = window.location.hash ?? "";
+  if (rawHash.length <= 1) return undefined;
+  const hash = new URLSearchParams(rawHash.slice(1));
+  const cause = upstreamErrorCode(hash);
+  if (cause) console.error("sign-in error from Supabase (in the address fragment):", upstreamLogLabel(hash.get("error_code") ?? hash.get("error")));
+  const without = window.location.pathname + window.location.search;
+  try {
+    history.replaceState(null, "", without);
+  } catch (e) {
+    console.error("could not clear the address fragment:", e instanceof Error ? e.name : "unknown");
+    if ([...hash.keys()].some((k) => !ERROR_FIELDS.has(k))) {
+      try {
+        window.location.replace(without);
+      } catch (e2) {
+        console.error("could not reload without the address fragment:", e2 instanceof Error ? e2.name : "unknown");
+      }
+    }
+  }
+  return cause;
+}
 
 export default function SignIn() {
   const configured = supabaseEnvOrNull() !== null;
@@ -28,28 +57,18 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // Supabase can put a session's tokens, or its error, after "#" in this address. Whatever the query says and whether
+    // or not sign-in is set up here, the fragment is read for its error fields only and then cleared (Codex sign-in R1).
+    const fromFragment = takeFragmentCause();
     if (!configured) return;
     // Only fixed messages are shown; the URL carries a code, never wording.
     let code = new URLSearchParams(window.location.search).get("error");
     // When Supabase cannot match a sign-in to this browser (a retried or reused tab), it puts its error after "#",
     // which the server never sees: the callback can then only say "not started", and the site root sends no code at all.
-    // The fragment's error code, read here, names the real cause. Only its error fields are read (never a token), and the
-    // fragment is cleared from the address. What it said is kept for a few seconds, so an effect run again at once (React
-    // StrictMode in development) still shows it after the address was cleared (adversary s1).
+    // The fragment's error code then names the real cause. What it said is kept for a few seconds, so an effect run again
+    // at once (React StrictMode in development) still shows it after the address was cleared (adversary s1).
     if (code === null || code === "not_started") {
-      const rawHash = window.location.hash ?? "";
-      if (rawHash.length > 1) {
-        const hash = new URLSearchParams(rawHash.slice(1));
-        const fromHash = upstreamErrorCode(hash);
-        if (fromHash) console.error("sign-in error from Supabase (in the address fragment):", logSafe(hash.get("error_code")));
-        fragmentCause = fromHash ? { code: fromHash, search: window.location.search, at: Date.now() } : null;
-        // A browser may refuse (a sandboxed frame, a rate limit): the cause is already kept, so the page still shows it (adversary s3).
-        try {
-          history.replaceState(null, "", window.location.pathname + window.location.search);
-        } catch (e) {
-          console.error("could not clear the address fragment:", e instanceof Error ? e.name : "unknown");
-        }
-      }
+      if (fromFragment !== undefined) fragmentCause = fromFragment ? { code: fromFragment, search: window.location.search, at: Date.now() } : null;
       if (fragmentCause && fragmentCause.search === window.location.search && Date.now() - fragmentCause.at < 5_000) code = fragmentCause.code;
     }
     const auth = supabaseBrowser().auth;

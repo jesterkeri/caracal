@@ -84,6 +84,41 @@ export function upstreamErrorCode(params: URLSearchParams): SigninErrorCode | nu
   return "failed";
 }
 
+/**
+ * Error names Supabase Auth or an OAuth provider sends back that may be written to a log. A link can put anything in
+ * `error` or `error_code`, a token included, so only these names are ever logged (Codex sign-in R1).
+ */
+const LOGGABLE_UPSTREAM = new Set([
+  ...EXCHANGE_EXPIRED,
+  // OAuth 2.0 authorization error responses (RFC 6749 4.1.2.1).
+  "access_denied",
+  "invalid_request",
+  "unauthorized_client",
+  "unsupported_response_type",
+  "invalid_scope",
+  "server_error",
+  "temporarily_unavailable",
+  // Supabase Auth error codes a sign-in may come back with.
+  "signup_disabled",
+  "user_banned",
+  "provider_disabled",
+  "oauth_provider_not_supported",
+  "email_not_confirmed",
+  "provider_email_needs_verification",
+  "identity_already_exists",
+  "validation_failed",
+  "unexpected_failure",
+  "over_request_rate_limit",
+  "request_timeout",
+  "otp_expired",
+]);
+
+/** What a log line may say about an error name from an address: the name if it is a known one, otherwise a fixed label. */
+export function upstreamLogLabel(value: string | null): string {
+  if (value === null) return "(none)";
+  return LOGGABLE_UPSTREAM.has(value) ? value : "unrecognized";
+}
+
 /** Same-origin /signin URL carrying an error code. */
 export function signinUrl(origin: string, code: SigninErrorCode | null): URL {
   const to = new URL("/signin", origin);
