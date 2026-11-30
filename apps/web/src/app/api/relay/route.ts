@@ -232,14 +232,17 @@ export async function POST(request: Request) {
     }
     // Simulated with every signature enforced and every wasm checked; see sponsor.ts.
     if (!built.ok) return refuse(built.error, built.status);
-    // Counted per wallet only now, once the simulation has enforced every signature, so a request with a wallet's
-    // entry but not its signature cannot use up that wallet's count (Codex design R3). The per-address and
-    // per-process counts above still bound everything before the policy and the simulation run.
-    if (!perWallet.takeAll(actorsOf(verdict.body).map((a) => `${client} ${a}`))) return refuse("Too many requests for this wallet. Wait a minute.", 429);
-    const late = tooLate();
-    if (late) return late;
+    // Counted per wallet only at the send itself, after every check that can still refuse: once the simulation has
+    // enforced every signature (Codex design R3), and after the last "too late" check, so a request refused for any
+    // reason uses up no wallet's count (adversary d39). The per-address and per-process counts above still bound
+    // everything before the policy and the simulation run.
+    const counted = () => (perWallet.takeAll(actorsOf(verdict.body).map((a) => `${client} ${a}`)) ? null : refuse("Too many requests for this wallet. Wait a minute.", 429));
 
     if (!toProxy) {
+      const late = tooLate();
+      if (late) return late;
+      const over = counted();
+      if (over) return over;
       const sent = await submitToChannels(channels(channelsKey!, channelsUrl), built.xdr, channelsTimeout());
       return sent.ok ? Response.json({ success: true, data: sent.data }) : fail(sent.error, sent.status);
     }
@@ -257,6 +260,8 @@ export async function POST(request: Request) {
     // Checked again just before sending: re-signing above is asynchronous.
     const atSend = tooLate();
     if (atSend) return atSend;
+    const over = counted();
+    if (over) return over;
     try {
       // The timeout covers both the request and reading the answer.
       const res = await fetch(proxyUrl ?? DEFAULT_UPSTREAM, {
