@@ -110,6 +110,18 @@ const FINAL_TEXT = {
 const CANCELLING_TEXT = (by: number) =>
   `Cancelling: Caracal could not confirm the cancellation, and it may still go through until the network passes ledger ${by} (about 5 minutes after it was sent). Do not share its pay link meanwhile: it may stop working. Reload the page in a few minutes.`;
 
+/**
+ * A cancellation this browser saw land, kept for this page (under the bare ref) and for the pay page (the shared
+ * pay:<split>:<ref> record), so a pay link opened here next does not offer Pay on a lagging read (Codex invoices R8 #2).
+ * True only when both were kept.
+ */
+async function keepCancelled(split: string, ref: string): Promise<boolean> {
+  return (await updateConfirmed(ref, "cancelled")) && (await updateConfirmed(payKey(split, ref), "cancelled"));
+}
+
+/** Set while an opening is being prepared: a second press in the same task (before the busy state is drawn) is ignored (Codex invoices R8). */
+let creating = false;
+
 /** The row as shown: a confirmed outcome the read has not caught up with is shown as confirmed, and dropped once it has. */
 function shown(r: Row): ShownRow {
   // Paid and cancelled are final on chain. This browser keeps either once it has read it (here or on the pay page, the
@@ -128,7 +140,7 @@ function shown(r: Row): ShownRow {
       // if this browser refuses that write, the record stays and keeps holding the row (Codex invoices R7).
       const ref = r.invoice_ref;
       const attempt = pendingCancel;
-      void updateConfirmed(ref, "cancelled").then(
+      void keepCancelled(r.split, ref).then(
         (kept) => {
           if (!kept) return;
           settledCancels.add(settledKey(ref, attempt));
@@ -136,7 +148,20 @@ function shown(r: Row): ShownRow {
         },
         () => {},
       );
-    } else if (r.chain.status !== "open" || (typeof r.readAt === "number" && r.readAt > pendingCancel.by)) {
+    } else if (r.chain.status === "paid") {
+      // Paid instead (the cancellation lost): the record goes only once the shared "paid" record is stored, so a
+      // reload whose node is still behind keeps holding the row if this browser refuses that write (Codex invoices R8 #1).
+      const ref = r.invoice_ref;
+      const attempt = pendingCancel;
+      void updateConfirmed(payKey(r.split, ref), "paid").then(
+        (kept) => {
+          if (!kept) return;
+          settledCancels.add(settledKey(ref, attempt));
+          return endAttempt(cancelSlot(ref), attempt.id, undefined, attempt.by);
+        },
+        () => {},
+      );
+    } else if (typeof r.readAt === "number" && r.readAt > pendingCancel.by) {
       settledCancels.add(settledKey(r.invoice_ref, pendingCancel));
       void endAttempt(cancelSlot(r.invoice_ref), pendingCancel.id, undefined, pendingCancel.by);
     } else if (final !== "paid" && !settledCancels.has(settledKey(r.invoice_ref, pendingCancel))) return { ...r, cancelling: pendingCancel.by };
@@ -362,6 +387,16 @@ export default function InvoicesPage() {
   }, []);
 
   async function create(ready: Ready) {
+    if (creating) return;
+    creating = true;
+    try {
+      await createOnce(ready);
+    } finally {
+      creating = false;
+    }
+  }
+
+  async function createOnce(ready: Ready) {
     setNotice(null);
     const stroops = parseUsdc(amount);
     if (stroops === null) return setNotice("Enter the amount in USDC as a number above 0, with at most 7 decimals, for example 150 or 150.50.");
@@ -495,7 +530,7 @@ export default function InvoicesPage() {
     // cancellation's own record goes, and that record stays when storage refuses it, so a reload that reads a node a
     // ledger behind still holds the row (adversary i23); it then says the cancellation may still go through until
     // a read settles it, while this tab, which remembers the confirmation, says it was cancelled.
-    const confirmedKept = outcome.kind === "done" && (await updateConfirmed(ref, "cancelled"));
+    const confirmedKept = outcome.kind === "done" && (await keepCancelled(ready.split, ref));
     // Only this attempt's own record is removed, never one another tab recorded (R4 #1).
     if (outcome.kind === "not-sent" || outcome.kind === "failed" || confirmedKept) await endAttempt(slot, begun.attempt.id);
     setBusy(null);

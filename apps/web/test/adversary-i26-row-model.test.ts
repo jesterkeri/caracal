@@ -122,6 +122,12 @@ async function drawRows(rows: Row[], store: Map<string, string>) {
   mod = await import("../src/app/invoices/page");
   draw();
   await wait(300);
+  // Under a loaded full run the first rows can take longer than 300 ms (once 0 of 675 were drawn by then, on 0e9fd44
+  // plus the Codex R8 fixes): wait for them, then settle as long as before. Every assertion is unchanged.
+  if (articles(view.dom).length === 0) {
+    for (const end = Date.now() + 10_000; articles(view.dom).length === 0 && Date.now() < end; ) await wait(50);
+    await wait(300);
+  }
   return view;
 }
 
