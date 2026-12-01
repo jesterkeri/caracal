@@ -26,7 +26,9 @@ describe("the + menu keeps keyboard focus with it", () => {
 
   it("its actions are plain links in a labelled group, not an ARIA menu that promises arrow keys (Codex design R3)", () => {
     expect(html).not.toMatch(/role="menu(item)?"/);
-    expect(html).toMatch(/<div class="fab-menu" id="fabmenu" role="group" aria-label="Quick actions"[^>]*><a class="fab-item fi-green sl" href="\/split"/);
+    // Changed by the caller with the owner's UX decision of 1 Dec (every "Edit split" goes straight to Money's slider,
+    // /money#split), disclosed: the menu's first item and its place are what this pins, as before.
+    expect(html).toMatch(/<div class="fab-menu" id="fabmenu" role="group" aria-label="Quick actions"[^>]*><a class="fab-item fi-green sl" href="\/money#split"/);
   });
 
   it("closed, the menu is out of reach", () => {
