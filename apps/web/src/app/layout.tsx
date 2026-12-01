@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Poppins, Geist_Mono } from "next/font/google";
 import AppNav from "@/components/app-nav";
+import PasskeyRetryNote from "@/components/passkey-retry-note";
 import { IconSprite } from "@/components/icons";
 import { DesignSprite } from "@/components/design/sprite";
 import "./globals.css";
@@ -60,6 +61,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </Suspense>
           {children}
         </div>
+        {/* A second passkey prompt may follow when an extension failed the first request (passkey-guard.ts). */}
+        <PasskeyRetryNote />
       </body>
     </html>
   );

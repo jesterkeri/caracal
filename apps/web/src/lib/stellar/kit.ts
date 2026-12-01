@@ -2,6 +2,7 @@
 
 import type { SmartAccountKit } from "smart-account-kit";
 import { NETWORK, SMART_ACCOUNT } from "./config";
+import { guardWebAuthn } from "./passkey-guard";
 
 let kitPromise: Promise<SmartAccountKit> | null = null;
 let unsavedKitPromise: Promise<SmartAccountKit> | null = null;
@@ -45,7 +46,15 @@ export function getKit(options: { saveSession?: boolean } = {}): Promise<SmartAc
           storage: save ? new kit.IndexedDBStorage() : new kit.MemoryStorage(),
           rpName: "Caracal",
         }),
-    );
+    ).then((kit) => {
+      // Every passkey request goes through the kit's webAuthn calls, read each time it asks: a failure that did not
+      // come from the browser (an extension answered instead) becomes a message that says what to do (passkey-guard.ts).
+      // A kit without that field (another version) is left as it is: its failures then show as they come.
+      const k = kit as unknown as { webAuthn?: Parameters<typeof guardWebAuthn>[0] };
+      const w = k.webAuthn;
+      if (w && typeof w.startAuthentication === "function" && typeof w.startRegistration === "function") k.webAuthn = guardWebAuthn(w);
+      return kit;
+    });
     // A failed load (say, a network blip fetching the chunk) is not kept, so
     // the next call tries again instead of failing until the page reloads.
     made.catch(() => {

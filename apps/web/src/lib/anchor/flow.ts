@@ -6,6 +6,7 @@ import { AnchorError, RequestTimeout, messageOf, within } from "./errors";
 import { signInToAnchor, type Sep45Deps } from "./sep45";
 import { startWithdraw, type AnchorTxn } from "./sep24";
 import { UnboundedPayment } from "./send-guard";
+import { passkeyBlockedMessage } from "../stellar/passkey-guard";
 import { paymentFor, type AnchorPayment } from "./transfer";
 import type { AnchorToml } from "./toml";
 
@@ -134,6 +135,9 @@ export async function sendToAnchor(txn: AnchorTxn, confirmed: bigint, deps: Send
   }
   if (r.success) return { kind: "sent", hash: r.hash };
   if (r.error.code === WEBAUTHN_CANCELLED) return { kind: "not-sent", message: "You cancelled the passkey prompt. Nothing was sent." };
+  // An extension answered the passkey request instead of the browser (stellar/passkey-guard.ts): nothing was signed.
+  const blocked = passkeyBlockedMessage(r.error);
+  if (blocked !== null && !r.hash && r.error.code !== undefined && BEFORE_SUBMIT.has(r.error.code)) return { kind: "not-sent", message: blocked };
   console.error("USDC payment failed:", r.error.message);
   const code = r.error.code;
   // The relay's report that the network ran the payment and it failed (src/lib/relay/channels.ts, ONCHAIN_FAILED).

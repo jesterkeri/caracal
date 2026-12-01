@@ -13,6 +13,7 @@ import { AnchorError, RequestTimeout, jsonOf, messageOf, requestWithin, within }
 import { ANCHOR } from "./config";
 import { NETWORK } from "../stellar/config";
 import type { AnchorToml } from "./toml";
+import { passkeyBlockedMessage } from "../stellar/passkey-guard";
 
 /** smart-account-kit's code for a passkey prompt the person closed (SmartAccountErrorCode). */
 const WEBAUTHN_CANCELLED = 4004;
@@ -186,6 +187,9 @@ export async function signInToAnchor(wallet: string, toml: AnchorToml, deps: Sep
     }
     console.error("anchor sign-in: signing failed:", messageOf(e));
     // Only a failure of the passkey prompt itself is put down to the passkey; the kit reads the network first.
+    // An extension answered the passkey request instead of the browser (stellar/passkey-guard.ts): say so.
+    const blocked = passkeyBlockedMessage(e);
+    if (blocked) throw new AnchorError(blocked, "sign-in");
     if (passkeyFailed(e)) throw new AnchorError("Your passkey could not sign the anchor's sign-in. Nothing was started. Try again.", "sign-in");
     throw new AnchorError("Caracal could not prepare the anchor's sign-in for your passkey, usually because the Stellar network could not be read. Nothing was started. Check your connection and try again.", "sign-in");
   }
