@@ -27,3 +27,61 @@
 .iv-x svg { width: 16px; height: 16px; }
 .iv-sheet-note { margin: 12px 2px 0; }
 .inv-main > .msg { margin: 0; }
+/* The mock's grouped fields (design invoices.css .tf: label left, value right; "What it's for" a tall box under its label).
+   The app's .input background and its white focus outline must not reach them (Joshua, 1 Dec): the row tints instead. */
+.iv-sheet .tf .input { background: transparent; border: 0; box-shadow: none; outline: none; color: var(--color-on-surface); }
+.iv-sheet .tf .input:focus, .iv-sheet .tf .input:focus-visible { outline: none; box-shadow: none; }
+.iv-sheet .tf textarea.input { width: 100%; min-height: 64px; padding: 4px 0 0; border-radius: 0; font: inherit; resize: none; text-align: left; }
+.iv-x { background: transparent; }
+/* An outcome inside the sheet is a quiet line under the action, as the mock's field errors are, not a block (Joshua, 1 Dec). */
+.iv-sheet-note.msg { margin: 10px 2px 0; padding: 0; border-radius: 0; background: none; font-size: var(--text-small); line-height: 1.5; text-align: center; }
+.iv-sheet-note.msg-bad { color: var(--color-on-error-soft); }
+.iv-sheet-note.msg-good { color: var(--color-green-text); }
+
+/* ---------- The design's list with its detail pane (Joshua, 1 Dec), driven by the address so the page keeps its hooks:
+   the filter chips are radio inputs, and the chosen invoice is the #inv-<ref> its row links to (:target). ---------- */
+.iv-two { display: grid; gap: 18px; min-width: 0; }
+.iv-col { display: grid; gap: 18px; min-width: 0; }
+.iv-li { text-decoration: none; color: inherit; }
+.fchip:has(input:checked) { background: var(--color-ink); color: var(--color-on-ink); box-shadow: none; }
+:root[data-theme="dark"] .fchip:has(input:checked) { background: #fff; color: #000; }
+.fchip:has(input:focus-visible) { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.iv-col:has(#ivf-sent:checked) .grp:not([data-g="sent"]),
+.iv-col:has(#ivf-check:checked) .grp:not([data-g="check"]),
+.iv-col:has(#ivf-paid:checked) .grp:not([data-g="paid"]),
+.iv-col:has(#ivf-cancelled:checked) .grp:not([data-g="cancelled"]) { display: none; }
+.iv-list { display: grid; gap: 18px; }
+.iv-msg h2 { font-size: 1.125rem; margin: 6px 0 2px; }
+.iv-pane { display: block; }
+.iv-detail { display: none; scroll-margin-top: 24px; }
+.iv-detail:target { display: block; }
+.iv-detail .chip-wrap { margin: 0 0 12px; }
+.iv-detail .dt-cancel { display: block; margin: 10px auto 0; }
+.iv-detail .nv-btns.two { margin-top: 12px; }
+.iv-detail .lk-url { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: var(--text-small); }
+.iv-detail .dt-facts dd { overflow-wrap: anywhere; min-width: 0; }
+.iv-pick { display: none; }
+
+/* phones and tablets: the chosen invoice is a sheet over the page, closed by its X (back to the list) */
+@media (max-width: 1023.98px) {
+  .iv-pane:has(.iv-detail:target)::before { content: ""; position: fixed; inset: 0; z-index: 60; background: var(--color-scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .iv-detail:target { position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; max-height: 88dvh; overflow: auto; padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0; background: var(--color-card); box-shadow: 0 -12px 40px rgb(0 0 0 / 0.25); animation: iv-up var(--spring-default-spatial-duration) var(--spring-default-spatial) both; }
+  .iv-detail .dt-x { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; }
+}
+@keyframes iv-up { from { transform: translateY(40px); opacity: 0; } }
+
+/* laptops: list and pane side by side; with nothing chosen the pane asks for a pick */
+@media (min-width: 1024px) {
+  .inv:has(.iv-two) { grid-template-columns: minmax(0, 1fr); max-width: 1120px; }
+  .iv-two { grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
+  .iv-pane { position: sticky; top: 24px; margin-top: 30px; }
+  .iv-pane:not(:has(.iv-detail:target)) .iv-pick { display: block; margin: 0; }
+  .iv-detail .dt-x { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .iv-detail:target { animation: none; } }
+.dt-state { margin: 0 2px 12px; font-size: var(--text-small); color: var(--color-muted); }
+/* A row that needs a look says why in full in the list (a warning not to share a link must not wait for a tap). */
+.grp[data-g="check"] .iv-li .lt > span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.45; }
+.iv-li .lt { min-width: 0; }
+.iv-li .lt b { overflow-wrap: anywhere; }

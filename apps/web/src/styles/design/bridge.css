@@ -138,3 +138,6 @@ main.page .link.link-current { color: currentColor; }
    inside the row instead of running past the card and the screen on a phone (adversary i50). The design's .chip is one line. */
 .chip.chip-wrap { display: flex; width: fit-content; max-width: 100%; box-sizing: border-box; white-space: normal; min-height: 28px; height: auto; padding: 5px 12px; border-radius: 14px; text-align: left; overflow-wrap: anywhere; }
 .chip.chip-wrap > p { margin: 0; min-width: 0; line-height: 1.4; }
+/* An invoice's pay link in its detail card wraps on a phone instead of running past the screen (adversary i49 at 390 px). */
+.iv-detail .lk-url { min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.iv-li .lt b { overflow-wrap: anywhere; }

@@ -121,7 +121,8 @@ export default function SignIn() {
         // Someone signed in whose wallet is saved in this browser for this account has nothing to do here: Home is next.
         // Nothing is disconnected or forgotten; the kit's saved wallet must still be there (adversary u4).
         if (now.kind === "verified" && hasWalletHere(now.id) && (await kitHoldsWallet())) {
-          if (gone) return;
+          // A sign-out pressed here while the kit was checking wins: a signed-out person is not sent to Home (adversary t26).
+          if (gone || signOutsHere !== signOutsAtStart) return;
           window.location.replace("/home");
           return;
         }

@@ -21,7 +21,10 @@ import "@/styles/design/invoices.css";
 import "@/styles/design/bridge-money.css";
 import "./invoices.css";
 import { Ic } from "@/components/design/parts";
-import { NewInvoice } from "./new-invoice";
+import { DueRow, NewInvoice, SaveDraft, announceOpened, chosenDueOn } from "./new-invoice";
+import { shortDay } from "@/lib/money/format";
+import { lagosToday } from "@/lib/money/derive";
+import { CARACAL_ART } from "@/components/design/caracal-art";
 import { cannotOpenAnyMore, loadRows, statusText, type Row } from "@/lib/invoices/rows";
 
 /** `account` is the signed-in account the page loaded for: the details it saves go into that account's rows only. */
@@ -829,7 +832,7 @@ export default function InvoicesPage() {
         // account checked above is sent as the owner, so a session switched since then is refused by the database.
         // Bounded (adversary i15). A save that answers late may still add the entry: it then shows as never opened,
         // and can be removed once the network passes its last ledger, like any opening that did not finish.
-        await bounded(saveDetails(db(), { owner_id: ready.account, invoice_ref: ref, split: ready.split, client_name: details.name, description: details.description, opens_by_ledger: opensBy }), "Saving the client's name");
+        await bounded(saveDetails(db(), { owner_id: ready.account, invoice_ref: ref, split: ready.split, client_name: details.name, description: details.description, opens_by_ledger: opensBy, due_on: chosenDueOn() }), "Saving the client's name");
       } catch (e) {
         setBusy(null);
         return setNotice(`Caracal could not save the client's name, so nothing was opened. If an entry for it appears in the list, it was never opened and can be removed. ${e instanceof Error ? e.message : String(e)}`);
@@ -869,6 +872,8 @@ export default function InvoicesPage() {
     let said: string;
     if (outcome.kind !== "done") said = outcomeText(outcome, "Opening the invoice");
     else {
+      // The sheet turns to "Pay link ready" with these (new-invoice.tsx), as the design's sheet does.
+      announceOpened({ link: `${window.location.origin}${payPath(ready.split, ref)}`, amount: formatUsdc(stroops), client: details.name, dueOn: chosenDueOn() });
       setAmount("");
       setClient("");
       setDescription("");
@@ -1033,7 +1038,23 @@ export default function InvoicesPage() {
           )}
           {load.kind === "ready" && (
             <>
-              <NewInvoice busy={busy} notice={notice} noticeClass={TONE_CLASS[noticeTone]} tone={noticeTone}>
+              <NewInvoice
+                busy={busy}
+                notice={notice}
+                noticeClass={TONE_CLASS[noticeTone]}
+                tone={noticeTone}
+                draft={{
+                  account: load.account,
+                  amount,
+                  client,
+                  description,
+                  restore: (d) => {
+                    setAmount(d.amount);
+                    setClient(d.client);
+                    setDescription(d.description);
+                  },
+                }}
+              >
                 <form
                   noValidate
                   onSubmit={(e) => {
@@ -1058,105 +1079,230 @@ export default function InvoicesPage() {
                   </div>
                   <div className="tf-group">
                     <div className="tf">
-                      <input id="f-client" className="input" autoComplete="organization" placeholder=" " value={client} maxLength={120} onChange={(e) => setClient(e.target.value)} />
+                      <input id="f-client" className="input" autoComplete="off" placeholder=" " value={client} maxLength={120} onChange={(e) => setClient(e.target.value)} />
                       <label htmlFor="f-client">Client</label>
                     </div>
+                    <DueRow />
                     <div className="tf">
-                      <input id="f-note" className="input" autoComplete="off" placeholder=" " value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
+                      {/* A tall box as the mock draws it; one line of text all the same (a line break is taken as a space). */}
+                      <textarea id="f-note" className="input" rows={2} autoComplete="off" placeholder=" " value={description} maxLength={500} onChange={(e) => setDescription(e.target.value.replace(/[\r\n]+/g, " "))} />
                       <label htmlFor="f-note">What it&apos;s for (optional)</label>
                     </div>
                   </div>
                   <div className="nv-btns">
+                    <SaveDraft f={{ account: load.account, amount, client, description, restore: () => {} }} />
                     <button className="btn btn-green sl" type="submit" disabled={busy !== null}>
                       Create pay link
                     </button>
                   </div>
                   <p className="nv-fine right">Your passkey confirms it&apos;s you.</p>
-                  <p className="nv-fine">
-                    Only an invoice id and the amount go on the blockchain. The client name and description stay in your Caracal account. The client pays exactly this amount, once.
-                  </p>
                 </form>
               </NewInvoice>
               {busy && <p className="small muted">{busy}</p>}
               {notice && <p className={TONE_CLASS[noticeTone]}>{notice}</p>}
-              <section className="grp iv-list" id="list" aria-labelledby="iv-list-h">
-                <h2 className="sub" id="iv-list-h">
-                  Your invoices
-                </h2>
-                {load.rows.length === 0 && (
-                  <div className="iv-msg">
-                    <span className="done-shape soft" aria-hidden="true">
-                      <Ic id="i-invoice" cls="i" />
-                    </span>
-                    <p className="small muted">No invoices yet.</p>
-                  </div>
-                )}
-                {load.rows.length > 0 && (
-                  <ul className="list">
-                    {load.rows.map((row) => {
-                      const r = heldNow(row);
-                      const link = `${window.location.origin}${payPath(r.split, r.invoice_ref)}`;
-                      const state = typeof r.chain === "object" && r.chain !== null ? r.chain.status : null;
-                      return (
-                        <li key={r.invoice_ref}>
-                          <article className="item iv-item">
-                            <span className={`lic who-ic ${state === "paid" ? "c-green" : state === "open" ? "c-ink" : "c-mute"}`} aria-hidden="true">
-                              {initialsOf(r.client_name)}
-                            </span>
-                            <div className="iv-body">
-                              <p className="num iv-top">
-                                <strong>{r.client_name}</strong>
-                                {typeof r.chain === "object" && r.chain !== null && <span>{formatUsdc(r.chain.amount)} USDC</span>}
-                              </p>
-                              {r.description && <p className="small muted">{r.description}</p>}
-                              <div className={`${r.ahead || r.cancelling !== undefined || r.chain === "unreadable" || (r.chain === null && (r.stillOpening || r.startedRecently || r.mayOpen)) ? "chip chip-unsure self-start" : r.chain === null || r.chain.status === "cancelled" ? "chip chip-bad self-start" : r.chain.status === "paid" ? "chip chip-good self-start" : "chip self-start"} chip-wrap`}>
-                                <p>{r.ahead ? AHEAD_TEXT[r.ahead] : r.cancelling !== undefined ? CANCELLING_TEXT(r.cancelling) : r.chain === null && r.stillOpening ? STILL_OPENING : r.chain === null && r.startedRecently ? STARTED_RECENTLY : r.chain === null && r.mayOpen ? MAY_OPEN : statusText(r.chain)}</p>
-                              </div>
-                              {r.chain === null && !r.stillOpening && !r.startedRecently && !r.mayOpen && !r.ahead && (
-                                <p>
-                                  <button className="link small" onClick={() => void removeUnopened(load, r.invoice_ref)}>
-                                    Remove this entry
-                                  </button>
-                                </p>
-                              )}
-                              {!r.ahead && r.cancelling === undefined && typeof r.chain === "object" && r.chain !== null && r.chain.status === "open" && (
-                                <>
-                                  <div className="link-card">
-                                    <span className="lk-ic">
-                                      <Ic id="i-link" />
+              {(() => {
+                // The design's list (design/site/invoices.html): a summary hero, filter chips, rows grouped by state and the
+                // chosen invoice's details beside the list on laptops, as a sheet on phones (Joshua, 1 Dec). The filter and the
+                // chosen invoice live in the address (radio inputs, #inv-<ref> with :target), so the page keeps its hooks.
+                const rows = load.rows.map((row) => {
+                  const r = heldNow(row);
+                  const onChain = typeof r.chain === "object" && r.chain !== null ? r.chain : null;
+                  const unsure = Boolean(r.ahead || r.cancelling !== undefined || r.chain === "unreadable" || (r.chain === null && (r.stillOpening || r.startedRecently || r.mayOpen)));
+                  const group: "sent" | "paid" | "cancelled" | "check" = unsure || !onChain ? "check" : onChain.status === "paid" ? "paid" : onChain.status === "cancelled" ? "cancelled" : "sent";
+                  const said = r.ahead ? AHEAD_TEXT[r.ahead] : r.cancelling !== undefined ? CANCELLING_TEXT(r.cancelling) : r.chain === null && r.stillOpening ? STILL_OPENING : r.chain === null && r.startedRecently ? STARTED_RECENTLY : r.chain === null && r.mayOpen ? MAY_OPEN : statusText(r.chain);
+                  const due = r.due_on && /^\d{4}-\d{2}-\d{2}$/.test(r.due_on) ? r.due_on : null;
+                  const chip = unsure ? ["st-draft", "Checking"] : !onChain ? ["st-cancelled", "Not opened"] : onChain.status === "paid" ? ["st-paid", "Paid"] : onChain.status === "cancelled" ? ["st-cancelled", "Cancelled"] : ["st-sent", "Sent"];
+                  const sub = group === "sent" ? (due ? `due ${shortDay(due)}` : "waiting for payment") : group === "paid" ? "paid" : group === "cancelled" ? "cancelled" : said;
+                  return { r, onChain, unsure, group, said, due, chip, sub, link: `${window.location.origin}${payPath(r.split, r.invoice_ref)}`, id: `inv-${r.invoice_ref}` };
+                });
+                const count = (g: string) => rows.filter((x) => g === "all" || x.group === g).length;
+                const owed = rows.reduce((a, x) => (x.group === "sent" && x.onChain ? a + x.onChain.amount : a), BigInt(0));
+                const nextDue = rows.filter((x) => x.group === "sent" && x.due).map((x) => x.due!).sort()[0];
+                const nSent = count("sent");
+                const GROUPS: [string, string][] = [["sent", "Sent"], ["check", "Needs a look"], ["paid", "Paid"], ["cancelled", "Cancelled"]];
+                return (
+                  <div className="iv-two">
+                    <div className="iv-col">
+                    <div className="iv-hero-wrap" role="region" aria-label="Summary">
+                      <div className="cat read" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CARACAL_ART.CAT }} />
+                      <div className="iv-hero">
+                        <span className="iv-k">Waiting to be paid</span>
+                        <span className="iv-big num">
+                          <span>{formatUsdc(owed)}</span>
+                          <small>USDC</small>
+                        </span>
+                        <span className="iv-sub">{owed > BigInt(0) ? "What your clients still have to pay, in USDC." : "Nothing waiting right now."}</span>
+                        <span className="iv-row">
+                          <span className="iv-stat">
+                            <b className="num">{nSent}</b>
+                            {nSent === 1 ? "invoice sent" : "invoices sent"}
+                            {nextDue ? `, next due ${shortDay(nextDue)}` : ""}
+                          </span>
+                          <span className="iv-stat">
+                            <b className="num">{count("paid")}</b>
+                            {count("paid") === 1 ? "invoice paid" : "invoices paid"}
+                          </span>
+                        </span>
+                      </div>
+                      <div className="cat-paws read" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CARACAL_ART.READ_PAWS }} />
+                    </div>
+
+                    {rows.length > 0 && (
+                      <div className="iv-filters" role="radiogroup" aria-label="Show invoices">
+                        {[["all", "All"], ["sent", "Sent"], ["check", "Needs a look"], ["paid", "Paid"], ["cancelled", "Cancelled"]]
+                          .filter(([k]) => k === "all" || count(k) > 0)
+                          .map(([k, l]) => (
+                            <label key={k} className="fchip sl">
+                              <input className="sr-only" type="radio" name="iv-filter" id={`ivf-${k}`} value={k} defaultChecked={k === "all"} />
+                              {l}
+                              <span className="fc-n num">{count(k)}</span>
+                            </label>
+                          ))}
+                      </div>
+                    )}
+
+                    <div className="iv-list" id="list">
+                      {rows.length === 0 && (
+                        <div className="iv-msg">
+                          <span className="done-shape soft" aria-hidden="true">
+                            <Ic id="i-invoice" cls="i" />
+                          </span>
+                          <h2>No invoices yet</h2>
+                          <p className="small muted">Create your first invoice and Caracal gives you a link to send your client. They pay in USDC, and the money is split into your pots as it arrives.</p>
+                        </div>
+                      )}
+                      {GROUPS.filter(([g]) => count(g) > 0).map(([g, title]) => (
+                        <section key={g} className="grp" data-g={g} aria-label={title}>
+                          <h2 className="sub">{title}</h2>
+                          <ul className="list">
+                            {rows
+                              .filter((x) => x.group === g)
+                              .map((x) => (
+                                <li key={x.r.invoice_ref}>
+                                  <a className="li iv-li sl" href={`#${x.id}`}>
+                                    <span className={`lic who-ic ${x.group === "paid" ? "c-green" : x.group === "sent" ? "c-ink" : x.group === "check" ? "c-brown" : "c-mute"}`} aria-hidden="true">
+                                      {initialsOf(x.r.client_name)}
                                     </span>
-                                    <span className="lk-url num">{link}</span>
-                                  </div>
-                                  <p className="flex flex-wrap gap-2">
-                                    <button className="btn btn-outline btn-sm sl" onClick={() => void copy(link, load.split, r.invoice_ref)}>
-                                      <Ic id="i-copy" />
-                                      {copied === r.invoice_ref ? "Link copied" : "Copy pay link"}
-                                    </button>
-                                    <button className="btn btn-text danger btn-sm sl" disabled={busy !== null} onClick={() => void cancel(load, r.invoice_ref)}>
-                                      Cancel invoice
-                                    </button>
-                                  </p>
-                                </>
-                              )}
-                              {typeof r.chain === "object" && r.chain !== null && r.chain.status === "paid" && (
-                                <p className="small muted">
-                                  {r.txHash ? (
-                                    <a className="link" href={explorerLink("tx", r.txHash)}>
-                                      View the payment on Stellar testnet
-                                    </a>
-                                  ) : (
-                                    "The payment's link could not be found (the network keeps about a week of payment history)."
-                                  )}
-                                </p>
-                              )}
+                                    <span className="lt">
+                                      <b>{x.r.client_name}</b>
+                                      <span>{x.sub}</span>
+                                    </span>
+                                    <span className="iv-end">
+                                      {x.onChain && <b className={`num ${x.group === "cancelled" ? "struck" : ""}`}>{formatUsdc(x.onChain.amount)}</b>}
+                                      <span className={`stchip ${x.chip[0]}`}>{x.chip[1]}</span>
+                                    </span>
+                                    <span className="mo-chev" aria-hidden="true">
+                                      <Ic id="i-chev" cls="i-sm" />
+                                    </span>
+                                  </a>
+                                </li>
+                              ))}
+                          </ul>
+                        </section>
+                      ))}
+                    </div>
+                    </div>
+
+                    <aside className="inv-pane iv-pane" aria-label="Invoice details">
+                      {rows.length > 0 && <p className="iv-none iv-pick pane-card">Pick an invoice to see it here.</p>}
+                      {rows.map((x) => {
+                        const r = x.r;
+                        return (
+                          <article key={r.invoice_ref} id={x.id} className="pane-card iv-detail" aria-label={`Invoice for ${r.client_name}`}>
+                            <div className="dt-head">
+                              <span className={`lic shp-cookie who-ic ${x.group === "paid" ? "c-green" : x.group === "sent" ? "c-ink" : x.group === "check" ? "c-brown" : "c-mute"}`} aria-hidden="true">
+                                {initialsOf(r.client_name)}
+                              </span>
+                              <span className="lt">
+                                <b>{r.client_name}</b>
+                                <span>{x.sub}</span>
+                              </span>
+                              <span className={`stchip ${x.chip[0]}`}>{x.chip[1]}</span>
+                              <a className="ib sl dt-x iv-close" href="#list" aria-label="Close">
+                                <Ic id="i-x" cls="i-sm" />
+                              </a>
                             </div>
+                            {x.onChain && (
+                              <div className={`dt-amt num ${x.group === "cancelled" ? "struck" : ""}`}>
+                                {formatUsdc(x.onChain.amount)}
+                                <small>USDC</small>
+                              </div>
+                            )}
+                            <dl className="dt-facts">
+                              <div>
+                                <dt>Issued</dt>
+                                <dd>{/^\d{4}-\d{2}-\d{2}/.test(r.created_at) ? shortDay(lagosToday(new Date(r.created_at))) : ""}</dd>
+                              </div>
+                              {x.due && (
+                                <div>
+                                  <dt>Due</dt>
+                                  <dd>{shortDay(x.due)}</dd>
+                                </div>
+                              )}
+                              {r.description && (
+                                <div>
+                                  <dt>For</dt>
+                                  <dd>{r.description}</dd>
+                                </div>
+                              )}
+                            </dl>
+                            {x.unsure || !x.onChain ? (
+                              <div className={`chip ${x.unsure ? "chip-unsure" : "chip-bad"} self-start chip-wrap`}>
+                                <p>{x.said}</p>
+                              </div>
+                            ) : (
+                              <p className="dt-state">{x.said}</p>
+                            )}
+                            {r.chain === null && !r.stillOpening && !r.startedRecently && !r.mayOpen && !r.ahead && (
+                              <p>
+                                <button className="link small" onClick={() => void removeUnopened(load, r.invoice_ref)}>
+                                  Remove this entry
+                                </button>
+                              </p>
+                            )}
+                            {!r.ahead && r.cancelling === undefined && x.onChain?.status === "open" && (
+                              <>
+                                <div className="link-card">
+                                  <span className="lk-ic">
+                                    <Ic id="i-link" />
+                                  </span>
+                                  <span className="lk-url num">{x.link}</span>
+                                </div>
+                                <div className="nv-btns two">
+                                  <button className="btn btn-outline btn-sm sl" onClick={() => void copy(x.link, load.split, r.invoice_ref)}>
+                                    <Ic id="i-copy" />
+                                    {copied === r.invoice_ref ? "Link copied" : "Copy pay link"}
+                                  </button>
+                                  <button className="btn btn-green btn-sm sl" type="button" onClick={() => void (typeof navigator.share === "function" ? navigator.share({ title: "Caracal invoice", url: x.link }).catch(() => {}) : copy(x.link, load.split, r.invoice_ref))}>
+                                    <Ic id="i-share" />
+                                    Share
+                                  </button>
+                                </div>
+                                <p className="nv-fine">Your client opens the link and pays this exact amount in USDC.</p>
+                                <button className="btn btn-text danger sl dt-cancel" disabled={busy !== null} onClick={() => void cancel(load, r.invoice_ref)}>
+                                  Cancel invoice
+                                </button>
+                              </>
+                            )}
+                            {x.onChain?.status === "paid" && (
+                              <p className="small muted">
+                                {r.txHash ? (
+                                  <a className="link" href={explorerLink("tx", r.txHash)}>
+                                    View the payment on Stellar testnet
+                                  </a>
+                                ) : (
+                                  "The payment's link could not be found (the network keeps about a week of payment history)."
+                                )}
+                              </p>
+                            )}
+                            {x.onChain?.status === "cancelled" && !x.unsure && <p className="nv-fine">This pay link no longer works. If your client opens it, they see that the invoice was cancelled.</p>}
                           </article>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
+                        );
+                      })}
+                    </aside>
+                  </div>
+                );
+              })()}
             </>
           )}
         </div>

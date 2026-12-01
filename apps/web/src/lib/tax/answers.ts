@@ -21,8 +21,10 @@ export function readTaxAnswers(store: Store, wallet: string, taxYear: number): T
 }
 
 export function writeTaxAnswers(store: Store, wallet: string, taxYear: number, a: TaxAnswers): void {
+  // An answer too long to keep whole is not kept at all: a cut one would estimate a different amount next time (adversary t26).
+  if (a.elsewhere.length > MAX || a.rent.length > MAX) return;
   try {
-    store.setItem(key(wallet), JSON.stringify({ taxYear, scope: a.scope, elsewhere: a.scope === "elsewhere" ? a.elsewhere.slice(0, MAX) : "", rent: a.rent.slice(0, MAX) }));
+    store.setItem(key(wallet), JSON.stringify({ taxYear, scope: a.scope, elsewhere: a.scope === "elsewhere" ? a.elsewhere : "", rent: a.rent }));
   } catch {
     // Not kept: the page asks again next time, as before.
   }

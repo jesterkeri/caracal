@@ -94,8 +94,9 @@ const amountCut = () => {
 
 /** How far the invoice row's text runs past the screen (px), and whether the page scrolls sideways. */
 const rowOverrun = () => {
-  const item = document.querySelector("article.item") as HTMLElement;
-  const strong = item.querySelector("strong") as HTMLElement;
+  // Selectors moved with the design's list (1 Dec, disclosed): the row is the .iv-li link, its name the <b>.
+  const item = document.querySelector(".iv-li") as HTMLElement;
+  const strong = item.querySelector("b") as HTMLElement;
   const amount = (item.querySelector(".num") as HTMLElement).textContent ?? "";
   return { amount, strongRight: Math.round(strong.getBoundingClientRect().right), screen: document.documentElement.clientWidth, pageScrollsSideways: document.documentElement.scrollWidth > document.documentElement.clientWidth };
 };

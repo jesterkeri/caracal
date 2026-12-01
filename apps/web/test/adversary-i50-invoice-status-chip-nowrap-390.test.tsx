@@ -78,9 +78,9 @@ async function layout<T>(width: number, body: string, read: () => T): Promise<T>
 
 /** Where the status sentence ends against the screen and its card, and whether the page scrolls sideways. */
 const statusGeometry = () => {
-  const item = document.querySelector("article.item") as HTMLElement;
-  const chip = item.querySelector(".chip") as HTMLElement;
-  const p = chip.querySelector("p") as HTMLElement;
+  // Selectors moved with the design's list (1 Dec, disclosed): the status sentence is in the invoice's detail card.
+  const item = document.querySelector("article.iv-detail") as HTMLElement;
+  const p = item.querySelector(".chip p, .dt-state") as HTMLElement;
   const range = document.createRange();
   range.selectNodeContents(p);
   const text = range.getBoundingClientRect();

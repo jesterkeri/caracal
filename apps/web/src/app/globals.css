@@ -100,7 +100,7 @@
   .choice input { width: 1.125rem; height: 1.125rem; accent-color: var(--c-green); }
 
   /* outcome tones: success, failure and unsure must never look alike */
-  .msg { border-radius: 14px; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.5; }
+  .msg { border-radius: 14px; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
   .msg-good { background: var(--c-green-soft); color: var(--c-on-green-soft); }
   .msg-bad { background: var(--c-bad-soft); color: var(--c-on-bad-soft); }
   .msg-unsure { background: var(--c-unsure-soft); color: var(--c-on-unsure-soft); }
@@ -344,12 +344,3 @@ main.page:has(.split-v-confirm) > .lead { display: none; }
   width: max-content; max-width: calc(100vw - 2rem); margin: 0; pointer-events: none; padding: 0.625rem 1rem; border-radius: 0.75rem;
   background: var(--color-card); color: var(--color-ink); box-shadow: var(--shadow-float); border: 1px solid var(--color-border); font-size: 0.9375rem; text-align: center; }
 .passkey-retry-note[hidden] { display: none; }
-/* Home's Receive money sheet: two ways to be paid, each a row with its shape, title and line. */
-.rcv { display: grid; gap: 10px; }
-.rcv-opt { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 20px; background: color-mix(in srgb, var(--color-on-surface) 5%, transparent); color: inherit; text-decoration: none; min-width: 0; }
-a.rcv-opt:hover { background: color-mix(in srgb, var(--color-on-surface) 9%, transparent); }
-.rcv-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--color-green-soft); color: var(--color-on-green-soft); }
-.rcv-t { display: grid; gap: 6px; min-width: 0; justify-items: start; }
-.rcv-t small { font-size: var(--text-small); opacity: 0.8; line-height: 1.45; }
-.rcv-wa { font-size: 0.8125rem; overflow-wrap: anywhere; word-break: break-all; }
-.rcv-copy { gap: 6px; }

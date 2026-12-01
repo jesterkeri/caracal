@@ -76,7 +76,7 @@ export default function HomePage() {
         <span>Caracal</span>
       </a>
       <div className="head-actions">
-        <ReceiveMoney wallet={who.kind === "ready" ? who.wallet : null} />
+        <ReceiveMoney wallet={who.kind === "ready" ? who.wallet : who.kind === "checking" ? "checking" : null} />
         <a className="btn btn-tonal-brown sl" href="/cashout">
           <Ic id="i-cashout" />
           Cash out to naira

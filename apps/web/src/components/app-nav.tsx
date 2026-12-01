@@ -147,7 +147,7 @@ function Fab() {
         </button>
         <div ref={menu} className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="group" aria-label="Quick actions" aria-hidden={!open} inert={!open}>
           {FAB_ITEMS.map((f) => (
-            <a key={f.href} className={`fab-item ${f.cls} sl`} href={f.href} tabIndex={open ? 0 : -1}>
+            <a key={f.href} className={`fab-item ${f.cls} sl`} href={f.href} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}>
               {f.label}
               <span className={`disc ${f.disc}`}>
                 <I id={f.icon} cls="i-sm" />

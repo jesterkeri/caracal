@@ -106,7 +106,13 @@ let started = 0;
  * (an extension's functions, if one replaced them) or, for a retry, to the browser's own, and the router notes whether
  * it was answered. Shared by overlapping requests and put back as it was when the last one ends (adversary k2).
  */
-type Router = { users: number; native: Native | null | undefined; frame: HTMLIFrameElement | null; protoSuspect: boolean; undo: () => void };
+type Router = { users: number; native: Native | null | undefined; frame: HTMLIFrameElement | null; protoSuspect: boolean; undo: () => void; intact: () => boolean };
+/**
+ * The router holds of requests a newer one has replaced. Such a request has made its one call already and is never
+ * retried, so it no longer needs the router; one whose extension never answers must not keep navigator.credentials
+ * patched for good (adversary k13). Each is let go when the next request starts.
+ */
+const heldByEarlier = new Set<() => void>();
 let router: Router | null = null;
 
 function openRouter(): (() => void) | null {
@@ -173,6 +179,14 @@ function openRouter(): (() => void) | null {
         // failed the way an extension does, the prototype's functions are not the browser's, whatever they look like
         // (a Proxy prints as native code), so the retry takes a fresh frame's (adversary k8).
         protoSuspect: !before.get && !before.create,
+        // Still the page's get and create: an extension that sets its own again on each call would take a retry for itself.
+        intact: () => {
+          try {
+            return page.get === routes.get && page.create === routes.create;
+          } catch {
+            return false;
+          }
+        },
         // Putting back can itself fail (a script made get or create unchangeable meanwhile). That must not replace the
         // request's own answer, a real passkey included, nor stop the other one being put back (adversary k12).
         undo: () => {
@@ -273,6 +287,9 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
     async (...a: A): Promise<R> => {
       const close = openRouter();
       const mine = ++started;
+      for (const earlier of heldByEarlier) earlier();
+      heldByEarlier.clear();
+      if (close) heldByEarlier.add(close);
       try {
         const first: Call = { native: false, answered: false };
         try {
@@ -283,7 +300,7 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
           // Only the identified extension failure is retried: Bitwarden's plain Error "Something went wrong.", for a
           // request it did not answer. Any other failure, in whatever words (a person's refusal reworded by a manager,
           // adversary k10), keeps its message and opens no second prompt.
-          const retry = close !== null && mine === started && !first.answered && nameOf(e) === "Error" && said.trim() === EXTENSION_FAILURE && browserCredentials() !== null;
+          const retry = close !== null && mine === started && !first.answered && nameOf(e) === "Error" && said.trim() === EXTENSION_FAILURE && router?.intact() === true && browserCredentials() !== null;
           if (!retry) throw new PasskeyBlockedError(said, { cause: e });
           try {
             window.dispatchEvent(new Event(PASSKEY_RETRY_EVENT));
@@ -298,6 +315,7 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
           }
         }
       } finally {
+        if (close) heldByEarlier.delete(close);
         close?.();
       }
     };
