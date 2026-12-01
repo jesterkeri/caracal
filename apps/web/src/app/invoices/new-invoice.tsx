@@ -38,10 +38,18 @@ function pickable(on: unknown): on is string {
   return (
     typeof on === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(on) &&
+    // A real day: Date.parse rolls 2027-02-30 over to 2 March, so the day must read back the same (adversary x2 note).
     !Number.isNaN(Date.parse(`${on}T00:00:00Z`)) &&
+    new Date(`${on}T00:00:00Z`).toISOString().slice(0, 10) === on &&
     on >= dayAfter(1) &&
     on <= dayAfter(LATEST_DAYS)
   );
+}
+
+/** Whether a due date may still be saved now: a real day from tomorrow to a year ahead, in Lagos. A day picked on the
+ *  calendar is checked again at the press, since the sheet may have stayed open past midnight (adversary x2). */
+export function dueStillOk(on: string): boolean {
+  return pickable(on);
 }
 
 /** The due date to save with an invoice opened now. */
@@ -92,7 +100,12 @@ export function DueRow({ disabled = false }: { disabled?: boolean } = {}) {
   const [d, setD] = useState<Due>(due);
   useEffect(() => {
     dueListeners.add(setD);
-    return () => void dueListeners.delete(setD);
+    // Drawn again each minute, so the date beside a 7, 14 or 30 day chip follows the Lagos day (adversary x2).
+    const t = setInterval(() => setD((x) => ({ ...x })), 60_000);
+    return () => {
+      dueListeners.delete(setD);
+      clearInterval(t);
+    };
   }, []);
   return (
     <div className="tf tf-due">
@@ -263,10 +276,6 @@ export function NewInvoice({
   const [sent, setSent] = useState(false);
   const [ready, setReady] = useState<Opened | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  // Home's Receive money links here as /invoices#new: the sheet opens on arrival.
-  useEffect(() => {
-    queueMicrotask(() => window.location.hash === "#new" && setOpen(true));
-  }, []);
   if (sent && busy === null && notice !== null) {
     setSent(false);
     // announceOpened forgot the draft when the invoice opened (adversary v2).
@@ -285,6 +294,11 @@ export function NewInvoice({
     setCopied(null);
     setOpen(true);
   };
+  // Home's Receive money links here as /invoices#new: the sheet opens on arrival.
+  useEffect(() => {
+    // Through start(), so an arrival from Receive money restores a saved draft like the button does (adversary x note).
+    queueMicrotask(() => window.location.hash === "#new" && start());
+  }, []);
   const close = () => {
     setSent(false);
     setReady(null);
@@ -305,7 +319,8 @@ export function NewInvoice({
   const canShare =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
   // The mock's "Waiting for your passkey" stage, while this sheet's invoice is being opened (Joshua, 1 Dec).
-  const waiting = sent && busy !== null;
+  // From the press until an answer: the form does not flash back while the outcome is still being settled (adversary x note).
+  const waiting = sent && (busy !== null || notice === null);
   const stroops = parseUsdc(draft.amount);
   return (
     <>
@@ -338,7 +353,7 @@ export function NewInvoice({
                 invoice for{" "}
                 <b>
                   {stroops !== null ? formatUsdc(stroops) : draft.amount} USDC
-                  to {draft.client}
+                  to {draft.client.trim()}
                 </b>
                 . Your passkey signs it, so your client knows it is really from
                 you and the payment can only go to your wallet.

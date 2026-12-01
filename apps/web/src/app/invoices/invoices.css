@@ -99,3 +99,8 @@
 .iv-sheet :is(.tf .due) .dchip { min-width: 0; padding: 0 6px; white-space: nowrap; }
 /* The fields may shrink to the card: a grid item's minimum is otherwise its input's default width, wider than a 390 px sheet. */
 .iv-sheet .tf-group > .tf, .iv-sheet .tf .input { min-width: 0; }
+/* The whole pay link and any client name stay on screen in the sheet's stages (adversary x1): the reference that tells
+   invoices apart is at the link's end. */
+.iv-sheet .lk-url { min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.iv-sheet .nv-center :is(h2, p, b) { overflow-wrap: anywhere; }
+.iv-sheet .nv-center { min-width: 0; }

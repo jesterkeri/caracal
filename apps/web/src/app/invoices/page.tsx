@@ -21,7 +21,7 @@ import "@/styles/design/invoices.css";
 import "@/styles/design/bridge-money.css";
 import "./invoices.css";
 import { Ic } from "@/components/design/parts";
-import { DueRow, NewInvoice, SaveDraft, announceOpened, chosenDueOn } from "./new-invoice";
+import { DueRow, NewInvoice, SaveDraft, announceOpened, chosenDueOn, dueStillOk } from "./new-invoice";
 import { shortDay } from "@/lib/money/format";
 import { lagosToday } from "@/lib/money/derive";
 import { CARACAL_ART } from "@/components/design/caracal-art";
@@ -784,6 +784,7 @@ export default function InvoicesPage() {
     if (!details.ok) return setNotice(details.why);
     // The due date is fixed at the press: the one saved and the one shown on "Pay link ready" are the same (adversary v1).
     const dueOn = chosenDueOn();
+    if (!dueStillOk(dueOn)) return setNotice("The due day you picked has passed. Pick the due date again.");
     const ref = newInvoiceRef();
     // Reserved at the press, under the Web Lock with the check above made again (Codex invoices R9), before the slow
     // steps (the sign-in check, the ledger read, the details save), and renewed while the opening is prepared and on
