@@ -14,7 +14,7 @@ import { supabaseEnvOrNull } from "@/lib/supabase/env";
 import type { Classification, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline";
 import { ResultView, group } from "./result-view";
 import { scaled } from "@/lib/money/math";
-import { clearTaxSeen, forgetTaxSeen, writeTaxSeen } from "@/lib/money/plans";
+import { forgetTaxSeen, writeTaxSeen } from "@/lib/money/plans";
 import { lagosToday } from "@/lib/money/derive";
 import { TAX_YEAR } from "@/lib/tax/year";
 import { readTaxAnswers, writeTaxAnswers, type TaxAnswers } from "@/lib/tax/answers";
@@ -188,8 +188,10 @@ export default function TaxPage() {
       }
       if (body.status === "ok") {
         const totalKobo = scaled(body.estimate.totalTaxNgn, 2);
-        if (totalKobo === null || !writeTaxSeen(browserStore, wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to, taxYear: body.context.taxYear })) clearTaxSeen(browserStore, wallet);
-      } else if (body.status === "refused") clearTaxSeen(browserStore, wallet);
+        const kept = totalKobo !== null && writeTaxSeen(browserStore, wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to, taxYear: body.context.taxYear });
+        // Neither kept nor removed: Money would go on using the older estimate, so this one is not shown either (adversary zn1).
+        if (!kept && !forgetMoneyEstimate(wallet)) return setRun({ kind: "failed", message: MONEY_KEPT });
+      } else if (body.status === "refused" && !forgetMoneyEstimate(wallet)) return setRun({ kind: "failed", message: MONEY_KEPT });
       setRun({ kind: "done", outcome: body });
     } catch {
       if (current()) setRun({ kind: "failed", message: tooSlow ? TOO_SLOW : FAILED });
