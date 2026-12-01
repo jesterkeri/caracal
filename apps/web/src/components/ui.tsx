@@ -41,12 +41,26 @@ export function Amt({ ngn, usdc, swap = false }: { ngn: ReactNode; usdc: ReactNo
 export function Sheet({ open, onClose, title, children, labelledBy }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; labelledBy?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const downOutside = useRef(false);
-  /** The event landed on the dialog itself, outside its box: on the backdrop. */
+  /** The event landed on the dialog itself, outside its drawn shape: on the backdrop. The shape is the box with its
+   *  rounded corners, so the bare patch beside a corner counts as outside (adversary zf1). */
   const outside = (e: { target: EventTarget; clientX: number; clientY: number }) => {
     const d = ref.current;
     if (!d || e.target !== d) return false;
     const r = d.getBoundingClientRect();
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    const x = e.clientX;
+    const y = e.clientY;
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return true;
+    const cs = getComputedStyle(d);
+    const px = (v: string) => parseFloat(v) || 0;
+    const tl = px(cs.borderTopLeftRadius), tr = px(cs.borderTopRightRadius), br = px(cs.borderBottomRightRadius), bl = px(cs.borderBottomLeftRadius);
+    /** In the square of a rounded corner of radius k centred at (cx, cy), but beyond the curve. */
+    const off = (k: number, cx: number, cy: number, inSquare: boolean) => k > 0 && inSquare && (x - cx) ** 2 + (y - cy) ** 2 > k * k;
+    return (
+      off(tl, r.left + tl, r.top + tl, x < r.left + tl && y < r.top + tl) ||
+      off(tr, r.right - tr, r.top + tr, x > r.right - tr && y < r.top + tr) ||
+      off(br, r.right - br, r.bottom - br, x > r.right - br && y > r.bottom - br) ||
+      off(bl, r.left + bl, r.bottom - bl, x < r.left + bl && y > r.bottom - bl)
+    );
   };
   useEffect(() => {
     const d = ref.current;
