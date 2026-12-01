@@ -359,6 +359,13 @@ export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps:
     el.scrollIntoView({ block: "start" });
   };
   const [drag, setDrag] = useState<"tax" | "goal" | null>(null);
+  // The saved split the slider's numbers were set from. When the chain's split changes under a slider that stays on the
+  // page (Try again keeps it), an untouched slider follows the new split; numbers the person set stay theirs (adversary v9).
+  const [base, setBase] = useState(saved);
+  if (base.tax !== saved.tax || base.goal !== saved.goal) {
+    setBase(saved);
+    if (cur.tax === base.tax && cur.goal === base.goal) setCur(saved);
+  }
   const sp = 10_000 - cur.tax - cur.goal;
   const changed = cur.tax !== saved.tax || cur.goal !== saved.goal;
   const u = (bps: number) => `${((500 * bps) / 10_000).toFixed(2)} USDC`;
