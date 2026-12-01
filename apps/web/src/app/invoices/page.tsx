@@ -16,6 +16,12 @@ import { confirmedOf, payKey, updateConfirmed, type Confirmed } from "@/lib/invo
 import { OPENING_LEDGERS, bounded, cancelInvoice, createInvoice, isCaracalSplit, latestLedger, readConfig, readInvoiceAt, type WriteOutcome } from "@/lib/invoices/chain";
 import { checkDetails, deleteDetails, listDetails, saveDetails, type Db } from "@/lib/invoices/details";
 import { newInvoiceRef, payPath } from "@/lib/invoices/ref";
+import "@/styles/design/profile.css";
+import "@/styles/design/invoices.css";
+import "@/styles/design/bridge-money.css";
+import "./invoices.css";
+import { Ic } from "@/components/design/parts";
+import { NewInvoice } from "./new-invoice";
 import { cannotOpenAnyMore, loadRows, statusText, type Row } from "@/lib/invoices/rows";
 
 /** `account` is the signed-in account the page loaded for: the details it saves go into that account's rows only. */
@@ -636,6 +642,12 @@ function outcomeText(o: Exclude<WriteOutcome, { kind: "done" }>, what: string): 
 /** Bumped by every list read: a read that finishes after a newer one began is dropped. */
 let listReads = 0;
 
+/** The first letters of a client name, for the round avatar. */
+const initialsOf = (name: string) => {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  return ((w[0]?.[0] ?? "") + (w.length > 1 ? (w[w.length - 1]?.[0] ?? "") : "")).toUpperCase() || "?";
+};
+
 export default function InvoicesPage() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [amount, setAmount] = useState("");
@@ -945,113 +957,178 @@ export default function InvoicesPage() {
   }
 
   return (
-    <main className="page page-wide" id="main" tabIndex={-1}>
-      <h1 className="h1">Invoices</h1>
-      {load.kind === "loading" && <p className="small muted">Loading your invoices.</p>}
-      {load.kind === "error" && (
-        <div className="flex flex-col gap-2">
-          <p className="msg msg-bad">{load.message}</p>
-          {load.signOut && (
-            <a className="link small self-start" href="/signin">
-              Sign out on the sign-in page
-            </a>
+    <main className="main" id="main" tabIndex={-1}>
+      <div className="page-head">
+        <div>
+          <h1 id="title">Invoices</h1>
+        </div>
+      </div>
+      <div className="inv">
+        <div className="inv-main">
+          {load.kind === "loading" && <p className="small muted">Loading your invoices.</p>}
+          {load.kind === "error" && (
+            <div className="iv-msg">
+              <span className="fail-shape" aria-hidden="true">
+                <Ic id="i-alert" cls="i" />
+              </span>
+              <p className="msg msg-bad">{load.message}</p>
+              {load.signOut && (
+                <a className="link small self-start" href="/signin">
+                  Sign out on the sign-in page
+                </a>
+              )}
+            </div>
+          )}
+          {load.kind === "no-wallet" && (
+            <div className="iv-msg">
+              <span className="done-shape soft" aria-hidden="true">
+                <Ic id="i-wallet" cls="i" />
+              </span>
+              <p className="msg msg-info">
+                Invoices are opened from your Caracal wallet. <a className="link" href="/wallet">Create or connect your wallet</a> first.
+              </p>
+            </div>
+          )}
+          {load.kind === "no-split" && (
+            <div className="iv-msg">
+              <span className="done-shape soft" aria-hidden="true">
+                <Ic id="i-pie" cls="i" />
+              </span>
+              <p className="msg msg-info">
+                Your split contract is not on Stellar yet, so there is nothing to open an invoice on. <a className="link" href="/split">Set up your split</a> first.
+              </p>
+            </div>
+          )}
+          {load.kind === "ready" && (
+            <>
+              <NewInvoice busy={busy} notice={notice} noticeClass={TONE_CLASS[noticeTone]} tone={noticeTone}>
+                <form
+                  noValidate
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void create(load);
+                  }}
+                >
+                  <div className="nv-head">
+                    <h2 id="new-title">New invoice</h2>
+                  </div>
+                  <div className="amt-hero">
+                    <label className="sr-only" htmlFor="f-amount">
+                      Amount in USDC
+                    </label>
+                    <span className="ah-line">
+                      <span className="ah-cur" aria-hidden="true">
+                        $
+                      </span>
+                      <input id="f-amount" inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: `${Math.max(1, amount.length) + 0.4}ch` }} autoFocus />
+                    </span>
+                    <span className="ah-sub num">Paid in USDC</span>
+                  </div>
+                  <div className="tf-group">
+                    <div className="tf">
+                      <input id="f-client" className="input" autoComplete="organization" placeholder=" " value={client} maxLength={120} onChange={(e) => setClient(e.target.value)} />
+                      <label htmlFor="f-client">Client</label>
+                    </div>
+                    <div className="tf">
+                      <input id="f-note" className="input" autoComplete="off" placeholder=" " value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
+                      <label htmlFor="f-note">What it&apos;s for (optional)</label>
+                    </div>
+                  </div>
+                  <div className="nv-btns">
+                    <button className="btn btn-green sl" type="submit" disabled={busy !== null}>
+                      Create pay link
+                    </button>
+                  </div>
+                  <p className="nv-fine right">Your passkey confirms it&apos;s you.</p>
+                  <p className="nv-fine">
+                    Only an invoice id and the amount go on the blockchain. The client name and description stay in your Caracal account. The client pays exactly this amount, once.
+                  </p>
+                </form>
+              </NewInvoice>
+              {busy && <p className="small muted">{busy}</p>}
+              {notice && <p className={TONE_CLASS[noticeTone]}>{notice}</p>}
+              <section className="grp iv-list" id="list" aria-labelledby="iv-list-h">
+                <h2 className="sub" id="iv-list-h">
+                  Your invoices
+                </h2>
+                {load.rows.length === 0 && (
+                  <div className="iv-msg">
+                    <span className="done-shape soft" aria-hidden="true">
+                      <Ic id="i-invoice" cls="i" />
+                    </span>
+                    <p className="small muted">No invoices yet.</p>
+                  </div>
+                )}
+                {load.rows.length > 0 && (
+                  <ul className="list">
+                    {load.rows.map((row) => {
+                      const r = heldNow(row);
+                      const link = `${window.location.origin}${payPath(r.split, r.invoice_ref)}`;
+                      const state = typeof r.chain === "object" && r.chain !== null ? r.chain.status : null;
+                      return (
+                        <li key={r.invoice_ref}>
+                          <article className="item iv-item">
+                            <span className={`lic who-ic ${state === "paid" ? "c-green" : state === "open" ? "c-ink" : "c-mute"}`} aria-hidden="true">
+                              {initialsOf(r.client_name)}
+                            </span>
+                            <div className="iv-body">
+                              <p className="num iv-top">
+                                <strong>{r.client_name}</strong>
+                                {typeof r.chain === "object" && r.chain !== null && <> , {formatUsdc(r.chain.amount)} USDC</>}
+                              </p>
+                              {r.description && <p className="small muted">{r.description}</p>}
+                              <div className={`${r.ahead || r.cancelling !== undefined || r.chain === "unreadable" || (r.chain === null && (r.stillOpening || r.startedRecently || r.mayOpen)) ? "chip chip-unsure self-start" : r.chain === null || r.chain.status === "cancelled" ? "chip chip-bad self-start" : r.chain.status === "paid" ? "chip chip-good self-start" : "chip self-start"} chip-wrap`}>
+                                <p>{r.ahead ? AHEAD_TEXT[r.ahead] : r.cancelling !== undefined ? CANCELLING_TEXT(r.cancelling) : r.chain === null && r.stillOpening ? STILL_OPENING : r.chain === null && r.startedRecently ? STARTED_RECENTLY : r.chain === null && r.mayOpen ? MAY_OPEN : statusText(r.chain)}</p>
+                              </div>
+                              {r.chain === null && !r.stillOpening && !r.startedRecently && !r.mayOpen && !r.ahead && (
+                                <p>
+                                  <button className="link small" onClick={() => void removeUnopened(load, r.invoice_ref)}>
+                                    Remove this entry
+                                  </button>
+                                </p>
+                              )}
+                              {!r.ahead && r.cancelling === undefined && typeof r.chain === "object" && r.chain !== null && r.chain.status === "open" && (
+                                <>
+                                  <div className="link-card">
+                                    <span className="lk-ic">
+                                      <Ic id="i-link" />
+                                    </span>
+                                    <span className="lk-url num">{link}</span>
+                                  </div>
+                                  <p className="flex flex-wrap gap-2">
+                                    <button className="btn btn-outline btn-sm sl" onClick={() => void copy(link, load.split, r.invoice_ref)}>
+                                      <Ic id="i-copy" />
+                                      {copied === r.invoice_ref ? "Link copied" : "Copy pay link"}
+                                    </button>
+                                    <button className="btn btn-text danger btn-sm sl" disabled={busy !== null} onClick={() => void cancel(load, r.invoice_ref)}>
+                                      Cancel invoice
+                                    </button>
+                                  </p>
+                                </>
+                              )}
+                              {typeof r.chain === "object" && r.chain !== null && r.chain.status === "paid" && (
+                                <p className="small muted">
+                                  {r.txHash ? (
+                                    <a className="link" href={explorerLink("tx", r.txHash)}>
+                                      View the payment on Stellar testnet
+                                    </a>
+                                  ) : (
+                                    "The payment's link could not be found (the network keeps about a week of payment history)."
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                          </article>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </>
           )}
         </div>
-      )}
-      {load.kind === "no-wallet" && (
-        <p className="msg msg-info">
-          Invoices are opened from your Caracal wallet. <a className="link" href="/wallet">Create or connect your wallet</a> first.
-        </p>
-      )}
-      {load.kind === "no-split" && (
-        <p className="msg msg-info">
-          Your split contract is not on Stellar yet, so there is nothing to open an invoice on. <a className="link" href="/split">Set up your split</a> first.
-        </p>
-      )}
-      {load.kind === "ready" && (
-        <>
-          <form
-            className="card"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void create(load);
-            }}
-          >
-            <h2 className="h2">New invoice</h2>
-            <label className="field">
-              Client
-              <input className="input" value={client} maxLength={120} onChange={(e) => setClient(e.target.value)} />
-            </label>
-            <label className="field">
-              What it is for (optional)
-              <input className="input" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
-            </label>
-            <label className="field">
-              Amount in USDC
-              <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </label>
-            <p className="small muted">
-              Only an invoice id and the amount go on the blockchain. The client name and description stay in your Caracal account. The client pays exactly this amount, once.
-            </p>
-            <button className="btn btn-primary btn-block" type="submit" disabled={busy !== null}>
-              Open invoice
-            </button>
-          </form>
-          {busy && <p className="small muted">{busy}</p>}
-          {notice && <p className={TONE_CLASS[noticeTone]}>{notice}</p>}
-          <section className="list">
-            <h2 className="h2">Your invoices</h2>
-            {load.rows.length === 0 && <p className="small muted">No invoices yet.</p>}
-            {load.rows.map((row) => {
-              const r = heldNow(row);
-              const link = `${window.location.origin}${payPath(r.split, r.invoice_ref)}`;
-              return (
-                <article key={r.invoice_ref} className="item">
-                  <p className="num">
-                    <strong>{r.client_name}</strong>
-                    {typeof r.chain === "object" && r.chain !== null && <> , {formatUsdc(r.chain.amount)} USDC</>}
-                  </p>
-                  {r.description && <p className="small muted">{r.description}</p>}
-                  <div className={r.ahead || r.cancelling !== undefined || r.chain === "unreadable" || (r.chain === null && (r.stillOpening || r.startedRecently || r.mayOpen)) ? "chip chip-unsure self-start" : r.chain === null || r.chain.status === "cancelled" ? "chip chip-bad self-start" : r.chain.status === "paid" ? "chip chip-good self-start" : "chip self-start"}>
-                  <p>{r.ahead ? AHEAD_TEXT[r.ahead] : r.cancelling !== undefined ? CANCELLING_TEXT(r.cancelling) : r.chain === null && r.stillOpening ? STILL_OPENING : r.chain === null && r.startedRecently ? STARTED_RECENTLY : r.chain === null && r.mayOpen ? MAY_OPEN : statusText(r.chain)}</p>
-                  </div>
-                  {r.chain === null && !r.stillOpening && !r.startedRecently && !r.mayOpen && !r.ahead && (
-                    <p>
-                      <button className="link small" onClick={() => void removeUnopened(load, r.invoice_ref)}>
-                        Remove this entry
-                      </button>
-                    </p>
-                  )}
-                  {!r.ahead && r.cancelling === undefined && typeof r.chain === "object" && r.chain !== null && r.chain.status === "open" && (
-                    <>
-                      <p className="addr addr-box">{link}</p>
-                      <p className="flex flex-wrap gap-2">
-                        <button className="btn btn-secondary btn-sm" onClick={() => void copy(link, load.split, r.invoice_ref)}>
-                          {copied === r.invoice_ref ? "Link copied" : "Copy pay link"}
-                        </button>
-                        <button className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => void cancel(load, r.invoice_ref)}>
-                          Cancel invoice
-                        </button>
-                      </p>
-                    </>
-                  )}
-                  {typeof r.chain === "object" && r.chain !== null && r.chain.status === "paid" && (
-                    <p className="small muted">
-                      {r.txHash ? (
-                        <a className="link" href={explorerLink("tx", r.txHash)}>
-                          View the payment on Stellar testnet
-                        </a>
-                      ) : (
-                        "The payment's link could not be found (the network keeps about a week of payment history)."
-                      )}
-                    </p>
-                  )}
-                </article>
-              );
-            })}
-          </section>
-        </>
-      )}
+      </div>
     </main>
   );
 }
