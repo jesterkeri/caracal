@@ -6,6 +6,8 @@ Built for the Stellar Buildathon 2026 (Nigeria chapter). Testnet only.
 
 Live app (Stellar testnet): https://caracal-wallet.vercel.app
 
+Demo video: https://youtu.be/USY7pqwfqfY
+
 > Status at submission, 1 December 2026. This README tracks what is real. Anything not marked **live** is not built yet.
 
 ## Try it on testnet
