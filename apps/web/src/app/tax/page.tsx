@@ -25,6 +25,9 @@ type Run = { kind: "idle" } | { kind: "running" } | { kind: "failed"; message: s
 
 const FAILED = "Caracal could not get an estimate. No number was produced. Check your connection and try again.";
 
+/** Another tab kept different answers while this estimate was worked out (adversary zk1). */
+const CHANGED_ELSEWHERE = "Your tax answers were changed in another tab while this estimate was worked out, so it is not shown. Reload the page to estimate from the newer answers.";
+
 /** Storage would neither update nor remove the answers kept for this wallet (Codex release R3 #1). */
 const NOT_KEPT =
   "This browser would not save your new answers and still holds your earlier ones, so no estimate was made: it could not match what Caracal shows you next time. Clear this site's data in your browser settings, then try again.";
@@ -152,6 +155,12 @@ export default function TaxPage() {
       // A refused estimate, or one this browser would not keep, also forgets the older one: Safe to spend never stands
       // on an estimate a later attempt did not confirm (Codex design R1 #1). A service that could not answer changes nothing.
       // It keeps the newest ledger it read (coverage.to) as the last instant it counted payments through (adversary d18).
+      // Shown only while this browser still holds these answers (or none a visit would restore): another tab may have kept
+      // newer ones meanwhile, and the next visit would estimate from those (adversary zk1).
+      const held = readTaxAnswers(browserStore, wallet, TAX_YEAR);
+      if (held !== null && (held.scope !== a.scope || held.rent !== a.rent || held.elsewhere !== (a.scope === "elsewhere" ? a.elsewhere : ""))) {
+        return setRun({ kind: "failed", message: CHANGED_ELSEWHERE });
+      }
       if (body.status === "ok") {
         const totalKobo = scaled(body.estimate.totalTaxNgn, 2);
         if (totalKobo === null || !writeTaxSeen(browserStore, wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to, taxYear: body.context.taxYear })) clearTaxSeen(browserStore, wallet);
