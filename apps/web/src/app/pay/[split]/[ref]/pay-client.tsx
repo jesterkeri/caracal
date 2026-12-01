@@ -289,7 +289,7 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
 
   const busy = pay.kind === "busy";
   return (
-    <main className="page">
+    <main className="page" id="main" tabIndex={-1}>
       <h1 className="h1">Pay an invoice</h1>
       {view.kind === "loading" && <p className="small muted">Reading the invoice from Stellar.</p>}
       {view.kind === "bad-link" && <p className="msg msg-bad">{BAD_LINK}</p>}
@@ -319,11 +319,11 @@ export default function PayClient({ split, invoiceRef }: { split: string; invoic
             <p className="msg msg-good">
               This invoice is paid.{" "}
               {(pay.kind === "paid" ? pay.hash : view.txHash) ? (
-                <a className="link" href={`/receipt/${pay.kind === "paid" && pay.hash ? pay.hash : view.txHash}`}>
-                  View the receipt
+                <a className="link" href={explorerLink("tx", (pay.kind === "paid" && pay.hash ? pay.hash : view.txHash)!)}>
+                  View the payment on Stellar testnet
                 </a>
               ) : (
-                "The receipt link could not be found."
+                "The payment's link could not be found."
               )}
             </p>
           )}

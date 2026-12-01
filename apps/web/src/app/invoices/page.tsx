@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
 import { HTTPS_RPC_REQUIRED, getKit } from "@/lib/stellar/kit";
 import { splitAddressFor } from "@/lib/stellar/split-address";
-import { NETWORK } from "@/lib/stellar/config";
+import { NETWORK, explorerLink } from "@/lib/stellar/config";
 import { credentialInKitError, walletAddressFor, walletStatus, type LedgerReader } from "@/lib/stellar/wallet-lookup";
 import { formatUsdc, parseUsdc } from "@/lib/invoices/amount";
 import { attemptIn, beginAttempt, cancelSlot, endAttempt, isLedger, refusedText } from "@/lib/invoices/attempt";
@@ -1038,11 +1038,11 @@ export default function InvoicesPage() {
                   {typeof r.chain === "object" && r.chain !== null && r.chain.status === "paid" && (
                     <p className="small muted">
                       {r.txHash ? (
-                        <a className="link" href={`/receipt/${r.txHash}`}>
-                          View receipt
+                        <a className="link" href={explorerLink("tx", r.txHash)}>
+                          View the payment on Stellar testnet
                         </a>
                       ) : (
-                        "The receipt link could not be found (the network keeps about a week of payment history)."
+                        "The payment's link could not be found (the network keeps about a week of payment history)."
                       )}
                     </p>
                   )}
