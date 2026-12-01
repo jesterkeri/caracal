@@ -171,7 +171,7 @@ describe("Codex design R1 P1: the Tax page forgets an estimate a later attempt d
   });
 
   /** The real /tax page with an older estimate kept, answering the next estimate with `answer`. */
-  async function estimateAgain(answer: unknown, opts: { keeps?: boolean } = {}) {
+  async function estimateAgain(answer: unknown, opts: { keeps?: boolean; keptAnswers?: boolean } = {}) {
     vi.resetModules();
     const { WALLET: TW } = await import("./adversary-t1-harness");
     const states = new Map<number, unknown>();
@@ -208,6 +208,8 @@ describe("Codex design R1 P1: the Tax page forgets an estimate a later attempt d
     const store = new Map<string, string>([
       [KNOWN_WALLETS_KEY, JSON.stringify({ A: TW })],
       [`caracal-tax-seen-v1:${TW}`, old],
+      // Adversary zq1 (disclosed): "changes nothing" holds for unchanged answers, so the control keeps the ones it estimates from.
+      ...(opts.keptAnswers ? [[`caracal.taxAnswers.${TW}`, JSON.stringify({ taxYear: 2026, scope: "all", elsewhere: "", rent: "" })] as [string, string]] : []),
     ]);
     const localStorage = {
       getItem: (k: string) => store.get(k) ?? null,
@@ -261,7 +263,7 @@ describe("Codex design R1 P1: the Tax page forgets an estimate a later attempt d
   });
 
   it("control: a service that could not answer keeps the older one", async () => {
-    const seen = await estimateAgain({ error: "The tax service could not be reached." });
+    const seen = await estimateAgain({ error: "The tax service could not be reached." }, { keptAnswers: true });
     expect(seen?.asOf).toBe("2026-11-20T09:00:00.000Z");
   });
 });

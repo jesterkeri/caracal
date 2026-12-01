@@ -19,6 +19,26 @@ function isHttps(url: string): boolean {
   }
 }
 
+type Storage = import("smart-account-kit").StorageAdapter;
+
+/** The payer's kit reads this browser's saved wallets, which carry each wallet's creation record (the kit refuses a
+ *  wallet without one when no indexer is set), but keeps its session in memory, so it never replaces the signed-in
+ *  person's (1 Dec: with memory-only storage the pay page refused every Caracal wallet). */
+function payerStorage(saved: Storage, memory: Storage): Storage {
+  return {
+    save: (c) => saved.save(c),
+    get: (id) => saved.get(id),
+    getByContract: (id) => saved.getByContract(id),
+    getAll: () => saved.getAll(),
+    delete: (id) => saved.delete(id),
+    update: (id, u) => saved.update(id, u),
+    clear: () => saved.clear(),
+    saveSession: (x) => memory.saveSession(x),
+    getSession: () => memory.getSession(),
+    clearSession: () => memory.clearSession(),
+  } as Storage;
+}
+
 /**
  * One passkey smart-account kit per browser tab, created on first use.
  *
@@ -43,7 +63,7 @@ export function getKit(options: { saveSession?: boolean } = {}): Promise<SmartAc
           accountWasmHash: SMART_ACCOUNT.accountWasmHash,
           webauthnVerifierAddress: SMART_ACCOUNT.webauthnVerifier,
           relayerUrl: `${window.location.origin}/api/relay`,
-          storage: save ? new kit.IndexedDBStorage() : new kit.MemoryStorage(),
+          storage: save ? new kit.IndexedDBStorage() : payerStorage(new kit.IndexedDBStorage(), new kit.MemoryStorage()),
           rpName: "Caracal",
         }),
     ).then((kit) => {
