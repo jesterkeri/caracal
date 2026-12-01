@@ -341,7 +341,12 @@ export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps:
   const [cur, setCur] = useState(got?.cur ?? saved);
   // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
   const here = (el: HTMLElement | null) => {
-    if (!el) return;
+    // The loader's slider going away (to a tab, or redrawn) leaves no record behind: the Savings tab's slider that
+    // replaces it read the record while it was drawn, before this runs, and any later one starts afresh (adversary v7).
+    if (!el) {
+      if (whileLoading) handOver(null);
+      return;
+    }
     // Run after every change is drawn: the loader's slider hands over where it is; the Savings tab's has taken it.
     handOver(whileLoading ? { from: saved, open, cur } : null);
     if (scrolledToSplit || window.location.hash !== "#split") return;
