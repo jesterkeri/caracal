@@ -24,8 +24,13 @@ describe("the + menu keeps keyboard focus with it", () => {
     expect(group).toContain("Edit split");
   });
 
+  it("its actions are plain links in a labelled group, not an ARIA menu that promises arrow keys (Codex design R3)", () => {
+    expect(html).not.toMatch(/role="menu(item)?"/);
+    expect(html).toMatch(/<div class="fab-menu" id="fabmenu" role="group" aria-label="Quick actions"[^>]*><a class="fab-item fi-green sl" href="\/split"/);
+  });
+
   it("closed, the menu is out of reach", () => {
-    expect(html).toMatch(/id="fabmenu" role="menu" aria-label="Quick actions" aria-hidden="true" inert=""/);
+    expect(html).toMatch(/id="fabmenu" role="group" aria-label="Quick actions" aria-hidden="true" inert=""/);
   });
 
   it("opening focuses the first action, leaving the group closes it, Escape returns focus to +", () => {

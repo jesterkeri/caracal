@@ -120,6 +120,8 @@ function Fab() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
+  // A show/hide button and two links in a labelled group, not an ARIA menu: a menu role promises arrow-key movement, and these
+  // are ordinary links that Tab reaches (Codex design R3).
   // Opened, the menu takes focus at its first action; Tab and Shift+Tab move between the + button and the actions, and focus
   // leaving both closes it, so a keyboard user never tabs onto the page behind the scrim (adversary p28's note, measured at 390 px).
   useEffect(() => {
@@ -140,9 +142,9 @@ function Fab() {
             <use href="#i-plus" />
           </svg>
         </button>
-        <div ref={menu} className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="menu" aria-label="Quick actions" aria-hidden={!open} inert={!open}>
+        <div ref={menu} className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="group" aria-label="Quick actions" aria-hidden={!open} inert={!open}>
           {FAB_ITEMS.map((f) => (
-            <a key={f.href} className={`fab-item ${f.cls} sl`} role="menuitem" href={f.href} tabIndex={open ? 0 : -1}>
+            <a key={f.href} className={`fab-item ${f.cls} sl`} href={f.href} tabIndex={open ? 0 : -1}>
               {f.label}
               <span className={`disc ${f.disc}`}>
                 <I id={f.icon} cls="i-sm" />
