@@ -27,7 +27,8 @@ export function cleanUp() {
   vi.resetModules();
 }
 
-export async function mountTaxPage(fetchStub: (url: string, init: { body: string }) => Promise<Response>, seed: Record<string, string> = {}) {
+// `refuse` (Codex release R3, disclosed): storage refuses every write and removal of kept tax answers, as a full or locked store does.
+export async function mountTaxPage(fetchStub: (url: string, init: { body: string }) => Promise<Response>, seed: Record<string, string> = {}, refuse = false) {
   const states = new Map<number, unknown>();
   let at = 0;
   let first = true;
@@ -58,7 +59,17 @@ export async function mountTaxPage(fetchStub: (url: string, init: { body: string
   const store = new Map<string, string>([[KNOWN_WALLETS_KEY, JSON.stringify({ A: WALLET })], ...Object.entries(seed)]);
   vi.stubGlobal("window", {
     location: { replace: vi.fn(), reload: vi.fn(), origin: "https://caracal.test", search: "" },
-    localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (refuse && k.startsWith("caracal.taxAnswers.")) throw new Error("QuotaExceededError");
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        if (refuse && k.startsWith("caracal.taxAnswers.")) throw new Error("SecurityError");
+        store.delete(k);
+      },
+    },
   });
   vi.stubGlobal("fetch", fetchStub);
   const mod = await import("../src/app/tax/page");

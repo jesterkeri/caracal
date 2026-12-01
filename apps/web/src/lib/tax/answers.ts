@@ -23,24 +23,35 @@ export function readTaxAnswers(store: Pick<Store, "getItem">, wallet: string, ta
   }
 }
 
-export function writeTaxAnswers(store: Store, wallet: string, taxYear: number, a: TaxAnswers): void {
-  // Newer answers that cannot be kept must not leave older ones to be estimated from next time (Codex release R2 #1):
-  // the old record is removed instead, and the page asks again.
-  const forget = () => {
+/** True when this browser now holds exactly these answers, or none for this wallet. False when older answers are still
+ *  there (storage refused both the update and the removal): no estimate may then be made from the newer ones, because
+ *  the next visit would restore and estimate from the older ones (Codex release R2 #1, R3 #1). */
+export function writeTaxAnswers(store: Store, wallet: string, taxYear: number, a: TaxAnswers): boolean {
+  // Newer answers that cannot be kept must not leave older ones to be estimated from next time: the old record is
+  // removed instead, and the page asks again. Only a removal that reads back as gone counts.
+  const gone = () => {
     try {
       store.removeItem(key(wallet));
     } catch {
-      // Storage refuses even a removal: nothing more can be done from here.
+      // Checked below.
     }
+    // Gone, or nothing left that a visit would restore for this tax year (readTaxAnswers answers null when it cannot read).
+    try {
+      store.getItem(key(wallet));
+    } catch {
+      return false;
+    }
+    return readTaxAnswers(store, wallet, taxYear) === null;
   };
   // An answer too long to keep whole is not kept at all: a cut one would estimate a different amount next time (adversary t26).
-  if (a.elsewhere.length > MAX || a.rent.length > MAX) return forget();
+  if (a.elsewhere.length > MAX || a.rent.length > MAX) return gone();
   const v = JSON.stringify({ taxYear, scope: a.scope, elsewhere: a.scope === "elsewhere" ? a.elsewhere : "", rent: a.rent });
   try {
     store.setItem(key(wallet), v);
     // Kept only if it reads back as written.
-    if (store.getItem(key(wallet)) !== v) forget();
+    if (store.getItem(key(wallet)) === v) return true;
   } catch {
-    forget();
+    // A refused write: whatever is stored is not these answers' own record.
   }
+  return gone();
 }

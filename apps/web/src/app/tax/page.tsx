@@ -25,6 +25,10 @@ type Run = { kind: "idle" } | { kind: "running" } | { kind: "failed"; message: s
 
 const FAILED = "Caracal could not get an estimate. No number was produced. Check your connection and try again.";
 
+/** Storage would neither update nor remove the answers kept for this wallet (Codex release R3 #1). */
+const NOT_KEPT =
+  "This browser would not save your new answers and still holds your earlier ones, so no estimate was made: it could not match what Caracal shows you next time. Clear this site's data in your browser settings, then try again.";
+
 /** Longest wait for the estimate. Reading a year of payments and the CBN rates normally takes seconds. */
 const ESTIMATE_TIMEOUT_MS = 120_000;
 const TOO_SLOW = "Caracal did not get an estimate within 2 minutes, so it stopped waiting. No number was produced. Try again.";
@@ -100,7 +104,13 @@ export default function TaxPage() {
     const wallet = given?.wallet ?? (who.kind === "ready" ? who.wallet : null);
     const a = given?.a ?? (scope === null ? null : { scope, elsewhere, rent });
     if (wallet === null || a === null) return;
-    writeTaxAnswers(browserStore, wallet, TAX_YEAR, a);
+    // Fail closed when older answers stay in this browser: an estimate now would differ from the one the next visit
+    // makes from them (Codex release R3 #1).
+    if (!writeTaxAnswers(browserStore, wallet, TAX_YEAR, a)) {
+      asked++;
+      inFlight?.abort();
+      return setRun({ kind: "failed", message: NOT_KEPT });
+    }
     const mine = ++asked;
     const current = () => mine === asked;
     setRun({ kind: "running" });

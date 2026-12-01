@@ -15,7 +15,7 @@ Live app (Stellar testnet): https://caracal-wallet.vercel.app
 | Sign in and setup | Google sign-in, then a passkey smart wallet and the person's own split contract, created in two steps with fees sponsored |
 | Home | Safe to spend in naira, the three pots, Receive money (send an invoice or copy the wallet address) and Cash out |
 | Invoices | New invoice with a due date (7, 14 or 30 days, or a day on the calendar) and drafts; the passkey opens it on chain and gives a pay link to copy or share; a list of what is waiting, paid, cancelled or needs a look |
-| Pay link | The client connects a Stellar wallet and pays the exact USDC amount into the split contract, which splits it in the same transaction |
+| Pay link | The client pays from their own Caracal passkey wallet: the exact USDC amount goes into the freelancer's split contract, which splits it in the same transaction. Paying from other Stellar wallets is planned |
 | Money | The pots, payments as they arrived, and the split slider |
 | Tax | A naira estimate for 2026 from the payments on chain, with every rule and source shown; answers are kept per wallet so the estimate runs on its own next time |
 | Cash out | A SEP-24 withdrawal through the SDF test anchor |
@@ -34,7 +34,7 @@ So she guesses. She over-spends in a good month, and the tax bill or the yearly 
 ## What Caracal does
 
 1. **Sign up with Google and a fingerprint.** Caracal creates a passkey smart wallet on Stellar. There is no seed phrase and no XLM to buy, because Caracal sponsors network fees.
-2. **Send an invoice.** The client gets a pay link and pays the invoice straight into Ada's split contract in USDC, in one signature. A client holding only XLM first converts it to the exact USDC amount on the Stellar DEX (a second signature).
+2. **Send an invoice.** The client gets a pay link and pays the invoice straight into Ada's split contract in USDC from their own Caracal passkey wallet, with one passkey approval and the network fee covered. Paying from other Stellar wallets, and paying with XLM converted on the Stellar DEX, are planned.
 3. **The split happens on chain, in the same transaction as the payment.** A Soroban contract that only Ada controls sorts the payment into a tax pot, a savings goal and spendable money, and records the invoice it paid.
 4. **Prepare for tax, in naira, with the law shown.** Every payment is valued in naira on the day it arrived. The estimate names the rule and source behind each line, and it refuses to show a number when data is missing or stale. Caracal prepares records for Ada and her accountant. It does not file returns or pay tax.
 5. **Safe to spend.** One naira number: the spendable pot minus the rent and bills building up that it does not already cover. The tax and goal pots are already set aside, so they are not subtracted twice. Tap it to see the formula.
@@ -48,7 +48,7 @@ Caracal never holds user funds or keys. It is an estimate tool, not a tax advise
 |---|---|---|
 | Sign-up | Passkey smart wallet: a Soroban smart account via `smart-account-kit` and OpenZeppelin smart accounts | **live**, e.g. [wallet](https://stellar.expert/explorer/testnet/contract/CDK24QZKOWOF3JPDLFQI4YAGIUYJO4YBLFFMOS6BK3SQ2HAPICZL3FGX) |
 | No XLM needed | Fee sponsorship: our `/api/relay` server route builds and signs each transaction, then OpenZeppelin Channels fee-bumps it (wallet creation goes through SDF's testnet relayer proxy). Live for both: a passkey wallet deploying its own split contract went through Channels ([tx](https://stellar.expert/explorer/testnet/tx/81842cbc7b1a31b0492eca57c954e865a0d4ddd08f879054cb864d8e05e349a4)) | **live**: [deploy tx](https://stellar.expert/explorer/testnet/tx/77975e3e1a03c93603a03515566dc984eb22668336b7a60a6916163bcd9cf727), fee paid by the sponsor |
-| Client pays | Direct USDC `deposit` into the split contract from the invoice's pay link | **live** for USDC. Paying with XLM through a `path_payment_strict_receive` on the Stellar DEX is planned |
+| Client pays | Direct USDC `deposit` into the split contract from the invoice's pay link, signed by the client's Caracal passkey wallet | **live** for USDC from a Caracal wallet. Paying with XLM through a `path_payment_strict_receive` on the Stellar DEX is planned |
 | Payment arrives | Soroban split contract, one per user, emitting a `split` event per payment | **live** on testnet: [contract on the current code](https://stellar.expert/explorer/testnet/contract/CDKI3ZD4DK5EGXK523CR73NV75TBT5RPUB3J52X4I4GK3YE36NSNAWHA). An invoice and its payment on a split built from the earlier 25 Nov code: [contract](https://stellar.expert/explorer/testnet/contract/CAQ6XR26TUJLHT7W2IRCYN3YRDI52FHV6D7FHJ47SH7FMWM5DKKEXV6M), [invoice](https://stellar.expert/explorer/testnet/tx/bc24a22ffcc4d69fe8b0d4538157df16f22c7b4f8f7db3bfa599aa7b94d633a3), [payment](https://stellar.expert/explorer/testnet/tx/7b4c51da532d16c49ff331b808b4decc7e02ddfe9ac0bc6c3d8f0260e48634fb) |
 | Invoice match | The owner opens each invoice on chain with its exact amount. A payment must quote the invoice and pay exactly that amount, once, so nobody can block an invoice by paying 1 stroop first | **live**: contract and app (open, pay link, pay, cancel) |
 | Ledger | The tax estimate reads the split contract's events straight from the public Soroban RPC (`getEvents`), and refuses to estimate when that history window does not reach back far enough | **live**. An indexer that keeps the full history is planned |
@@ -80,7 +80,7 @@ Details and sources for every choice are in [docs/research/verify-2026-11-25.md]
 | Pay an invoice into the contract | Anyone, with their own funds and their own signature, for exactly the invoiced amount |
 | Upgrade or pause the contract | Nobody: there is no admin and no upgrade function |
 | Pay network fees | The fee sponsor (OpenZeppelin Channels). It can pay fees and nothing else. Caracal's `/api/relay` only passes on passkey wallet deploys, split contract calls and USDC transfers, where every payer, owner and signer is a Caracal passkey wallet and every contract that runs is Caracal's (split over USDC, official WebAuthn verifier). The relay builds each transaction itself, simulates it with every signature enforced, refuses any wasm in its footprint that is not Caracal's, and signs it with a relay-only testnet account; the sponsor only adds the fee bump, so a wallet upgraded after the check cannot run new code in a sponsored transaction. Per-instance rate limits |
-| Read the ledger | Caracal's indexer, rebuilt from the public chain at any time |
+| Read the ledger | Anyone: the tax estimate reads the split contract's events from the public Soroban RPC. A Caracal indexer that keeps the full history is planned |
 | Hold funds during a cash-out | The anchor, for the length of its own withdrawal process |
 
 Google sign-in identifies the account in the app. It cannot sign transactions or recover the wallet. The full contract rules are in `contracts/split/README.md`.
@@ -99,7 +99,7 @@ cd contracts/split && cargo test
 corepack pnpm@10.32.1 -C apps/web dev     # http://localhost:3000
 ```
 
-Environment variables are optional on testnet; see `apps/web/.env.example`. Leave them commented out to use the defaults.
+Configuration goes in `apps/web/.env.local`; `apps/web/.env.example` lists every name with no values. Required: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Google sign-in and invoices; a Supabase project with Google auth and the migrations in `supabase/migrations`), and `RELAY_SOURCE_SECRET` with `CHANNELS_API_KEY` (fee sponsorship through `/api/relay`; a funded testnet account and an OpenZeppelin Channels key). Optional, with testnet defaults: `NEXT_PUBLIC_STELLAR_RPC_URL`, `CHANNELS_BASE_URL`, `CHANNELS_TIMEOUT_MS`, `RELAYER_UPSTREAM`, `RELAY_TRUSTED_PROXY`, and `CRON_SECRET` (only for the deployed Supabase keep-alive schedule). Never commit real values.
 
 ## Tax figures and their sources
 
