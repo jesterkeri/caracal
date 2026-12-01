@@ -91,14 +91,16 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
       setPlansState(readPlans(browserStore, wallet));
       setTaxSeen(thisYears(readTaxSeen(browserStore, wallet)));
       const kit = await getKit();
-      const [loaded, earned] = await Promise.all([
-        loadSplit(kit.rpc as unknown as LedgerReader & SimulatingRpc, wallet).catch(
-          (e: unknown): Loaded => ({ kind: "error", split: "", message: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` }),
-        ),
-        wantEarnings ? fetchEarnings(wallet, stop.signal) : Promise.resolve<Earnings>({ kind: "loading" }),
-      ]);
+      // Both reads start together; the split is shown as soon as the chain answers, so the split slider never waits for
+      // the payments service (up to EARNINGS_TIMEOUT_MS) (adversary v4).
+      const earning = wantEarnings ? fetchEarnings(wallet, stop.signal) : Promise.resolve<Earnings>({ kind: "loading" });
+      const loaded = await loadSplit(kit.rpc as unknown as LedgerReader & SimulatingRpc, wallet).catch(
+        (e: unknown): Loaded => ({ kind: "error", split: "", message: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` }),
+      );
       if (stale()) return;
       setSplit({ kind: "read", loaded });
+      const earned = await earning;
+      if (stale()) return;
       setEarnings(earned);
     })().catch((e: unknown) => {
       console.error("could not open the page:", e instanceof Error ? e.message : String(e));

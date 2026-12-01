@@ -306,7 +306,8 @@
     /* The rail is the window's height, so the dock's room goes under the page column, not under the frame. */
     html:has(.setup-foot) .shell { padding-bottom: 0; }
     html:has(.setup-foot) .shell > main.page { padding-bottom: 6rem; }
-    html:has(.setup-foot) .shell > main.page { margin-left: calc(var(--setup-panel) + 2rem); }
+    /* The page is narrowed by the panel's room, so it never runs past the window's right edge (adversary v4, 1024 to 1190 px). */
+    html:has(.setup-foot) .shell > main.page { margin-left: calc(var(--setup-panel) + 2rem); width: calc(100% - var(--setup-panel) - 2rem); }
     html:has(.setup-foot) main.page { max-width: 36rem; padding-top: 3.5rem; }
     html:has(.setup-foot) main.page > h1.h1 { display: block; }
     .setup-hero { position: fixed; z-index: 20; top: 1rem; bottom: 1rem; left: 264px; width: var(--setup-panel); gap: 0.75rem; padding: 2rem 1.75rem; }
