@@ -8,12 +8,18 @@ Live app (Stellar testnet): https://caracal-wallet.vercel.app
 
 > Status at submission, 1 December 2026. This README tracks what is real. Anything not marked **live** is not built yet.
 
+## Try it on testnet
+
+1. Open the live app, sign in with Google and create your passkey wallet.
+2. Get test USDC: Circle's faucet (https://faucet.circle.com, Stellar testnet) can send to your wallet's address (shown under Receive money and on Cash out). It can take a few minutes to arrive, and it shows on Cash out, not yet on Home (see Money arrived below). An in-app test USDC drip is next.
+3. Set your split, create an invoice and open its pay link. Pay it from a Caracal wallet in a browser where that wallet was created or connected before.
+
 ## What is in the app
 
 | Page | What it does |
 |---|---|
 | Sign in and setup | Google sign-in, then a passkey smart wallet and the person's own split contract, created in two steps with fees sponsored |
-| Home | Safe to spend in naira, the three pots, Receive money (send an invoice or copy the wallet address) and Cash out |
+| Home | Safe to spend in naira (until there is a current tax estimate, the card shows the Spend pot balance and says nothing is taken off it yet), the three pots, Receive money (send an invoice or copy the wallet address) and Cash out |
 | Invoices | New invoice with a due date (7, 14 or 30 days, or a day on the calendar) and drafts; the passkey opens it on chain and gives a pay link to copy or share; a list of what is waiting, paid, cancelled or needs a look |
 | Pay link | The client pays from their own Caracal passkey wallet: the exact USDC amount goes into the freelancer's split contract, which splits it in the same transaction. The contract already accepts a payment authorised by any Stellar account; paying from other Stellar wallets (Freighter, Lobstr, xBull) on the pay page is next. Until an indexer is set up, the pay page connects a Caracal wallet only in a browser where that wallet was created or connected before |
 | Money | The pots, payments as they arrived, and the split slider |
@@ -110,6 +116,7 @@ The 2026 rules live in `packages/tax/rules/NG/2026.json`, and every rule carries
 - Everything marked "building" or "planned" above.
 - Proof of income statement, Tax ID registration help, filing reminders and full runway forecasting are roadmap items.
 - Money arrived: today only a payment through an invoice's pay link is split into Tax, Goal and Spend. USDC sent straight to the wallet address stays in the wallet, and Receive money says so. Next, Caracal will notice such a payment and ask what it was for and whether it goes through the split, then sort it into the pots and count it in the tax estimate.
+- Test USDC drip: a "Get test USDC" button in the app, so testers do not depend on an outside faucet.
 - Split per invoice: on testnet the split can be changed at any time. On mainnet, free accounts will have one split for all their invoices.
 - Expected yearly income: set at sign-up or on the Tax page, so the Tax pot share follows the tax band the person is likely to end the year in. Caracal will compare it with the income it actually sees and suggest corrections through the year, so the estimate stays close to the real tax.
 - Pro tax assistant: an agent that reads the person's payments and invoices and points out lawful ways to lower their tax (reliefs not claimed, records to keep), with sources, and always as an estimate, not tax advice.
