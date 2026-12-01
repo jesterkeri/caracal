@@ -6,6 +6,7 @@
 import { Ic } from "@/components/design/parts";
 import { CalcPaws, ProfileCat } from "@/components/design/profile-parts";
 import { explorerLink } from "@/lib/stellar/config";
+import { scaled } from "@/lib/money/math";
 import type { Estimate } from "@caracal/tax";
 import type { Context, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline";
 
@@ -126,8 +127,18 @@ function Hero({ e }: { e: Estimate }) {
   );
 }
 
+/** Kobo as the engine's naira text ("120000.00"), for a figure the receipt works out from the engine's own. */
+const nairaOf = (k: bigint) => `${k / BigInt(100)}.${(k % BigInt(100)).toString().padStart(2, "0")}`;
+
 /** How the engine got there, as the design's receipt: each line a label, its detail, and its amount. */
 function Worked({ e }: { e: Estimate }) {
+  // Taxable income never goes below zero: relief beyond income is not used, and the receipt says so, so its lines subtract to
+  // the engine's taxable income (Codex design R1 #2). The engine's own figures are shown unchanged.
+  const k = (s: string) => scaled(s, 2);
+  const gross = k(e.grossIncomeNgn);
+  const taxable = k(e.taxableIncomeNgn);
+  const relief = e.reliefs.reduce<bigint | null>((a, r) => (a === null || k(r.amountNgn) === null ? null : a + k(r.amountNgn)!), BigInt(0));
+  const unused = gross !== null && taxable !== null && relief !== null ? taxable - (gross - relief) : BigInt(0);
   return (
     <section className="mo-sec">
       <div className="mo-sec-h">
@@ -157,6 +168,17 @@ function Worked({ e }: { e: Estimate }) {
           <div className="rr" role="row">
             <span className="lt" role="cell">
               <b>No reliefs applied.</b>
+            </span>
+          </div>
+        )}
+        {unused > BigInt(0) && (
+          <div className="rr" role="row">
+            <span className="lt" role="cell">
+              <b>Relief not used</b>
+              <span>Relief is more than income, and taxable income cannot go below zero</span>
+            </span>
+            <span className="v" role="cell">
+              +<Ngn s={nairaOf(unused)} />
             </span>
           </div>
         )}

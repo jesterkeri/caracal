@@ -52,7 +52,8 @@ export function StackCard(p: { id: string; open: string | null; onToggle: (id: s
         </span>
         <span className="ms-amt num">{p.amt}</span>
       </button>
-      <div className="ms-body" id={`msb-${p.id}`}>
+      {/* A closed card's body is clipped to nothing, so it leaves the tab order and the accessibility tree too (Codex design R1 #1) */}
+      <div className="ms-body" id={`msb-${p.id}`} inert={!on}>
         <div>{p.children}</div>
       </div>
     </section>
