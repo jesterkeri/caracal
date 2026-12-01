@@ -446,7 +446,7 @@ export default function HomePage() {
                   {months.map((m, i) => (
                     <div key={m.key} className={`bar-col ${i === 5 ? "" : "past-col"}`} style={{ "--h": `${readOf(m.key) === "none" ? 0 : m.units === ZERO || max === ZERO ? 16 : Math.max(18, pctOf(m.units))}%`, "--i": i } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
                       {/* As on Money (adversary p3, p5): an unread month no bar, a month read as 0.00 a short pill holding its name, a month with money taller. */}
-                      <div className={`bar ${i === 5 ? "now" : "past"} ${readOf(m.key) === "none" || m.units === ZERO ? "zero" : ""}`}>
+                      <div className={`bar ${i === 5 ? "now" : "past"} ${readOf(m.key) === "none" || m.units === ZERO ? "zero" : ""} ${readOf(m.key) === "none" ? "off" : ""}`}>
                         {readOf(m.key) !== "none" && <span className="bar-lbl">{mo(m.key)}</span>}
                       </div>
                       {readOf(m.key) === "none" && <span className="bar-lbl bar-off">{mo(m.key)}</span>}
@@ -454,9 +454,11 @@ export default function HomePage() {
                         <>
                           <span className="bar-stem" aria-hidden="true" />
                           <span className="bar-tag num">
-                            <span className="disc disc-green">
-                              <Ic id="i-ne" />
-                            </span>
+                            {m.units > ZERO && (
+                              <span className="disc disc-green">
+                                <Ic id="i-ne" />
+                              </span>
+                            )}
                             {unitsText(m.units)} USDC
                           </span>
                         </>
@@ -479,8 +481,9 @@ export default function HomePage() {
                   <div>
                     <small>{yearWhole ? `So far in ${today.slice(0, 4)}` : `Since ${shortDay(readFrom)}`}</small>
                     <b>{unitsText(yearUnits)} USDC</b>
-                    <span className="trend up">
-                      <Ic id="i-ne" />
+                    {/* No payment this year is not a rise: a neutral chip without an arrow (adversary p17) */}
+                    <span className={`trend ${yearCount > 0 ? "up" : "flat"}`}>
+                      {yearCount > 0 && <Ic id="i-ne" />}
                       {yearCount} {yearCount === 1 ? "payment" : "payments"}
                     </span>
                   </div>

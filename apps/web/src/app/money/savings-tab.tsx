@@ -390,16 +390,16 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
             <span className={`seg s-spend ${sp < 800 ? "tiny" : ""} ${sp < 1 ? "gone" : ""}`} style={{ left: `calc(${U} * ${T + G} + 28px)`, width: `calc(${U} * ${sp / 10_000})` }}>
               <em>{pct(sp)}</em>
             </span>
-            <span className={`hd ${drag === "tax" ? "held" : ""}`} aria-hidden="true" style={{ left: `calc(${U} * ${T} + 7px - 2px)` }} />
-            <span className={`hd ${drag === "goal" ? "held" : ""}`} aria-hidden="true" style={{ left: `calc(${U} * ${T + G} + 21px - 2px)` }} />
+            <span className={`hd hd-tax ${drag === "tax" ? "held" : ""}`} aria-hidden="true" style={{ left: `calc(${U} * ${T} + 7px - 2px)` }} />
+            <span className={`hd hd-goal ${drag === "goal" ? "held" : ""}`} aria-hidden="true" style={{ left: `calc(${U} * ${T + G} + 21px - 2px)` }} />
           </div>
           <label>
             <span className="sr-only">Tax share</span>
-            <input className="sr-only" type="range" min={0} max={max.tax} step={0.5} value={cur.tax / 100} aria-label="Tax share" aria-valuetext={`Tax ${pct(cur.tax)}, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setTax(fromRange(e.target.value))} />
+            <input className="sr-only sl-tax" type="range" min={0} max={max.tax} step={0.5} value={cur.tax / 100} aria-label="Tax share" aria-valuetext={`Tax ${pct(cur.tax)}, ${u(cur.tax)} of 500 USDC`} onChange={(e) => setTax(fromRange(e.target.value))} />
           </label>
           <label>
             <span className="sr-only">Goal share</span>
-            <input className="sr-only" type="range" min={0} max={max.goal} step={0.5} value={cur.goal / 100} aria-label="Goal share" aria-valuetext={`Goal ${pct(cur.goal)}, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setGoal(fromRange(e.target.value))} />
+            <input className="sr-only sl-goal" type="range" min={0} max={max.goal} step={0.5} value={cur.goal / 100} aria-label="Goal share" aria-valuetext={`Goal ${pct(cur.goal)}, ${u(cur.goal)} of 500 USDC`} onChange={(e) => setGoal(fromRange(e.target.value))} />
           </label>
           <dl className="sp-legend num">
             <div>

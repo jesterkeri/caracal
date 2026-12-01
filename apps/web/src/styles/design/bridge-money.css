@@ -34,3 +34,7 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
 /* A list row's name and second line wrap on a phone rather than being cut with an ellipsis, as at 651a990: the cut words were the
    information ("Every 3 months, due 12 Dec", "Renews 3 Dec, yearly") (adversary p14) */
 .mo-li .lt > span, .ms-body .lt > span, .ms-body .lt b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* A card head's subtitle shows in full, as at 651a990: a two-line clamp cut "in 3 days" off a long subscription name on a phone (adversary p16) */
+.ms-head .lt > span { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+/* The split's sliders are visually hidden behind the drawn bar, so a keyboard focus on one rings its drawn handle (adversary p16) */
+.acc-in:has(.sl-tax:focus-visible) .hd-tax, .acc-in:has(.sl-goal:focus-visible) .hd-goal { outline: 2px solid var(--color-on-surface); outline-offset: 3px; }

@@ -116,7 +116,7 @@ function Fab() {
   return (
     <>
       <div className={open ? "fab-scrim open" : "fab-scrim"} onClick={() => setOpen(false)} />
-      <div className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="menu" aria-label="Quick actions">
+      <div className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="menu" aria-label="Quick actions" aria-hidden={!open} inert={!open}>
         {FAB_ITEMS.map((f) => (
           <a key={f.href} className={`fab-item ${f.cls} sl`} role="menuitem" href={f.href} tabIndex={open ? 0 : -1}>
             {f.label}

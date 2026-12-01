@@ -72,3 +72,5 @@ main.page .link.link-current { color: currentColor; }
 .money-hero.hero-na { font-size: 1.75rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; white-space: normal; }
 /* "same as" last month: neither up nor down */
 .trend.flat { background: color-mix(in srgb, var(--color-on-surface) 8%, transparent); color: var(--color-muted); padding-left: 8px; }
+/* An unread month draws no bar at all: the 5px label room above is for a 0.00 pill's own name, which an unread bar does not hold (adversary p16) */
+.mo-card .bar.zero.off, .chart-card .bar.zero.off { padding-bottom: 0; }
