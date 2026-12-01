@@ -164,7 +164,11 @@ function browserCredentials(): Native | null {
   if (r.native !== undefined) return r.native;
   r.native = null;
   try {
-    const real = Object.getOwnPropertyDescriptor(Navigator.prototype, "credentials")?.get?.call(navigator) as CredentialsContainer | undefined;
+    // The getter must be the browser's own too: an extension that replaced it hands back its own object, on which the
+    // browser's get fails with "Illegal invocation" (adversary k6); then only a fresh frame's will do.
+    const getter = Object.getOwnPropertyDescriptor(Navigator.prototype, "credentials")?.get;
+    const got = isNative(getter) ? (getter.call(navigator) as unknown) : undefined;
+    const real = got instanceof CredentialsContainer ? got : undefined;
     const get: unknown = CredentialsContainer.prototype.get;
     const create: unknown = CredentialsContainer.prototype.create;
     if (real && isNative(get) && isNative(create)) return (r.native = { container: real, get, create });
@@ -177,7 +181,9 @@ function browserCredentials(): Native | null {
     const w = frame.contentWindow as (Window & typeof globalThis) | null;
     const fget: unknown = w?.CredentialsContainer?.prototype.get;
     const fcreate: unknown = w?.CredentialsContainer?.prototype.create;
-    const freal = w ? (Object.getOwnPropertyDescriptor(w.Navigator.prototype, "credentials")?.get?.call(w.navigator) as CredentialsContainer | undefined) : undefined;
+    const fgetter = w ? Object.getOwnPropertyDescriptor(w.Navigator.prototype, "credentials")?.get : undefined;
+    const fgot = w && isNative(fgetter) ? (fgetter.call(w.navigator) as unknown) : undefined;
+    const freal = w && fgot instanceof w.CredentialsContainer ? fgot : undefined;
     if (freal && isNative(fget) && isNative(fcreate)) return (r.native = { container: freal, get: fget, create: fcreate });
     frame.remove();
     r.frame = null;
