@@ -109,17 +109,30 @@ function openRouter(): (() => void) | null {
           starting = null;
           const n = call?.native ? router?.native : null;
           // A manager may answer with the credential itself rather than a promise; the browser's functions always return one (adversary k4).
-          const p = Promise.resolve(n ? n[method].call(n.container, o) : orig[method].call(page, o));
+          // An extension that fails with no reason at all (null or undefined) is given a plain Error, as Bitwarden's is, so
+          // @simplewebauthn does not crash reading its name and the person gets the retry or the agreed message (adversary k7).
+          const reason = (err: unknown) => (err === null || err === undefined ? new Error("The passkey request was failed with no reason given.") : err);
+          let p: Promise<Credential | null>;
+          try {
+            p = Promise.resolve(n ? n[method].call(n.container, o) : orig[method].call(page, o)).catch((err: unknown) => {
+              throw reason(err);
+            });
+          } catch (err) {
+            p = Promise.reject(reason(err));
+          }
           if (call) p.then(() => void (call.answered = true), () => {});
           return p;
         };
-      const put = (k: "get" | "create", d: PropertyDescriptor | undefined) => {
+      const routes = { get: route("get"), create: route("create") };
+      const put = (k: "get" | "create", d: PropertyDescriptor | undefined, onlyIfOurs = false) => {
+        // At the end, only our own routing is taken away: something that set its own get or create meanwhile keeps it.
+        if (onlyIfOurs && Object.getOwnPropertyDescriptor(page, k)?.value !== routes[k]) return;
         if (d) Object.defineProperty(page, k, d);
         else delete (page as unknown as Record<string, unknown>)[k];
       };
-      Object.defineProperty(page, "get", { configurable: true, writable: true, value: route("get") });
+      Object.defineProperty(page, "get", { configurable: true, writable: true, value: routes.get });
       try {
-        Object.defineProperty(page, "create", { configurable: true, writable: true, value: route("create") });
+        Object.defineProperty(page, "create", { configurable: true, writable: true, value: routes.create });
       } catch (e) {
         put("get", before.get);
         throw e;
@@ -130,8 +143,8 @@ function openRouter(): (() => void) | null {
         frame: null,
         undo: () => {
           try {
-            put("get", before.get);
-            put("create", before.create);
+            put("get", before.get, true);
+            put("create", before.create, true);
           } finally {
             r.frame?.remove();
           }
