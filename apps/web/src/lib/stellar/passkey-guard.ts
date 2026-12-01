@@ -21,19 +21,31 @@ export function passkeyBlockedText(said: string): string {
   return PASSKEY_BLOCKED;
 }
 
-const isDomException = (e: unknown) => typeof DOMException !== "undefined" && e instanceof DOMException;
+/** A DOMException from any realm: the retry may use a hidden frame's passkey functions, whose errors are not this page's DOMException (adversary k2). */
+const isDomException = (e: unknown) =>
+  typeof e === "object" && e !== null && ((typeof DOMException !== "undefined" && e instanceof DOMException) || Object.prototype.toString.call(e) === "[object DOMException]");
+const nameOf = (e: unknown) => (typeof e === "object" && e !== null ? (e as { name?: unknown }).name : undefined);
+const messageOfErr = (e: unknown) => (typeof e === "object" && e !== null ? (e as { message?: unknown }).message : undefined);
+
+/**
+ * @simplewebauthn's own failures when the passkey call resolved with no credential: a password manager (or the browser)
+ * answered "none", which is an answer, not a failure to retry past (adversary k2).
+ */
+const NO_CREDENTIAL = new Set(["Authentication was not completed", "Registration was not completed"]);
 
 /** Whether a failure of the passkey call came from something other than the browser's own WebAuthn. */
 export function notFromBrowser(e: unknown): boolean {
   if (isDomException(e)) return false;
   // @simplewebauthn's WebAuthnError keeps the browser's DOMException as its cause.
-  if (e instanceof Error && isDomException(e.cause)) return false;
+  if (typeof e === "object" && e !== null && isDomException((e as { cause?: unknown }).cause)) return false;
   // The browser's own argument checks, and @simplewebauthn's "this browser has no WebAuthn": not an extension.
-  if (e instanceof TypeError) return false;
+  if (e instanceof TypeError || nameOf(e) === "TypeError") return false;
   // @simplewebauthn cancels a prompt still open when a new passkey request starts, with its own AbortError
   // (code ERROR_CEREMONY_ABORTED, the cause a plain Error): the prompt was closed, not answered by an extension (adversary k1).
-  if (e instanceof Error && (e.name === "AbortError" || (e as { code?: unknown }).code === "ERROR_CEREMONY_ABORTED")) return false;
-  if (e instanceof Error && e.message === "WebAuthn is not supported in this browser") return false;
+  if (nameOf(e) === "AbortError" || (typeof e === "object" && e !== null && (e as { code?: unknown }).code === "ERROR_CEREMONY_ABORTED")) return false;
+  const m = messageOfErr(e);
+  if (m === "WebAuthn is not supported in this browser") return false;
+  if (typeof m === "string" && NO_CREDENTIAL.has(m)) return false;
   return true;
 }
 
@@ -58,7 +70,28 @@ const isNative = (f: unknown): f is (...a: unknown[]) => Promise<unknown> =>
  * when it has no answer; the prototype stays the browser's (debug agent, 1 Dec, proven in Chromium with a virtual
  * authenticator: the retry gets a real assertion and a real new passkey).
  */
+/** The one install in force, shared by requests that overlap (a double press), and put back when the last ends (adversary k2). */
+let shared: { users: number; undo: () => void } | null = null;
+
 function installBrowserCredentials(): (() => void) | null {
+  if (!shared) {
+    const undo = installOnce();
+    if (!undo) return null;
+    shared = { users: 0, undo };
+  }
+  const mine = shared;
+  mine.users++;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--mine.users > 0) return;
+    if (shared === mine) shared = null;
+    mine.undo();
+  };
+}
+
+function installOnce(): (() => void) | null {
   if (typeof window === "undefined" || typeof navigator === "undefined" || typeof CredentialsContainer === "undefined") return null;
   let frame: HTMLIFrameElement | null = null;
   try {
