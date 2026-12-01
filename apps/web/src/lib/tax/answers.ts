@@ -40,8 +40,10 @@ export function writeTaxAnswers(store: Store, wallet: string, taxYear: number, a
     return readTaxAnswers(store, wallet, taxYear) === null;
   };
   // An answer too long to keep whole is not kept at all: a cut one would estimate a different amount next time (adversary t26).
-  if (a.elsewhere.length > MAX || a.rent.length > MAX) return gone();
-  const v = JSON.stringify({ taxYear, scope: a.scope, elsewhere: a.scope === "elsewhere" ? a.elsewhere : "", rent: a.rent });
+  // Only what is stored is measured: with scope "all" the elsewhere text is not kept, so leftover text there is no reason (adversary zj1).
+  const elsewhere = a.scope === "elsewhere" ? a.elsewhere : "";
+  if (elsewhere.length > MAX || a.rent.length > MAX) return gone();
+  const v = JSON.stringify({ taxYear, scope: a.scope, elsewhere, rent: a.rent });
   try {
     store.setItem(key(wallet), v);
     // Kept only if it reads back as written.
