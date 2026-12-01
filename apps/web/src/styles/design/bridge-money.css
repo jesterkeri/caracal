@@ -31,3 +31,6 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
 .ms-outs .ms-q .qchips { flex-wrap: nowrap; }
 /* A payer's full address wraps rather than being cut with an ellipsis, as at 651a990: it is how a person tells their payers apart */
 .ms-body .lt b.addr { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* A list row's name and second line wrap on a phone rather than being cut with an ellipsis, as at 651a990: the cut words were the
+   information ("Every 3 months, due 12 Dec", "Renews 3 Dec, yearly") (adversary p14) */
+.mo-li .lt > span, .ms-body .lt > span, .ms-body .lt b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

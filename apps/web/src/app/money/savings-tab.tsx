@@ -374,8 +374,8 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
               const { x, us } = bpsAt(e);
               const k = Math.abs(x - (us * T + 7)) <= Math.abs(x - (us * (T + G) + 21)) ? "tax" : "goal";
               e.currentTarget.setPointerCapture?.(e.pointerId);
+              // Pressing picks the nearer handle; only moving changes the split, so a tap never rounds a saved 12.5% to a whole percent.
               setDrag(k);
-              dragTo(k, e);
             }}
             onPointerMove={(e) => drag && dragTo(drag, e)}
             onPointerUp={() => setDrag(null)}
