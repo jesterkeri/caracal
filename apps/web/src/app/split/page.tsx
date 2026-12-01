@@ -336,6 +336,9 @@ export default function SplitPage() {
   const shownLedger = readAt(loaded);
   const stale = !hold.held && mustPass !== null && !(shownLedger !== null && shownLedger > mustPass);
   const blocked = busy || hold.held || stale || writingElsewhere;
+  // A message that sends the person to the pots (a hold, a stale read, a write from another copy of this page, an
+  // outcome Caracal could not confirm) keeps the pots and their Refresh on screen in every view (adversary v1).
+  const keepPots = hold.held || stale || writingElsewhere || note.said?.tone === "unsure";
   // When a hold lifts, the pots are read again (as of a ledger past closeBy) and its note goes: a write that landed
   // after the write's own re-read is then on screen before the person repeats it (adversary s11, Codex split R4 #2).
   const readyWallet = view.kind === "ready" ? view.wallet : null;
@@ -454,7 +457,7 @@ export default function SplitPage() {
             </p>
           </section>
 
-          <section className="card split-pots">
+          <section className={`card split-pots${keepPots ? " split-keep" : ""}`}>
             <h2 className="h2">Your pots (USDC)</h2>
             <ul className="kv">
               {POTS.map((p) => (

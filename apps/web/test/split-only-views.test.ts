@@ -31,14 +31,18 @@ describe("which part of the split page a link opens", () => {
 describe("each view hides everything else (globals.css)", () => {
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   it("the split view hides the pots, withdraw, move and confirm", () => {
-    expect(css).toMatch(/\.split-v-split :is\(\.split-pots, \.split-wd, \.split-mv, \.split-ch\)/);
+    expect(css).toMatch(/\.split-v-split :is\(\.split-pots:not\(\.split-keep\), \.split-wd, \.split-mv, \.split-ch\)/);
   });
   it("the confirm view hides the summary, pots, withdraw and move", () => {
-    expect(css).toMatch(/\.split-v-confirm :is\(\.split-summary, \.split-pots, \.split-wd, \.split-mv\)/);
+    expect(css).toMatch(/\.split-v-confirm :is\(\.split-summary, \.split-pots:not\(\.split-keep\), \.split-wd, \.split-mv\)/);
   });
 });
 
 describe("the split page's markup", () => {
+  it("a hold, a stale read, a write elsewhere or an unconfirmed outcome keeps the pots on screen (adversary v1)", () => {
+    expect(page).toContain('const keepPots = hold.held || stale || writingElsewhere || note.said?.tone === "unsure";');
+    expect(page).toContain('className={`card split-pots${keepPots ? " split-keep" : ""}`}');
+  });
   const page = readFileSync(new URL("../src/app/split/page.tsx", import.meta.url), "utf8");
   it("the confirm button is offered only for a split that can be saved", () => {
     expect(page).toContain('disabled={blocked || (pageView === "confirm" && !newOk)}');

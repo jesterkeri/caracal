@@ -323,9 +323,10 @@
 
 
 /* /split shows one thing at a time (Joshua, 1 Dec: "split should only have split"; lib/split/prefill.ts splitViewOf).
-   The split alone by default; the Money slider's new split to confirm; a move with its pots; the pots, withdraw and move. */
-.split-v-split :is(.split-pots, .split-wd, .split-mv, .split-ch),
-.split-v-confirm :is(.split-summary, .split-pots, .split-wd, .split-mv),
+   The split alone by default; the Money slider's new split to confirm; a move with its pots; the pots, withdraw and move.
+   .split-keep: a hold or warning that points at the pots keeps them, with Refresh, in every view (adversary v1). */
+.split-v-split :is(.split-pots:not(.split-keep), .split-wd, .split-mv, .split-ch),
+.split-v-confirm :is(.split-summary, .split-pots:not(.split-keep), .split-wd, .split-mv),
 .split-v-move :is(.split-summary, .split-wd, .split-ch),
 .split-v-pots :is(.split-summary, .split-ch) { display: none; }
 main.page:has(.split-v-confirm) > .lead { display: none; }
