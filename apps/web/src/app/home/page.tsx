@@ -220,7 +220,7 @@ export default function HomePage() {
           <HeroBg notch={!!(safe && r)} />
           <div className="hero-top">
             <span className="hero-label" id="sts">
-              {potOnly ? "Spend pot balance" : "Safe to spend"}
+              {safe && r ? "Safe to spend" : "Spend pot balance"}
             </span>
             <span className="hero-chip">{monthName(Number(today.slice(5, 7)) - 1)}</span>
           </div>
