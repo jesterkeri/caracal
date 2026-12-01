@@ -13,7 +13,7 @@ import { koboText, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
-import { Big, FoldBody, Msg, N, R, StackCard } from "./parts";
+import { Big, FoldBody, FoldHead, Msg, N, R, StackCard } from "./parts";
 import { lagosToday } from "@/lib/money/derive";
 
 /** What bills and subscriptions hold back: their monthly share, never more than the Spend pot holds (adversary d14). */
@@ -148,7 +148,7 @@ export function SpendingTab(x: SpendingProps) {
   const calc =
     r && s && x.spendUnits !== null ? (
       <section className="mo-sec mo-fold" data-open={fold} aria-labelledby="ca-h">
-        <button className="mo-fold-h sl" type="button" aria-expanded={fold} aria-controls="ca-body" onClick={() => setFold(!fold)}>
+        <FoldHead controls="ca-body" open={fold} onToggle={() => setFold(!fold)}>
           <span className="lt">
             <b id="ca-h">How it&apos;s worked out</b>
             <span className="num">
@@ -158,7 +158,7 @@ export function SpendingTab(x: SpendingProps) {
           <span className="mo-chev fold-chev" aria-hidden="true">
             <Ic id="i-chev" />
           </span>
-        </button>
+        </FoldHead>
         <FoldBody id="ca-body" open={fold}>
           <div>
           <div className="mo-rcpt num" role="table" aria-label="How Safe to spend is worked out">

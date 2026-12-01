@@ -156,6 +156,10 @@ export default function AppNav() {
           <Account />
         </div>
       </aside>
+      {/* Phones have no rail, so the test-money notice the rail carries sits at the top of the page (adversary p6; 651a990's phone top bar had it). */}
+      <p className="net-strip">
+        <span className="chip chip-testnet">Stellar testnet, test money</span>
+      </p>
       <nav className="tabbar" aria-label="Main">
         {LINKS.map((l) => (
           <a key={l.href} className="tab sl" href={l.href} aria-current={on(l) ? "page" : undefined} aria-label={l.label}>

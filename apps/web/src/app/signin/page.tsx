@@ -155,7 +155,7 @@ export default function SignIn() {
   }
 
   return (
-    <main className="signin">
+    <main className="signin" id="main" tabIndex={-1}>
       <section className="card-hero signin-hero">
         <div className="signin-brand">
           <CaracalMark className="signin-logo" />

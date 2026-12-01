@@ -11,7 +11,7 @@ const UPDATED = "30 November 2026";
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10 leading-relaxed">
+    <main className="mx-auto w-full max-w-2xl px-4 py-10 leading-relaxed" id="main" tabIndex={-1}>
       <h1 className="h1">Privacy</h1>
       <p className="lead">
         Caracal is a passkey wallet on the Stellar <strong>test</strong> network, built for the Stellar Buildathon 2026. It

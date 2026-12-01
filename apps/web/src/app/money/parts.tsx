@@ -159,11 +159,23 @@ const onWide = (f: () => void) => {
 };
 
 /** A fold's body: inert while folded (adversary p1), except where the wide layout draws it open, so what shows is never hidden from screen readers or the keyboard. */
+const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+
 export function FoldBody({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
-  const wide = useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+  const wide = useWide();
   return (
     <div className="mo-fold-b" id={id} inert={!open && !wide}>
       {children}
     </div>
+  );
+}
+
+/** A fold's toggle: where the wide layout draws the body open (and the toggle takes no pointer), it says expanded and leaves the tab order. */
+export function FoldHead({ controls, open, onToggle, children }: { controls: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const wide = useWide();
+  return (
+    <button className="mo-fold-h sl" type="button" aria-expanded={open || wide} aria-controls={controls} tabIndex={wide ? -1 : undefined} onClick={onToggle}>
+      {children}
+    </button>
   );
 }

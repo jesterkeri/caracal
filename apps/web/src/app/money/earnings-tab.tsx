@@ -16,6 +16,8 @@ import { Big, Chips, Msg, N, SecH, StackCard, U, kobo } from "./parts";
 
 const TYPE: Record<Kind, [string, string]> = { regular: ["Regular", "Pays most months"], project: ["Project", "One-off work"], prize: ["Prize or bounty", "Hackathons, bounties, awards"] };
 const ZERO = BigInt(0);
+/** A month read as 0.00: a short pill (% of the chart) that still holds its own label. */
+const ZERO_BAR = 16;
 
 export type EarningsProps = {
   today: string;
@@ -186,17 +188,29 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         {months.map((m, i) => {
           const last = i === months.length - 1;
           // A month Caracal could not read draws no bar: its payments are unknown, not 0 (adversary d31).
-          const h = readOf(m) === "none" ? 0 : max > ZERO ? Math.max(6, Number((m.units * BigInt(100)) / max)) : 6;
+          // Drawn heights follow what is known (adversary p3, p5): an unread month no bar, a month read as 0.00 a short pill that
+          // still holds its name, and a month with money at least a little taller, then in proportion to the best month.
+          const unread = readOf(m) === "none";
+          const none = unread || m.units === ZERO;
+          const h = unread ? 0 : none || max === ZERO ? ZERO_BAR : Math.max(18, Number((m.units * BigInt(100)) / max));
           const mo = monthName(Number(m.key.slice(5)) - 1).slice(0, 3);
           const prize = prizeMonth(m.key);
           return (
             <div key={m.key} className={`bar-col ${last ? "" : "past-col"}`} style={{ "--h": `${h}%`, "--i": i } as React.CSSProperties} tabIndex={last ? undefined : 0} data-tip={last ? undefined : `${mo}: ${barWords(m, " USDC")}${prize ? ", with a prize or bounty" : ""}`}>
-              <div className={`bar ${last ? "now" : "past"} ${prize ? "prize" : ""} ${readOf(m) !== "none" && m.units === ZERO ? "zero" : ""}`}>
-                <span className="bar-lbl">
+              <div className={`bar ${last ? "now" : "past"} ${prize ? "prize" : ""} ${none ? "zero" : ""}`}>
+                {!unread && (
+                  <span className="bar-lbl">
+                    <span className="l1">{mo.slice(0, 1)}</span>
+                    <span className="l3">{mo}</span>
+                  </span>
+                )}
+              </div>
+              {unread && (
+                <span className="bar-lbl bar-off">
                   <span className="l1">{mo.slice(0, 1)}</span>
                   <span className="l3">{mo}</span>
                 </span>
-              </div>
+              )}
               {last && (
                 <>
                   <span className="bar-stem" aria-hidden="true" />

@@ -609,7 +609,7 @@ export default function WalletPage() {
   const earlier = account ? possibleWalletsFor(account.id).filter((w) => !(state.kind === "connected" && state.contractId === w)) : [];
 
   return (
-    <main className="page">
+    <main className="page" id="main" tabIndex={-1}>
       {/* Done only for a wallet the next pages can find: one this browser recorded as the account's (adversary d33). */}
       <SetupBar step={1} done={state.kind === "connected" && !state.unkept} />
       <h1 className="h1">Your Caracal wallet</h1>

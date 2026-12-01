@@ -13,7 +13,8 @@ body {
 }
 button, input { font: inherit; color: inherit; letter-spacing: inherit; }
 a { color: inherit; }
-h1, h2, h3, p { margin: 0; }
+/* Caracal port: the design's reset sits in Tailwind's base layer, so the app's spacing utilities (Privacy, Wallet) still apply; Tailwind's own base zeroes these margins too. */
+@layer base { h1, h2, h3, p { margin: 0; } }
 .num { font-variant-numeric: tabular-nums; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 svg.i { width: 22px; height: 22px; flex: none; }
@@ -813,7 +814,7 @@ b .ngn, .formula dd .ngn { --bar: 0.09em; }
 .bars { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 190px; padding: 44px 14px 0; }
 .bar-col { position: relative; flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; outline-offset: 4px; border-radius: 18px; }
 .bar {
-  position: relative; width: 100%; height: var(--h); min-height: 44px; border-radius: 18px; overflow: hidden;
+  position: relative; width: 100%; height: var(--h); min-height: 24px; /* Caracal port: 44px drew an empty or unread month as tall as a small one (adversary p3, p5) */ border-radius: 18px; overflow: hidden;
   display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
   transform-origin: bottom;
 }

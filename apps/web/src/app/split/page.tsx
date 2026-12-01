@@ -368,7 +368,7 @@ export default function SplitPage() {
   }, [lifted]);
 
   return (
-    <main className="page">
+    <main className="page" id="main" tabIndex={-1}>
       <SetupBar step={2} done={view.kind === "ready" && view.loaded.kind === "present"} />
       <h1 className="h1">Your split and pots</h1>
       <p className="lead">

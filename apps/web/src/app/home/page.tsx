@@ -419,7 +419,7 @@ export default function HomePage() {
           </span>
           <span className="ct-mini" aria-hidden="true">
             {months.map((m, i) => (
-              <span key={m.key} style={{ height: `${readOf(m.key) === "none" ? 0 : Math.max(4, pctOf(m.units))}%` }} className={i === 5 ? "on" : ""} />
+              <span key={m.key} style={{ height: `${readOf(m.key) === "none" || max === ZERO ? 0 : Math.max(4, pctOf(m.units))}%` }} className={i === 5 ? "on" : ""} />
             ))}
           </span>
           <span className="chip ct-chip">Last 6 months</span>
@@ -442,10 +442,12 @@ export default function HomePage() {
               <>
                 <div className="bars grow" role="img" aria-label={`USDC received per month: ${months.map((m) => `${mo(m.key)} ${barWords(m, "")}`).join(", ")}`}>
                   {months.map((m, i) => (
-                    <div key={m.key} className={`bar-col ${i === 5 ? "" : "past-col"}`} style={{ "--h": `${readOf(m.key) !== "none" && max > ZERO ? Math.max(4, pctOf(m.units)) : 0}%`, "--i": i } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
-                      <div className={`bar ${i === 5 ? "now" : "past"}`}>
-                        <span className="bar-lbl">{mo(m.key)}</span>
+                    <div key={m.key} className={`bar-col ${i === 5 ? "" : "past-col"}`} style={{ "--h": `${readOf(m.key) === "none" ? 0 : m.units === ZERO || max === ZERO ? 16 : Math.max(18, pctOf(m.units))}%`, "--i": i } as React.CSSProperties} title={`${mo(m.key)}: ${barWords(m, " USDC")}`}>
+                      {/* As on Money (adversary p3, p5): an unread month no bar, a month read as 0.00 a short pill holding its name, a month with money taller. */}
+                      <div className={`bar ${i === 5 ? "now" : "past"} ${readOf(m.key) === "none" || m.units === ZERO ? "zero" : ""}`}>
+                        {readOf(m.key) !== "none" && <span className="bar-lbl">{mo(m.key)}</span>}
                       </div>
+                      {readOf(m.key) === "none" && <span className="bar-lbl bar-off">{mo(m.key)}</span>}
                       {i === 5 && (
                         <>
                           <span className="bar-stem" aria-hidden="true" />

@@ -35,3 +35,13 @@ dialog.sheet::backdrop { background: var(--color-scrim); -webkit-backdrop-filter
 .setup-body { display: grid; gap: 16px; max-width: 520px; }
 .setup-body .setup-overview { padding: 18px 20px; gap: 14px; border-radius: var(--radius-2xl); }
 .setup-body .btn { justify-self: start; }
+/* Charts (Home and Money): a month marked zero (read as 0.00, or not read) has no floor; an unread month draws no bar and
+   its name sits where the bar's label would be (adversary p3, p5). */
+.chart-card .bar.zero { min-height: 0; }
+.bar-col > .bar-lbl.bar-off { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; color: var(--color-muted); pointer-events: none; }
+/* Phones: the rail's test-money notice, at the top of every framed page (adversary p6). */
+.net-strip { display: none; }
+@media (max-width: 1023.98px) {
+  .net-strip { display: flex; justify-content: center; margin: 0; padding: 10px var(--gutter) 0; }
+}
+.mo-card .bar.zero, .chart-card .bar.zero { padding-bottom: 5px; }
