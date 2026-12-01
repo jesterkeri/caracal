@@ -38,6 +38,8 @@ const NO_CREDENTIAL = new Set(["Authentication was not completed", "Registration
 
 const REFUSALS = new Set(["NotAllowedError", "InvalidStateError", "SecurityError", "NotSupportedError", "ConstraintError", "UnknownError", "TimeoutError", "AbortError"]);
 
+const REFUSAL_WORDS = /not allowed|timed out|time ?out|cancel|denied|abort/i;
+
 /** Whether a failure of the passkey call came from something other than the browser's own WebAuthn. */
 export function notFromBrowser(e: unknown): boolean {
   if (isDomException(e)) return false;
@@ -54,6 +56,9 @@ export function notFromBrowser(e: unknown): boolean {
   const m = messageOfErr(e);
   if (m === "WebAuthn is not supported in this browser") return false;
   if (typeof m === "string" && NO_CREDENTIAL.has(m)) return false;
+  // A refusal in a browser's or a manager's words, even as a plain Error (rebuilt across an extension's messenger): the
+  // person cancelled or the request timed out, so it is never retried (adversary k9). Bitwarden's failure says none of this.
+  if (typeof m === "string" && REFUSAL_WORDS.test(m)) return false;
   return true;
 }
 
