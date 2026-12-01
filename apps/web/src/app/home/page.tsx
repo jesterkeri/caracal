@@ -222,7 +222,17 @@ export default function HomePage() {
             </span>
             <span className="hero-chip">{monthName(Number(today.slice(5, 7)) - 1)}</span>
           </div>
-          {safe && r ? (
+          {!safe && r && plans.ok && basis.kind !== "current" ? (
+            // Joshua, 1 Dec: without a current tax estimate the card shows the Spend pot, not a tax prompt.
+            <>
+              <span className="money-hero num" id="hero-num" aria-live="polite">
+                <Amt ngn={<Big naira text={koboText(kobo(pots.spend, r))} />} usdc={<><Big text={unitsText(pots.spend)} /><span className="cur-u">USDC</span></>} />
+              </span>
+              <p className="hero-sub num">
+                In your Spend pot, at <R rate={r} />, CBN {shortDay(rate!.day)}
+              </p>
+            </>
+          ) : safe && r ? (
             <>
               <span className="money-hero num" id="hero-num" aria-live="polite">
                 <Amt ngn={<Big naira text={koboText(safe.safeKobo)} />} usdc={<><Big text={unitsText(safeUnitsOf(pots.spend, safe, r) ?? ZERO)} /><span className="cur-u">USDC</span></>} />

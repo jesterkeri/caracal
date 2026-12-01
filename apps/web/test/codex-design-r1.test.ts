@@ -125,21 +125,20 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(true);
   });
 
-  it("no estimate: Home says it needs one, links to the Tax page, and shows no Safe to spend figure", () => {
+  // Joshua, 1 Dec 23:08 (disclosed change): without a current estimate Home's card shows the Spend pot, not a tax prompt.
+  it("no estimate: Home's card shows the Spend pot and no tax prompt", () => {
     money({ taxSeen: null, payments: [pay("2026-11-20T10:00:00Z")] });
     const tree = home();
-    expect(text(tree)).toContain("Needs a tax estimate");
-    expect(text(tree)).toContain("Safe to spend waits for a tax estimate");
-    expect(taxLink(tree)).toBe(true);
-    expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(false);
+    expect(text(tree)).not.toContain("Needs a tax estimate");
+    expect(text(tree)).toContain("In your Spend pot");
+    expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(true);
   });
 
-  it("new income after the estimate: Home says the estimate may not count it and waits for a fresh one", () => {
+  it("new income after the estimate: Home's card shows the Spend pot, not Safe to spend from the older estimate", () => {
     money({ taxSeen: SEEN("2026-11-21T08:00:00.000Z"), payments: [pay("2026-11-20T10:00:00Z"), pay("2026-11-28T10:00:00Z")] });
     const tree = home();
-    expect(text(tree)).toContain("Needs a tax estimate");
-    expect(text(tree)).toContain("may not count every payment since");
-    expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(false);
+    expect(text(tree)).not.toContain("Needs a tax estimate");
+    expect(text(tree)).toContain("In your Spend pot");
   });
 
   it("no estimate: the Spending tab shows the wait, not a figure", () => {
