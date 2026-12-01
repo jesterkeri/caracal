@@ -56,42 +56,13 @@ export function ProfileAvatar({ children }: { children: React.ReactNode }) {
 /** The caracal peeking over the account card (kind fiddle) or working a calculator over the Tax hero (kind calc), its paws fiddling (the paws are the sibling after the card: FiddlePaws). */
 export function ProfileCat({ kind = "fiddle" }: { kind?: "fiddle" | "calc" }) {
   const [part, setPart] = useState<DayPart>("afternoon");
-  const [blink, setBlink] = useState(false);
-  const [pet, setPet] = useState(false);
+  // Blinks, ear flicks, eyes that follow and the pet wiggle are done for every cat by CatLife (cat-life.tsx).
   useEffect(() => {
     const h = new Date().getHours();
-    const evening = h >= 17;
     const first = setTimeout(() => setPart(h >= 5 && h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"), 0);
-    let t: ReturnType<typeof setTimeout>;
-    const life = () => {
-      t = setTimeout(() => {
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !document.hidden && !evening) {
-          setBlink(true);
-          setTimeout(() => setBlink(false), 180);
-        }
-        life();
-      }, 3500 + Math.random() * 4000);
-    };
-    life();
-    return () => {
-      clearTimeout(first);
-      clearTimeout(t);
-    };
+    return () => clearTimeout(first);
   }, []);
-  return (
-    <div
-      className={`cat ${kind} t-${part}${blink ? " blink" : ""}${pet ? " pet" : ""}`}
-      aria-hidden="true"
-      onClick={() => {
-        setPet(false);
-        requestAnimationFrame(() => {
-          setPet(true);
-          setTimeout(() => setPet(false), 900);
-        });
-      }}
-      dangerouslySetInnerHTML={{ __html: CARACAL_ART.CAT }}
-    />
-  );
+  return <div className={`cat ${kind} t-${part}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: CARACAL_ART.CAT }} />;
 }
 
 export const FiddlePaws = () => <div className="cat-paws fiddle" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CARACAL_ART.FIDDLE_PAWS }} />;
