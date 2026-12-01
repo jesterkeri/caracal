@@ -1,0 +1,29 @@
+/* /invoices on the design's invoice list and New invoice sheet (design/site/invoices.html). The mockup's own rules are in
+   styles/design/invoices.css; this holds what its static markup did not need: the page's rows carry the app's own state
+   chip, link and buttons, and the New invoice button sits in the page where the mockup had the + button only. */
+.iv-new { margin: 0 0 4px; justify-self: start; }
+.iv-list .iv-msg { margin: 0; }
+.iv-list .iv-msg p { margin-bottom: 0; }
+.iv-item { display: flex; flex-direction: row; align-items: flex-start; gap: 14px; padding: 14px 16px; border-radius: 0; box-shadow: none; background: transparent; }
+.iv-item .lic { margin-top: 2px; }
+.iv-body { display: grid; gap: 8px; min-width: 0; flex: 1; justify-items: start; }
+.iv-body > p { margin: 0; }
+.iv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; font-size: 1rem; }
+.iv-top strong { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.iv-body .link-card { width: 100%; box-sizing: border-box; }
+.iv-body .lk-url { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: var(--text-small); font-weight: 500; }
+.iv-body .flex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.iv-body .btn { gap: 6px; }
+/* the row's state, in the design's status colours (.stchip): paid green, open outlined, cancelled or never opened red, held brown */
+.iv-body .chip, :root[data-theme="dark"] .iv-body .chip { font-size: 0.8125rem; font-weight: 500; background-color: transparent; box-shadow: inset 0 0 0 1px var(--color-border-strong); color: var(--color-on-surface); }
+.iv-body .chip.chip-good { background-color: var(--color-green-soft); box-shadow: none; color: var(--color-on-green-soft); }
+.iv-body .chip.chip-bad { background-color: var(--color-error-soft); box-shadow: none; color: var(--color-on-error-soft); }
+.iv-body .chip.chip-unsure { background-color: var(--color-brown-soft); box-shadow: none; color: var(--color-on-brown-soft); }
+:root[data-theme="dark"] .iv-body .chip.chip-good { background-color: #173827; color: #cdeed9; }
+:root[data-theme="dark"] .iv-body .chip.chip-bad { background-color: #3a1412; color: #f2b8b5; }
+:root[data-theme="dark"] .iv-body .chip.chip-unsure { background-color: #3a2617; color: #f2dcc8; }
+.iv-sheet { position: relative; }
+.iv-x { position: absolute; top: -4px; right: -8px; z-index: 1; background: color-mix(in srgb, var(--color-on-surface) 7%, transparent); }
+.iv-x svg { width: 16px; height: 16px; }
+.iv-sheet-note { margin: 12px 2px 0; }
+.inv-main > .msg { margin: 0; }
