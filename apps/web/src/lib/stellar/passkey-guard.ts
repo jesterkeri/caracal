@@ -89,7 +89,7 @@ let started = 0;
  * (an extension's functions, if one replaced them) or, for a retry, to the browser's own, and the router notes whether
  * it was answered. Shared by overlapping requests and put back as it was when the last one ends (adversary k2).
  */
-type Router = { users: number; native: Native | null | undefined; frame: HTMLIFrameElement | null; undo: () => void };
+type Router = { users: number; native: Native | null | undefined; frame: HTMLIFrameElement | null; protoSuspect: boolean; undo: () => void };
 let router: Router | null = null;
 
 function openRouter(): (() => void) | null {
@@ -141,6 +141,10 @@ function openRouter(): (() => void) | null {
         users: 0,
         native: undefined,
         frame: null,
+        // With no get or create of the page's own, a first request goes to CredentialsContainer.prototype's: if that
+        // failed the way an extension does, the prototype's functions are not the browser's, whatever they look like
+        // (a Proxy prints as native code), so the retry takes a fresh frame's (adversary k8).
+        protoSuspect: !before.get && !before.create,
         undo: () => {
           try {
             put("get", before.get, true);
@@ -187,7 +191,7 @@ function browserCredentials(): Native | null {
     const real = got instanceof CredentialsContainer ? got : undefined;
     const get: unknown = CredentialsContainer.prototype.get;
     const create: unknown = CredentialsContainer.prototype.create;
-    if (real && isNative(get) && isNative(create)) return (r.native = { container: real, get, create });
+    if (!r.protoSuspect && real && isNative(get) && isNative(create)) return (r.native = { container: real, get, create });
     const frame = document.createElement("iframe");
     frame.style.display = "none";
     frame.setAttribute("aria-hidden", "true");
