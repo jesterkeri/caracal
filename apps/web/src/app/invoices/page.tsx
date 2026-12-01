@@ -777,7 +777,12 @@ export default function InvoicesPage() {
     if (creating) return;
     creating = true;
     try {
-      await createOnce(ready);
+      // A step that throws must end the "Waiting for your passkey" stage with a message, never leave it spinning.
+      await createOnce(ready).catch((e: unknown) => {
+        console.error("create invoice:", e);
+        setBusy(null);
+        setNotice(`Caracal could not finish opening the invoice: ${e instanceof Error ? e.message : String(e)} Reload the page to see whether it was opened.`);
+      });
     } finally {
       creating = false;
     }

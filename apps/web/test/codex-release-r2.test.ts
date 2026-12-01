@@ -86,7 +86,7 @@ describe("Codex release R2 #2: Pay link ready checks the invoice again before ha
         return hit;
       };
       let tree = render();
-      (find(tree, (el) => typeof el.props?.onSubmitCapture === "function").props!.onSubmitCapture as () => void)();
+      (find(tree, (el) => typeof el.props?.onSubmit === "function").props!.onSubmit as () => void)();
       props = { ...props, busy: "Opening the invoice on Stellar. Approve it with your passkey." };
       render();
       nv.announceOpened({ link: "https://caracal.test/pay/CSPLIT/ab", amount: "150.00", client: "Ada", dueOn: "2026-12-15", split: "CSPLIT", ref: "ab" });

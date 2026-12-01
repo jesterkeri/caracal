@@ -213,6 +213,23 @@ export function clearTaxSeen(store: Store, wallet: string): void {
   }
 }
 
+/** Removes the estimate kept for Money. True only when it is gone: removed, or nothing readable left after a removal that
+ *  went through. A record that cannot be read after a refused removal may read again later (Codex release R4). */
+export function forgetTaxSeen(store: Store, wallet: string): boolean {
+  let removed = false;
+  try {
+    store.removeItem?.(taxKey(wallet));
+    removed = typeof store.removeItem === "function";
+  } catch {
+    // Checked below.
+  }
+  try {
+    return store.getItem(taxKey(wallet)) === null || (removed && readTaxSeen(store, wallet) === null);
+  } catch {
+    return removed;
+  }
+}
+
 /** Kept by the Tax page after an estimate, so Money can hold back tax still owed. False when it was not kept. */
 export function writeTaxSeen(store: Store, wallet: string, seen: TaxSeen): boolean {
   const text = JSON.stringify({ totalKobo: seen.totalKobo.toString(), asOf: seen.asOf, ...(seen.through === undefined ? {} : { through: seen.through }), taxYear: seen.taxYear });

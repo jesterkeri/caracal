@@ -445,7 +445,9 @@ export function NewInvoice({
           <>
             <div
               className="iv-sheet"
-              onSubmitCapture={() => {
+              // Bubble, not capture: set in the capture step, the waiting stage replaced the form before its own submit
+              // handler ran, so nothing was sent and the browser cancelled the submission ("form is not connected", 1 Dec).
+              onSubmit={() => {
                 // A pay link from an earlier opening is never shown for this one.
                 announceOpened(null);
                 opened.draftOf = draft.account;

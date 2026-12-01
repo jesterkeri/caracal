@@ -72,7 +72,7 @@ describe("adversary v2: a draft is forgotten once its invoice opens", () => {
 
     // 2. Create pay link: the form is sent, the passkey prompt is open (busy).
     let tree = render();
-    (find(tree, (el) => typeof el.props?.onSubmitCapture === "function").props!.onSubmitCapture as () => void)();
+    (find(tree, (el) => typeof el.props?.onSubmit === "function").props!.onSubmit as () => void)();
     props = { ...props, busy: "Opening the invoice on Stellar. Approve it with your passkey." };
     tree = render();
 

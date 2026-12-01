@@ -30,13 +30,20 @@ export function writeTaxAnswers(store: Store, wallet: string, taxYear: number, a
   // Newer answers that cannot be kept must not leave older ones to be estimated from next time: the old record is
   // removed instead, and the page asks again. Only a removal that reads back as gone counts.
   const gone = () => {
+    let removed = false;
     try {
       store.removeItem(key(wallet));
+      removed = true;
     } catch {
       // Checked below.
     }
-    // Gone, or nothing left that a visit would restore for this tax year: a record that cannot be read is no record, as
-    // readTaxAnswers treats it (adversary zi1).
+    // A record that cannot be read counts as gone only when its removal went through: a store that refused the write,
+    // the removal and the read may show the older record again once it reads (Codex release R4 #1; adversary zi1).
+    try {
+      store.getItem(key(wallet));
+    } catch {
+      return removed;
+    }
     return readTaxAnswers(store, wallet, taxYear) === null;
   };
   // An answer too long to keep whole is not kept at all: a cut one would estimate a different amount next time (adversary t26).

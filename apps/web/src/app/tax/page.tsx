@@ -14,7 +14,7 @@ import { supabaseEnvOrNull } from "@/lib/supabase/env";
 import type { Classification, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline";
 import { ResultView, group } from "./result-view";
 import { scaled } from "@/lib/money/math";
-import { clearTaxSeen, writeTaxSeen } from "@/lib/money/plans";
+import { clearTaxSeen, forgetTaxSeen, writeTaxSeen } from "@/lib/money/plans";
 import { lagosToday } from "@/lib/money/derive";
 import { TAX_YEAR } from "@/lib/tax/year";
 import { readTaxAnswers, writeTaxAnswers, type TaxAnswers } from "@/lib/tax/answers";
@@ -24,6 +24,15 @@ type Who = { kind: "checking" } | { kind: "error"; message: string } | { kind: "
 type Run = { kind: "idle" } | { kind: "running" } | { kind: "failed"; message: string } | { kind: "done"; outcome: TaxOutcome };
 
 const FAILED = "Caracal could not get an estimate. No number was produced. Check your connection and try again.";
+
+/** Removes the estimate kept for Money. False when it is still there to be read (storage refused the removal). */
+function forgetMoneyEstimate(wallet: string): boolean {
+  return forgetTaxSeen(browserStore, wallet);
+}
+
+/** The estimate kept for Money could not be removed after the answers or a payment's answer changed (Codex release R4 #2). */
+const MONEY_KEPT =
+  "This browser would not remove the tax estimate it keeps for the Money page, so Safe to spend may still use your earlier answers. Clear this site's data in your browser settings, then estimate again.";
 
 /** The same answers as kept: the elsewhere text counts only under scope "elsewhere", as it is stored. */
 function sameAnswers(kept: TaxAnswers, a: TaxAnswers): boolean {
@@ -99,6 +108,12 @@ export default function TaxPage() {
   }, []);
 
   /** A changed answer makes any result (or one still being worked out) stale: it is cleared, not left beside the new answers. */
+  /** A payment counted differently changes the tax at once: the estimate kept for Money stops counting (Codex release R4 #2). */
+  function reclassified() {
+    edited();
+    if (who.kind === "ready" && !forgetMoneyEstimate(who.wallet)) setRun({ kind: "failed", message: MONEY_KEPT });
+  }
+
   function edited() {
     asked++;
     // The request for the old answers is cancelled, so the server stops working on it too.
@@ -118,7 +133,7 @@ export default function TaxPage() {
     // spend never stands on tax worked out from answers the person has since changed (adversary zl1). Unchanged answers
     // keep it, so a service that could not answer changes nothing.
     const before = readTaxAnswers(browserStore, wallet, TAX_YEAR);
-    if (before !== null && !sameAnswers(before, a)) clearTaxSeen(browserStore, wallet);
+    if (before !== null && !sameAnswers(before, a) && !forgetMoneyEstimate(wallet)) return setRun({ kind: "failed", message: MONEY_KEPT });
     if (!writeTaxAnswers(browserStore, wallet, TAX_YEAR, a)) {
       asked++;
       inFlight?.abort();
@@ -288,11 +303,11 @@ export default function TaxPage() {
                     </p>
                     <div className="tx-choices tx-two">
                       <label className="choice">
-                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "income" })), edited())} />
+                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "income" })), reclassified())} />
                         Income
                       </label>
                       <label className="choice">
-                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "not_income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "not_income" })), edited())} />
+                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "not_income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "not_income" })), reclassified())} />
                         Not income
                       </label>
                     </div>
