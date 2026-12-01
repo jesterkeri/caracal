@@ -5,6 +5,7 @@
 // Cash out links to /cashout (merged from main). Left out until invoices are merged: New invoice and the Unpaid
 // invoices tab (each needs a page this branch does not have). Left out until after submission (Joshua, 28 Nov): Money arrived.
 
+import CaracalMark from "@/components/caracal-mark";
 import { useMemo, useState } from "react";
 import "../money/money.css";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
@@ -70,9 +71,7 @@ export default function HomePage() {
         {today && <p className="date">{longDay(today)}</p>}
       </div>
       <a className="head-mark" href="/home" aria-label="Caracal home">
-        <svg className="mark" aria-hidden="true">
-          <use href="#mark" />
-        </svg>
+        <CaracalMark className="mark brand-mark" />
         <span>Caracal</span>
       </a>
       <div className="head-actions">
