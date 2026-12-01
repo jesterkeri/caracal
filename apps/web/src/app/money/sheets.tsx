@@ -423,7 +423,7 @@ function GoalForm(x: Common & { isNew: boolean; goalPotUnits: bigint; goalThisMo
       <div className="gm">
         <p className="gm-h">How Caracal keeps it</p>
         <div className="gm-opts">
-        <p className="gm-opt" aria-checked="true">
+        <p className="gm-opt" aria-current="true">
           <span className="gm-oi" aria-hidden="true">
             <Ic id="i-unlock" />
           </span>

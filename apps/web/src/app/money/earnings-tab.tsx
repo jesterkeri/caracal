@@ -191,7 +191,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           const prize = prizeMonth(m.key);
           return (
             <div key={m.key} className={`bar-col ${last ? "" : "past-col"}`} style={{ "--h": `${h}%`, "--i": i } as React.CSSProperties} tabIndex={last ? undefined : 0} data-tip={last ? undefined : `${mo}: ${barWords(m, " USDC")}${prize ? ", with a prize or bounty" : ""}`}>
-              <div className={`bar ${last ? "now" : "past"} ${prize ? "prize" : ""}`}>
+              <div className={`bar ${last ? "now" : "past"} ${prize ? "prize" : ""} ${readOf(m) !== "none" && m.units === ZERO ? "zero" : ""}`}>
                 <span className="bar-lbl">
                   <span className="l1">{mo.slice(0, 1)}</span>
                   <span className="l3">{mo}</span>

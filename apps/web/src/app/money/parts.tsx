@@ -2,7 +2,7 @@
 
 // Small pieces the Money tabs share (design/site/money.html: card(), secH(), msg(), skList()).
 
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Icon, type IconId } from "@/components/icons";
 import { Naira } from "@/components/ui";
 import { koboText, rateText, unitsText } from "@/lib/money/format";
@@ -146,6 +146,24 @@ export function Chips<T extends string>({ label, value, options, onChange, label
           {l}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** The wide layout (money.css, 1024px and up) shows a fold's body open whatever its toggle says. Server and first paint: narrow. */
+const WIDE = "(min-width: 1024px)";
+const onWide = (f: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener("change", f);
+  return () => m.removeEventListener("change", f);
+};
+
+/** A fold's body: inert while folded (adversary p1), except where the wide layout draws it open, so what shows is never hidden from screen readers or the keyboard. */
+export function FoldBody({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+  const wide = useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+  return (
+    <div className="mo-fold-b" id={id} inert={!open && !wide}>
+      {children}
     </div>
   );
 }

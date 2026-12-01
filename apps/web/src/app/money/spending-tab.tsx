@@ -13,7 +13,7 @@ import { koboText, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
-import { Big, Msg, N, R, StackCard } from "./parts";
+import { Big, FoldBody, Msg, N, R, StackCard } from "./parts";
 import { lagosToday } from "@/lib/money/derive";
 
 /** What bills and subscriptions hold back: their monthly share, never more than the Spend pot holds (adversary d14). */
@@ -159,7 +159,7 @@ export function SpendingTab(x: SpendingProps) {
             <Ic id="i-chev" />
           </span>
         </button>
-        <div className="mo-fold-b" id="ca-body" inert={!fold}>
+        <FoldBody id="ca-body" open={fold}>
           <div>
           <div className="mo-rcpt num" role="table" aria-label="How Safe to spend is worked out">
             <div className="rr" role="row">
@@ -235,7 +235,7 @@ export function SpendingTab(x: SpendingProps) {
             {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
           </p>
           </div>
-        </div>
+        </FoldBody>
       </section>
     ) : null;
 
