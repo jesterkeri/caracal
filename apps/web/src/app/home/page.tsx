@@ -15,6 +15,7 @@ import { HELD_KEEP, heldRowsUnits, receiptUnits, safeToSpend, safeUnitsOf, share
 import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
+import { MONEY_SPLIT_HREF } from "@/lib/split/prefill";
 import { explorerLink } from "@/lib/stellar/config";
 import { Big, N, R, kobo } from "../money/parts";
 import { GreetName } from "@/components/app-nav";
@@ -327,7 +328,7 @@ export default function HomePage() {
           <h2 id="pots-h">
             Pots <span className="count">3</span>
           </h2>
-          <a className="link-btn sl" href="/money#savings">
+          <a className="link-btn sl" href={MONEY_SPLIT_HREF}>
             Edit split <Ic id="i-chev" />
           </a>
         </div>
