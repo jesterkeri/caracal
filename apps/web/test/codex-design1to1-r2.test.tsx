@@ -66,7 +66,7 @@ describe("Codex design1to1 R2: every month's amount is on screen without a mouse
   it("the list is a native disclosure: its summary is reachable by key and tap, with a focus ring and a 44px target", () => {
     const html = render([pay(CLIENT, "2026-10-12", "25.0000000", 1)]);
     expect(html).toMatch(/<details class="mo-months"><summary><span>Each month<\/span>/);
-    const css = readFileSync(resolve(__dirname, "../src/styles/design/bridge-money.css"), "utf8");
+    const css = readFileSync(resolve(__dirname, "../src/styles/design/bridge.css"), "utf8");
     expect(css).toMatch(/\.mo-months > summary \{[^}]*min-height: 44px/);
     expect(css).toMatch(/\.mo-months > summary:focus-visible \{[^}]*outline: 2px solid/);
   });

@@ -155,6 +155,34 @@ const onWide = (f: () => void) => {
 };
 export const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
 
+/** Each month's amount as text, in a list a tap or a key opens: a chart's tips show only on mouse hover, so they cannot be
+ *  the only place a figure is on screen (Codex design R2, adversary p24). Used under Home's and Earnings' charts. */
+export function MonthList({ label, rows }: { label: string; rows: { key: string; month: string; words: string; note?: string }[] }) {
+  return (
+    <details className="mo-months">
+      <summary>
+        <span>Each month</span>
+        <span className="mo-chev" aria-hidden="true">
+          <Ic id="i-chev" />
+        </span>
+      </summary>
+      <div className="mo-rcpt months-list num" role="table" aria-label={label}>
+        {rows.map((r) => (
+          <div key={r.key} className="rr" role="row">
+            <span className="lt" role="cell">
+              <b>{r.month}</b>
+              {r.note && <span>{r.note}</span>}
+            </span>
+            <span className="v" role="cell">
+              {r.words}
+            </span>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** The body a WideToggle opens: inert while closed on a narrow screen (clipped to nothing there), never on the wide layout, which draws it open. */
 export function WideBody({ className, id, open, children }: { className: string; id: string; open: boolean; children: React.ReactNode }) {
   const wide = useWide();

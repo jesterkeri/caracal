@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icons";
-import { Ic } from "@/components/design/parts";
+import { Ic, MonthList } from "@/components/design/parts";
 import { Amt } from "@/components/ui";
 import { koboText, monthName, ordinal, shortDay, unitsText } from "@/lib/money/format";
 import { regularMonthly, yearKobo, yearMonths, payerInitials, monthBack, monthKey, lagosDayOf, monthRead, readsWholeFrom, type Pay, type Payer } from "@/lib/money/derive";
@@ -236,27 +236,10 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         </p>
       )}
       {/* The bars' tips show only on hover with a mouse, so every month's amount is also here, opened by a tap or a key (Codex design R2) */}
-      <details className="mo-months">
-        <summary>
-          <span>Each month</span>
-          <span className="mo-chev" aria-hidden="true">
-            <Ic id="i-chev" />
-          </span>
-        </summary>
-        <div className="mo-rcpt num" role="table" aria-label={`USDC received per month in ${year}`}>
-          {months.map((m) => (
-            <div key={m.key} className="rr" role="row">
-              <span className="lt" role="cell">
-                <b>{monthName(Number(m.key.slice(5)) - 1)}</b>
-                {prizeMonth(m.key) && <span>With a prize or bounty</span>}
-              </span>
-              <span className="v" role="cell">
-                {barWords(m, " USDC")}
-              </span>
-            </div>
-          ))}
-        </div>
-      </details>
+      <MonthList
+        label={`USDC received per month in ${year}`}
+        rows={months.map((m) => ({ key: m.key, month: monthName(Number(m.key.slice(5)) - 1), words: barWords(m, " USDC"), note: prizeMonth(m.key) ? "With a prize or bounty" : undefined }))}
+      />
     </section>
   );
 

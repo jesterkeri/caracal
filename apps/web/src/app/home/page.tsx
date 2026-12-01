@@ -18,7 +18,7 @@ import { bpsText } from "@/lib/split/amounts";
 import { explorerLink } from "@/lib/stellar/config";
 import { Big, N, R, kobo } from "../money/parts";
 import { GreetName } from "@/components/app-nav";
-import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, Wavy, WideBody, WideToggle, dayPartOf, longDay } from "@/components/design/parts";
+import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, MonthList, Wavy, WideBody, WideToggle, dayPartOf, longDay } from "@/components/design/parts";
 
 const ZERO = BigInt(0);
 
@@ -489,6 +489,8 @@ export default function HomePage() {
                     </span>
                   </div>
                 </div>
+                {/* The bars' amounts are otherwise only in a hover title, which a touch or keyboard user never sees (adversary p24) */}
+                <MonthList label="USDC received per month" rows={months.map((m) => ({ key: m.key, month: monthName(Number(m.key.slice(5)) - 1), words: barWords(m, " USDC") }))} />
               </>
             )}
           </div>

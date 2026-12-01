@@ -74,3 +74,23 @@ main.page .link.link-current { color: currentColor; }
 .trend.flat { background: color-mix(in srgb, var(--color-on-surface) 8%, transparent); color: var(--color-muted); padding-left: 8px; }
 /* An unread month draws no bar at all: the 5px label room above is for a 0.00 pill's own name, which an unread bar does not hold (adversary p16) */
 .mo-card .bar.zero.off, .chart-card .bar.zero.off { padding-bottom: 0; }
+
+/* Each month (MonthList, Home and Earnings): every month's amount in a list that opens on a tap or a key, since the charts'
+   tips show only on mouse hover (Codex design R2, adversary p24). The rows repeat money.css's .mo-rcpt receipt look, with the
+   same values, because Home does not load money.css. */
+.mo-months { margin: 6px 0 0; }
+.mo-months > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; list-style: none; cursor: pointer; font-size: 0.875rem; font-weight: 500; border-radius: 12px; }
+.mo-months > summary::-webkit-details-marker { display: none; }
+.mo-months > summary:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: -2px; }
+.mo-months > summary .mo-chev { display: grid; place-items: center; flex: none; margin: 0; color: color-mix(in srgb, var(--color-on-surface) 32%, transparent); transition: transform 0.2s ease; }
+.mo-months > summary .mo-chev svg { width: 16px; height: 16px; }
+.mo-months[open] > summary .mo-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .mo-months > summary .mo-chev { transition: none; } }
+.months-list { padding: 4px 18px; border-radius: 24px; background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .months-list { background: #141414; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.months-list .rr { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.months-list .rr + .rr { box-shadow: inset 0 0.5px 0 var(--color-border); }
+.months-list .lt { display: flex; flex-direction: column; min-width: 0; }
+.months-list .lt b { font-size: 0.9375rem; font-weight: 500; }
+.months-list .lt span { font-size: var(--text-micro); color: var(--color-muted); }
+.months-list .v { margin-left: auto; font-size: 0.9375rem; font-weight: 500; text-align: right; }
