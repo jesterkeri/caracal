@@ -33,6 +33,8 @@ const messageOfErr = (e: unknown) => (typeof e === "object" && e !== null ? (e a
  */
 const NO_CREDENTIAL = new Set(["Authentication was not completed", "Registration was not completed"]);
 
+const REFUSALS = new Set(["NotAllowedError", "InvalidStateError", "SecurityError", "NotSupportedError", "ConstraintError", "UnknownError", "TimeoutError", "AbortError"]);
+
 /** Whether a failure of the passkey call came from something other than the browser's own WebAuthn. */
 export function notFromBrowser(e: unknown): boolean {
   if (isDomException(e)) return false;
@@ -43,6 +45,9 @@ export function notFromBrowser(e: unknown): boolean {
   // @simplewebauthn cancels a prompt still open when a new passkey request starts, with its own AbortError
   // (code ERROR_CEREMONY_ABORTED, the cause a plain Error): the prompt was closed, not answered by an extension (adversary k1).
   if (nameOf(e) === "AbortError" || (typeof e === "object" && e !== null && (e as { code?: unknown }).code === "ERROR_CEREMONY_ABORTED")) return false;
+  // A refusal under a WebAuthn DOMException's own name (a manager's cancel may come as a plain Error so named) is a
+  // refusal, not a block (adversary k3).
+  if (typeof nameOf(e) === "string" && REFUSALS.has(nameOf(e) as string)) return false;
   const m = messageOfErr(e);
   if (m === "WebAuthn is not supported in this browser") return false;
   if (typeof m === "string" && NO_CREDENTIAL.has(m)) return false;
@@ -58,108 +63,156 @@ export function passkeyBlockedMessage(e: unknown): string | null {
 }
 
 type WebAuthnFns = { startRegistration: (o: never) => Promise<unknown>; startAuthentication: (o: never) => Promise<unknown> };
+type Fn = (o?: unknown) => Promise<Credential | null>;
+type Native = { container: CredentialsContainer; get: Fn; create: Fn };
 
-const isNative = (f: unknown): f is (...a: unknown[]) => Promise<unknown> =>
-  typeof f === "function" && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f));
+const isNative = (f: unknown): f is Fn => typeof f === "function" && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f));
+
+/** One guarded request's use of navigator.credentials: whether it goes to the browser's own functions, and whether what it reached answered. */
+type Call = { native: boolean; answered: boolean };
 
 /**
- * For one retry, makes navigator.credentials the browser's own: the real container (from Navigator.prototype's getter,
- * past any proxy) with get and create from CredentialsContainer.prototype, or, when an extension patched those, from a
- * fresh same-origin frame's. Returns the undo, or null when no untouched function can be found (then nothing changed).
- * Bitwarden, for one, sets navigator.credentials.get and .create on the instance and throws "Something went wrong."
- * when it has no answer; the prototype stays the browser's (debug agent, 1 Dec, proven in Chromium with a virtual
- * authenticator: the retry gets a real assertion and a real new passkey).
+ * The request being started right now. @simplewebauthn calls navigator.credentials.get or .create synchronously when it
+ * starts (its only earlier wait is the autofill check, which Caracal does not use), so the router below knows which
+ * request each call belongs to, even when requests overlap (adversary k3).
  */
-/** The one install in force, shared by requests that overlap (a double press), and put back when the last ends (adversary k2). */
-let shared: { users: number; undo: () => void } | null = null;
+let starting: Call | null = null;
 
-function installBrowserCredentials(): (() => void) | null {
-  if (!shared) {
-    const undo = installOnce();
-    if (!undo) return null;
-    shared = { users: 0, undo };
+/**
+ * While any guarded request is open, navigator.credentials is a router: each request's call goes to what the page had
+ * (an extension's functions, if one replaced them) or, for a retry, to the browser's own, and the router notes whether
+ * it was answered. Shared by overlapping requests and put back as it was when the last one ends (adversary k2).
+ */
+type Router = { users: number; native: Native | null | undefined; frame: HTMLIFrameElement | null; undo: () => void };
+let router: Router | null = null;
+
+function openRouter(): (() => void) | null {
+  if (typeof window === "undefined" || typeof navigator === "undefined" || typeof CredentialsContainer === "undefined") return null;
+  if (!router) {
+    try {
+      const page = navigator.credentials as unknown as Record<"get" | "create", Fn> & CredentialsContainer;
+      const before = Object.getOwnPropertyDescriptor(navigator, "credentials");
+      const route =
+        (method: "get" | "create") =>
+        (o?: unknown): Promise<Credential | null> => {
+          const call = starting;
+          starting = null;
+          const n = call?.native ? router?.native : null;
+          const p = n ? n[method].call(n.container, o) : page[method](o);
+          if (call) p.then(() => void (call.answered = true), () => {});
+          return p;
+        };
+      const shim = { get: route("get"), create: route("create"), store: (c: Credential) => page.store(c), preventSilentAccess: () => page.preventSilentAccess() };
+      Object.defineProperty(navigator, "credentials", { configurable: true, get: () => shim });
+      const r: Router = {
+        users: 0,
+        native: undefined,
+        frame: null,
+        undo: () => {
+          try {
+            if (before) Object.defineProperty(navigator, "credentials", before);
+            else delete (navigator as unknown as { credentials?: unknown }).credentials;
+          } finally {
+            r.frame?.remove();
+          }
+        },
+      };
+      router = r;
+    } catch {
+      return null;
+    }
   }
-  const mine = shared;
+  const mine = router;
   mine.users++;
   let done = false;
   return () => {
     if (done) return;
     done = true;
     if (--mine.users > 0) return;
-    if (shared === mine) shared = null;
+    if (router === mine) router = null;
     mine.undo();
   };
 }
 
-function installOnce(): (() => void) | null {
-  if (typeof window === "undefined" || typeof navigator === "undefined" || typeof CredentialsContainer === "undefined") return null;
-  let frame: HTMLIFrameElement | null = null;
+/**
+ * The browser's own passkey functions, found once per router: the real container (from Navigator.prototype's getter,
+ * past any proxy) with get and create from CredentialsContainer.prototype, or, when an extension patched those, from a
+ * fresh same-origin frame's. Null when no untouched function can be found. Bitwarden, for one, sets
+ * navigator.credentials.get and .create on the instance and throws "Something went wrong." when it has no answer; the
+ * prototype stays the browser's (debug agent, 1 Dec, proven in Chromium with a virtual authenticator).
+ */
+function browserCredentials(): Native | null {
+  const r = router;
+  if (!r) return null;
+  if (r.native !== undefined) return r.native;
+  r.native = null;
   try {
-    let real = Object.getOwnPropertyDescriptor(Navigator.prototype, "credentials")?.get?.call(navigator) as CredentialsContainer | undefined;
-    let get: unknown = CredentialsContainer.prototype.get;
-    let create: unknown = CredentialsContainer.prototype.create;
-    if (!real || !isNative(get) || !isNative(create)) {
-      frame = document.createElement("iframe");
-      frame.style.display = "none";
-      frame.setAttribute("aria-hidden", "true");
-      frame.tabIndex = -1;
-      document.body.appendChild(frame);
-      const w = frame.contentWindow as (Window & typeof globalThis) | null;
-      get = w?.CredentialsContainer?.prototype.get;
-      create = w?.CredentialsContainer?.prototype.create;
-      real = w ? (Object.getOwnPropertyDescriptor(w.Navigator.prototype, "credentials")?.get?.call(w.navigator) as CredentialsContainer | undefined) : undefined;
-      if (!real || !isNative(get) || !isNative(create)) {
-        frame.remove();
-        return null;
-      }
-    }
-    const container = real;
-    const g = get as (o?: CredentialRequestOptions) => Promise<Credential | null>;
-    const c = create as (o?: CredentialCreationOptions) => Promise<Credential | null>;
-    const shim = { get: (o?: CredentialRequestOptions) => g.call(container, o), create: (o?: CredentialCreationOptions) => c.call(container, o) };
-    const before = Object.getOwnPropertyDescriptor(navigator, "credentials");
-    Object.defineProperty(navigator, "credentials", { configurable: true, get: () => shim });
-    const used = frame;
-    return () => {
-      try {
-        if (before) Object.defineProperty(navigator, "credentials", before);
-        else delete (navigator as unknown as { credentials?: unknown }).credentials;
-      } finally {
-        used?.remove();
-      }
-    };
+    const real = Object.getOwnPropertyDescriptor(Navigator.prototype, "credentials")?.get?.call(navigator) as CredentialsContainer | undefined;
+    const get: unknown = CredentialsContainer.prototype.get;
+    const create: unknown = CredentialsContainer.prototype.create;
+    if (real && isNative(get) && isNative(create)) return (r.native = { container: real, get, create });
+    const frame = document.createElement("iframe");
+    frame.style.display = "none";
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    document.body.appendChild(frame);
+    r.frame = frame;
+    const w = frame.contentWindow as (Window & typeof globalThis) | null;
+    const fget: unknown = w?.CredentialsContainer?.prototype.get;
+    const fcreate: unknown = w?.CredentialsContainer?.prototype.create;
+    const freal = w ? (Object.getOwnPropertyDescriptor(w.Navigator.prototype, "credentials")?.get?.call(w.navigator) as CredentialsContainer | undefined) : undefined;
+    if (freal && isNative(fget) && isNative(fcreate)) return (r.native = { container: freal, get: fget, create: fcreate });
+    frame.remove();
+    r.frame = null;
+    return null;
   } catch {
-    frame?.remove();
+    r.frame?.remove();
+    r.frame = null;
     return null;
   }
 }
 
+/** Starts one request as `call`: the passkey call it makes on the way in is routed and watched as that request's. */
+function begin<A extends unknown[], R>(f: (...a: A) => Promise<R>, a: A, call: Call): Promise<R> {
+  starting = call;
+  try {
+    return f(...a);
+  } finally {
+    starting = null;
+  }
+}
+
 /**
- * The kit's two passkey calls. A failure that did not come from the browser (an extension answered instead) is tried
- * once more with the browser's own passkey functions, so the prompt appears; a password manager that answers, or the
- * browser's own refusal, is never bypassed. If that is not possible or also fails that way, PasskeyBlockedError.
+ * The kit's two passkey calls. A failure that did not come from the browser (an extension failed the request) is tried
+ * once more with the browser's own passkey functions, so the prompt appears; a password manager that answered (even if
+ * its answer then failed), or the browser's own refusal, is never bypassed. If that is not possible or also fails that
+ * way, PasskeyBlockedError.
  */
 export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
   const guard =
     <A extends unknown[], R>(f: (...a: A) => Promise<R>) =>
     async (...a: A): Promise<R> => {
+      const close = openRouter();
       try {
-        return await f(...a);
-      } catch (e) {
-        if (!notFromBrowser(e)) throw e;
-        const said = e instanceof Error ? e.message : String(e);
-        // Only an extension's plain Error is retried (Bitwarden's "Something went wrong."); one that names itself
-        // otherwise keeps the message, as before.
-        const restore = e instanceof Error && e.name === "Error" ? installBrowserCredentials() : null;
-        if (!restore) throw new PasskeyBlockedError(said, { cause: e });
+        const first: Call = { native: false, answered: false };
         try {
-          return await f(...a);
-        } catch (again) {
-          if (notFromBrowser(again)) throw new PasskeyBlockedError(again instanceof Error ? again.message : String(again), { cause: again });
-          throw again;
-        } finally {
-          restore();
+          return await begin(f, a, first);
+        } catch (e) {
+          if (!notFromBrowser(e)) throw e;
+          const said = typeof e === "object" && e !== null && typeof (e as Error).message === "string" ? (e as Error).message : String(e);
+          // Only an extension's plain Error that failed the request itself is retried (Bitwarden's "Something went
+          // wrong."): one that answered and then broke, or names itself otherwise, keeps the message, as before.
+          const retry = close !== null && !first.answered && nameOf(e) === "Error" && browserCredentials() !== null;
+          if (!retry) throw new PasskeyBlockedError(said, { cause: e });
+          try {
+            return await begin(f, a, { native: true, answered: false });
+          } catch (again) {
+            if (notFromBrowser(again)) throw new PasskeyBlockedError(String(messageOfErr(again) ?? again), { cause: again });
+            throw again;
+          }
         }
+      } finally {
+        close?.();
       }
     };
   return { ...fns, startRegistration: guard(fns.startRegistration), startAuthentication: guard(fns.startAuthentication) };
