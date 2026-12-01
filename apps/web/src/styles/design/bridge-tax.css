@@ -57,7 +57,8 @@
 .tx .mo-stack > .ms-card:nth-child(3) { z-index: 3; } .tx .mo-stack > .ms-card:nth-child(4) { z-index: 4; }
 .tx .ms-head { min-height: 64px; }
 .tx .ms-head .lt { font-size: 1rem; font-weight: 600; }
-.tx .ms-body > div { opacity: 1; padding-bottom: 14px; }
+/* Closed, a card shows its head only (Joshua, 1 Dec): no body text shows under it. Open, the body is fully there. */
+.tx .ms-card[data-open="true"] .ms-body > div { opacity: 1; }
 .tx .ms-card[data-open="true"] .ms-body > div { padding-bottom: 14px; }
 .tx .ms-body .lt p { white-space: normal; opacity: 1; }
 .tx .ms-body .tx-h { font-size: 0.9375rem; font-weight: 500; }
@@ -99,3 +100,17 @@
 .mo-rcpt .lt b .tx-n { font-size: inherit; color: inherit; }
 /* Each result card's heading is its open and close button (Joshua, 1 Dec): the h2 keeps the page outline, the button does the work. */
 .tx .tx-card-h { margin: 0; font: inherit; }
+
+/* The design's card heads (design/site/tax.html stack()): a summary line and the figure, ".00" raised. */
+.tx .ms-head .lt b { font-size: 1rem; font-weight: 600; }
+.tx .ms-head .lt .ms-sub { font-size: var(--text-small); font-weight: 400; opacity: 0.72; }
+.tx .ms-big { white-space: nowrap; }
+.tx .ms-big .dec { font-size: 0.6em; vertical-align: 0.5em; margin-left: 1px; }
+.tx .tx-src { padding: 5px 10px; border-radius: 10px; background: rgb(255 255 255 / 0.14); font-size: var(--text-micro); font-weight: 600; }
+.tx .ms-body .tx-limits { margin: 6px 8px 0; font-weight: 600; }
+.tx .ms-body .mo-li .mo-end { flex: none; }
+.tx .ms-body a.mo-li { color: inherit; text-decoration: none; }
+/* A row's name and detail wrap in full on a phone; only its figure keeps one line. */
+.tx .ms-body .mo-li .lt { flex: 1; min-width: 0; }
+.tx .ms-body .mo-li .lt :is(b, span) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; display: block; -webkit-line-clamp: unset; }
+.tx .ms-body .mo-li .mo-end b { white-space: nowrap; }

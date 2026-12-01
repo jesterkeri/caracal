@@ -36,10 +36,11 @@ export function pct(rate: string): string {
 const naira = (s: string) => `N${group(s)}`;
 const time = (iso: string) => iso.replace("T", " ").replace("Z", " UTC");
 
-/** A card of the design's stack (.ms-card): a shape, its title, and its content. Each opens open and closes from its
- *  heading, as Money's cards do (Joshua, 1 Dec: "these dropdowns do not close"). A closed card's body leaves the tab order. */
-function Card({ tone, shape, icon, title, children }: { tone: string; shape: string; icon: string; title: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(true);
+/** A card of the design's stack (.ms-card), as design/site/tax.html draws it: a shape, its name, a summary line and its
+ *  figure in the head; the detail in the body. Each opens closed (Joshua, 1 Dec) and opens and closes from its head. A
+ *  closed card's body leaves the tab order. */
+function Card({ tone, shape, icon, title, sub, amt, children }: { tone: string; shape: string; icon: string; title: string; sub: string; amt?: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
   // One result is on the page at a time, so its titles name its cards (no useId: the page tests fake only useState).
   const id = `tc-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
@@ -49,7 +50,11 @@ function Card({ tone, shape, icon, title, children }: { tone: string; shape: str
           <span className={`ms-ic ${shape}`} aria-hidden="true">
             <Ic id={icon} />
           </span>
-          <span className="lt">{title}</span>
+          <span className="lt">
+            <b>{title}</b>
+            <span className="ms-sub">{sub}</span>
+          </span>
+          {amt !== undefined && <span className="ms-amt num">{amt}</span>}
         </button>
       </h2>
       <div className="ms-body" id={`${id}-b`} inert={!open}>
@@ -59,11 +64,22 @@ function Card({ tone, shape, icon, title, children }: { tone: string; shape: str
   );
 }
 
+/** A naira figure as the design's card amount: "N2,915,963" with ".00" raised, the N drawn as ₦ by CSS (.tx-n). */
+function Big({ s }: { s: string }) {
+  const [whole = "", dec] = group(s).split(".");
+  return (
+    <span className="ms-big tx-n">
+      {`N${whole}`}
+      {dec !== undefined && <span className="dec">.{dec}</span>}
+    </span>
+  );
+}
+
 /** What was read. Under a refusal (`estimated` false) it claims no coverage: no estimate was made (adversary t18). */
 function Coverage({ c, estimated }: { c: Context; estimated: boolean }) {
   if (!estimated) {
     return (
-      <Card tone="ms-bills" shape="shp-cookie" icon="i-cal" title="What this is based on">
+      <Card tone="ms-bills" shape="shp-cookie" icon="i-cal" title="What this is based on" sub={`Payments read through ledger ${c.coverage.toLedger}`}>
         <p className="tx-p">
           Payments into your split contract{" "}
           <a className="link addr" href={explorerLink("contract", c.splitContract)}>
@@ -79,7 +95,7 @@ function Coverage({ c, estimated }: { c: Context; estimated: boolean }) {
     );
   }
   return (
-    <Card tone="ms-bills" shape="shp-cookie" icon="i-cal" title="What this is based on">
+    <Card tone="ms-bills" shape="shp-cookie" icon="i-cal" title="What this is based on" sub={`Payments read through ledger ${c.coverage.toLedger}`}>
       <p className="tx-p">
         Payments into your split contract{" "}
         <a className="link addr" href={explorerLink("contract", c.splitContract)}>
@@ -228,113 +244,221 @@ function Worked({ e }: { e: Estimate }) {
   );
 }
 
+/** The design's Income card: each payment as a row with the naira it counts as, then any left out by the person's answer
+ *  and any income they added from outside Caracal. */
 function IncomeCard({ e, excluded }: { e: Estimate; excluded: PaymentRow[] }) {
+  const n = e.incomeLines.length;
+  const added = e.declaredIncomeLines.length;
+  const sub = n === 0 && added === 0 ? "Nothing counted yet" : `${n} payment${n === 1 ? "" : "s"}${added ? `, ${added} added` : ""}`;
   return (
-        <Card tone="ms-subs" shape="shp-clover" icon="i-chart" title="Income, payment by payment">
-          {/* Payments the person answered "not income" were found: never say none were (adversary t20). */}
-          {e.incomeLines.length === 0 &&
-            (excluded.length > 0 ? (
-              <p className="tx-p">None of your {e.taxYear} payments is counted as income: you answered that each one is not income (listed below).</p>
-            ) : (
-              <p className="tx-p">No income payments in {e.taxYear} were found in the history window.</p>
-            ))}
-          <ul className="list">
-            {e.incomeLines.map((l) => (
-              <li key={l.entryId}>
-                <div className="li mo-li tx-wrap">
-                  <div className="lt">
-                    <p className="num tx-h">
-                      {group(l.amount)} {l.asset} = <strong className="tx-n">{naira(l.ngnValue)}</strong>
-                    </p>
-                    <p className="tx-s">
-                      Rate: {group(l.ngnPerUnit)} naira per US dollar ({l.ratePair}), {l.rateProvider}, dated {l.rateDate}.{" "}
-                      <a className="link shrink-0" href={l.rateSourceUrl}>
-                        Rate source
-                      </a>
-                    </p>
-                    <p className="tx-s">
-                      <a className="link" href={explorerLink("tx", l.txHash)}>
-                        Transaction
-                      </a>
-                      . Rule {l.ruleId}. Valuation basis: {l.valuationBasis}. Notes: {l.assumptionIds.join(", ") || "none"}.
-                    </p>
-                  </div>
-                </div>
-              </li>
-            ))}
-            {excluded.length > 0 && (
-              <li>
-                <div className="li mo-li tx-wrap">
-                  <div className="lt">
-                    <p className="tx-h">Left out by your own answer (you said these are not income; Caracal did not check this on chain):</p>
-                    {excluded.map((p) => (
-                      <p key={p.id} className="num tx-s">
-                        {p.date}: {group(p.amount)} {p.asset} from <span className="addr">{p.from}</span>, invoice reference {p.invoiceRef || "none"}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              </li>
-            )}
-            {e.declaredIncomeLines.map((l, i) => (
-              <li key={i}>
-                <div className="li mo-li tx-wrap">
-                  <div className="lt">
-                    <p className="num tx-h">
-                      {l.label}: <strong>{naira(l.amountNgn)}</strong> ({l.source}, not checked on chain)
-                    </p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-  );
-}
-
-function NotesCard({ e }: { e: Estimate }) {
-  return (
-    <Card tone="ms-subs" shape="shp-flower" icon="i-info" title="Notes and assumptions">
-      <ul className="list">
-        {e.informational.map((n) => (
-          <li key={n.id}>
-            <div className="li mo-li tx-wrap">
-              <div className="lt">
-                <p className="tx-s">
-                  {n.message} <span className="muted font-mono text-xs">({n.id})</span>
-                </p>
-              </div>
-            </div>
-          </li>
+    <Card tone="ms-subs" shape="shp-clover" icon="i-chart" title="Income" sub={sub} amt={<Big s={e.grossIncomeNgn} />}>
+      {/* Payments the person answered "not income" were found: never say none were (adversary t20). */}
+      {n === 0 &&
+        (excluded.length > 0 ? (
+          <p className="tx-p">None of your {e.taxYear} payments is counted as income: you answered that each one is not income (listed below).</p>
+        ) : (
+          <p className="tx-p">No income payments in {e.taxYear} were found in the history window.</p>
         ))}
-      </ul>
+      {(n > 0 || excluded.length > 0 || added > 0) && (
+        <ul className="list">
+          {e.incomeLines.map((l) => (
+            <li key={l.entryId}>
+              <div className="li mo-li tx-wrap">
+                <span className="lic t-green" aria-hidden="true">
+                  <Ic id="i-arrive" />
+                </span>
+                <span className="lt">
+                  <b className="num">
+                    {group(l.amount)} {l.asset}
+                  </b>
+                  <span>
+                    {l.rateDate}, at {group(l.ngnPerUnit)} naira per US dollar ({l.ratePair}, {l.rateProvider}).{" "}
+                    <a className="link" href={explorerLink("tx", l.txHash)}>
+                      Transaction
+                    </a>
+                    ,{" "}
+                    <a className="link" href={l.rateSourceUrl}>
+                      rate source
+                    </a>
+                    . Rule {l.ruleId}. Valuation basis: {l.valuationBasis}. Notes: {l.assumptionIds.join(", ") || "none"}.
+                  </span>
+                </span>
+                <span className="mo-end">
+                  <b className="num tx-n">{naira(l.ngnValue)}</b>
+                </span>
+              </div>
+            </li>
+          ))}
+          {e.declaredIncomeLines.map((l, i) => (
+            <li key={`d${i}`}>
+              <div className="li mo-li tx-wrap">
+                <span className="lic t-brown" aria-hidden="true">
+                  <Ic id="i-pen" />
+                </span>
+                <span className="lt">
+                  <b>{l.label}</b>
+                  <span>{/declared by you/i.test(l.label) ? "Not checked on chain" : `${l.source}, not checked on chain`}</span>
+                </span>
+                <span className="mo-end">
+                  <b className="num tx-n">{naira(l.amountNgn)}</b>
+                </span>
+              </div>
+            </li>
+          ))}
+          {excluded.length > 0 && (
+            <li>
+              <div className="li mo-li tx-wrap">
+                <span className="lic t-mute" aria-hidden="true">
+                  <Ic id="i-alert" />
+                </span>
+                <span className="lt">
+                  <b>Left out by your own answer</b>
+                  <span>You said these are not income; Caracal did not check this on chain.</span>
+                  {excluded.map((p) => (
+                    <span key={p.id} className="num">
+                      {p.date}: {group(p.amount)} {p.asset} from <span className="addr">{p.from}</span>, invoice reference {p.invoiceRef || "none"}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            </li>
+          )}
+        </ul>
+      )}
+      {n > 0 && <p className="mo-note">Each payment is valued at the official US dollar rate on the day it arrived, as shown on its row.</p>}
     </Card>
   );
 }
 
-function SourcesCard({ e }: { e: Estimate }) {
+/** The design's Your details card: the reliefs the engine applied from the person's answers, with their total. */
+function DetailsCard({ e }: { e: Estimate }) {
+  const k = (s: string) => scaled(s, 2);
+  const total = e.reliefs.reduce<bigint | null>((a, r) => (a === null || k(r.amountNgn) === null ? null : a + k(r.amountNgn)!), BigInt(0));
   return (
-    <Card tone="ms-outs" shape="shp-sunny" icon="i-book" title="Sources">
+    <Card
+      tone="ms-bills"
+      shape="shp-cookie"
+      icon="i-pen"
+      title="Your details"
+      sub={e.declaredIncomeLines.length > 0 ? "Rent and other income" : "Rent"}
+      amt={
+        total !== null && total > BigInt(0) ? (
+          <>
+            <Big s={nairaOf(total)} />
+            <small>relief</small>
+          </>
+        ) : undefined
+      }
+    >
+      <ul className="list">
+        {e.reliefs.map((r) => (
+          <li key={r.ruleId}>
+            <div className="li mo-li tx-wrap">
+              <span className="lic t-brown" aria-hidden="true">
+                <Ic id="i-home" />
+              </span>
+              <span className="lt">
+                <b>{r.label}</b>
+                <span>Rule {r.ruleId}</span>
+              </span>
+              <span className="mo-end">
+                <b className="num tx-n">{naira(r.amountNgn)}</b>
+              </span>
+            </div>
+          </li>
+        ))}
+        {e.reliefs.length === 0 && (
+          <li>
+            <div className="li mo-li tx-wrap">
+              <span className="lt">
+                <b>No reliefs applied</b>
+                <span>No rent was given for {e.taxYear}.</span>
+              </span>
+            </div>
+          </li>
+        )}
+      </ul>
+      <p className="mo-note">These come from your answers above. Change them with Change your answers.</p>
+    </Card>
+  );
+}
+
+/** A plain name for each rule the estimate rests on, as the design names them; any other rule shows its id. */
+const RULE_NAMES: Record<string, string> = {
+  "NG-2026-PIT": "Tax bands",
+  "NG-2026-RELIEF-RENT": "Rent relief",
+  "NG-2026-VA-INCOME": "Fees paid in crypto are income",
+  "NG-2026-VA-VALUATION": "Each payment valued at that day's official rate",
+  "NG-2026-STAMP-CONVERSION": "Stamp duty on converting",
+};
+
+/** A note "Topic: what it means" as its topic and the rest; a note without a topic is shown whole. */
+function splitNote(m: string): [string, string] {
+  const i = m.indexOf(": ");
+  return i > 0 && i < 90 ? [m.slice(0, i), m.slice(i + 2)] : ["", m];
+}
+
+/** The design's Sources and limits card: each rule with where it comes from (a link), then the engine's notes and limits
+ *  (some say what is left out, some what is included unchecked, so they are not all called "not counted"). */
+function SourcesCard({ e }: { e: Estimate }) {
+  const secondary = e.sources.some((s) => s.confidence === "secondary");
+  return (
+    <Card
+      tone="ms-outs"
+      shape="shp-sunny"
+      icon="i-book"
+      title="Sources and limits"
+      sub={`${e.sources.length} rule${e.sources.length === 1 ? "" : "s"}, ${e.informational.length} note${e.informational.length === 1 ? "" : "s"}`}
+      amt={secondary ? <span className="tx-src">Summaries</span> : undefined}
+    >
       <ul className="list">
         {e.sources.map((s) => (
           <li key={s.ruleId}>
-            <div className="li mo-li tx-wrap">
-              <div className="lt">
-                <p className="tx-s">
-                  {s.ruleId}: {s.citation}.{" "}
-                  <a className="link break-all" href={s.url}>
-                    {s.url}
-                  </a>{" "}
-                  (confidence: {s.confidence})
-                </p>
-              </div>
-            </div>
+            <a className="li mo-li sl tx-wrap" href={s.url} target="_blank" rel="noopener noreferrer">
+              <span className="lic t-ink" aria-hidden="true">
+                <Ic id="i-book" />
+              </span>
+              <span className="lt">
+                <b>{RULE_NAMES[s.ruleId] ?? s.ruleId}</b>
+                <span>
+                  {s.citation} ({s.ruleId}, confidence: {s.confidence})
+                </span>
+              </span>
+              <span className="mo-chev" aria-hidden="true">
+                <Ic id="i-out" />
+              </span>
+            </a>
           </li>
         ))}
       </ul>
       <p className="mo-note">
         Most of these figures come from secondary sources (summaries by accounting and law firms), not the gazetted law. Check them before relying on them.
       </p>
+      {e.informational.length > 0 && (
+        <>
+          <h3 className="tx-h tx-limits">Notes and limits</h3>
+          <ul className="list">
+            {e.informational.map((n) => {
+              const [topic, rest] = splitNote(n.message);
+              return (
+                <li key={n.id}>
+                  <div className="li mo-li tx-wrap">
+                    <span className="lic t-mute" aria-hidden="true">
+                      <Ic id="i-alert" />
+                    </span>
+                    <span className="lt">
+                      {topic && <b>{topic}</b>}
+                      <span>
+                        {rest} <span className="font-mono">({n.id})</span>
+                      </span>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </Card>
   );
 }
@@ -352,8 +476,8 @@ export function ResultView({ outcome }: { outcome: TaxOutcome }) {
           <div className="mo-col">
             <div className="mo-stack">
               <IncomeCard e={outcome.estimate} excluded={outcome.context.excludedByAnswer} />
+              <DetailsCard e={outcome.estimate} />
               <Coverage c={outcome.context} estimated />
-              <NotesCard e={outcome.estimate} />
               <SourcesCard e={outcome.estimate} />
             </div>
           </div>

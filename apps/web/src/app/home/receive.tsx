@@ -15,6 +15,9 @@ import { Sheet } from "@/components/ui";
 
 export const RECEIVE_HASH = "#receive";
 
+/** Moved on each time the sheet closes: a copy reports its result only in the opening it was made in (adversary zb2). */
+const openings = { n: 0 };
+
 /** `wallet`: the signed-in person's wallet, "checking" while Home is still finding it, null when there is none. */
 export function ReceiveMoney({
   wallet,
@@ -35,6 +38,7 @@ export function ReceiveMoney({
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const close = () => {
+    openings.n += 1;
     setOpen(false);
     setSaid(null);
     if (window.location.hash === RECEIVE_HASH)
@@ -47,12 +51,13 @@ export function ReceiveMoney({
   const address = wallet !== null && wallet !== "checking" ? wallet : null;
   const copy = () => {
     if (!address) return;
-    const failed = () =>
-      setSaid("Could not copy. Select the address above instead.");
+    const mine = openings.n;
+    const say = (t: string) => mine === openings.n && setSaid(t);
+    const failed = () => say("Could not copy. Select the address above instead.");
     try {
       const p = navigator.clipboard?.writeText(address);
       if (!p) return failed();
-      p.then(() => setSaid("Address copied."), failed);
+      p.then(() => say("Address copied."), failed);
     } catch {
       failed();
     }
