@@ -307,7 +307,8 @@ export default function HomePage() {
             </span>
             <span className="pc-mini num">{mini(units)}</span>
           </button>
-          <div className="pc-more" id={`pot-${id}`}>
+          {/* A closed pot's body is clipped to nothing at every width, so it leaves the tab order and the accessibility tree (adversary p27, as Money's cards in Codex design R1) */}
+          <div className="pc-more" id={`pot-${id}`} inert={!on}>
             <div>
               <span className="pc-amt num">
                 <span className="big">{bigAmt(units)}</span>

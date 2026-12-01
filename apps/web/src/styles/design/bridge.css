@@ -113,3 +113,8 @@ main.page .link.link-current { color: currentColor; }
   .pay-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .pay-main span { display: block; }
 }
+
+/* Below 1024 px the tab bar and the + button float over the page's bottom edge, so a control that Tab scrolls into view could
+   stop underneath them, out of sight (adversary p27, measured in Chromium at 390 px: Sign out 18%, See Safe to spend 9%, the
+   last Money rows 0% visible). The page keeps that band clear when it scrolls a focused control into view. */
+@media (max-width: 1023px) { html { scroll-padding-bottom: 128px; } }
