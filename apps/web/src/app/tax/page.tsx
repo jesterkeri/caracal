@@ -17,7 +17,7 @@ import { scaled } from "@/lib/money/math";
 import { forgetTaxSeen, writeTaxSeen } from "@/lib/money/plans";
 import { lagosToday } from "@/lib/money/derive";
 import { TAX_YEAR } from "@/lib/tax/year";
-import { readTaxAnswers, writeTaxAnswers, type TaxAnswers } from "@/lib/tax/answers";
+import { peekTaxAnswers, readTaxAnswers, writeTaxAnswers, type TaxAnswers } from "@/lib/tax/answers";
 import { AnswersFold } from "./answers-fold";
 
 type Who = { kind: "checking" } | { kind: "error"; message: string } | { kind: "no-wallet" } | { kind: "ready"; wallet: string };
@@ -41,6 +41,10 @@ function sameAnswers(kept: TaxAnswers, a: TaxAnswers): boolean {
 
 /** Another tab kept different answers while this estimate was worked out (adversary zk1). */
 const CHANGED_ELSEWHERE = "Your tax answers were changed in another tab while this estimate was worked out, so it is not shown. Reload the page to estimate from the newer answers.";
+
+/** The answers kept for this wallet could not be read back when the estimate arrived (Codex release R5 #1). */
+const UNREADABLE =
+  "This browser would not read back your saved tax answers, so this estimate is not shown: it could not be checked against what Caracal shows you next time. Reload the page and try again.";
 
 /** Storage would neither update nor remove the answers kept for this wallet (Codex release R3 #1). */
 const NOT_KEPT =
@@ -108,10 +112,12 @@ export default function TaxPage() {
   }, []);
 
   /** A changed answer makes any result (or one still being worked out) stale: it is cleared, not left beside the new answers. */
-  /** A payment counted differently changes the tax at once: the estimate kept for Money stops counting (Codex release R4 #2). */
-  function reclassified() {
+  /** A payment counted differently changes the tax at once: the estimate kept for Money stops counting first (Codex release
+   *  R4 #2). If it cannot be removed, the new answer is not applied, so Tax and Money still agree (Codex release R5 #2). */
+  function reclassify(id: string, value: "income" | "not_income") {
     edited();
-    if (who.kind === "ready" && !forgetMoneyEstimate(who.wallet)) setRun({ kind: "failed", message: MONEY_KEPT });
+    if (who.kind === "ready" && !forgetMoneyEstimate(who.wallet)) return setRun({ kind: "failed", message: MONEY_KEPT });
+    setAnswers((a) => ({ ...a, [id]: value }));
   }
 
   function edited() {
@@ -182,7 +188,8 @@ export default function TaxPage() {
       // It keeps the newest ledger it read (coverage.to) as the last instant it counted payments through (adversary d18).
       // Shown only while this browser still holds these answers (or none a visit would restore): another tab may have kept
       // newer ones meanwhile, and the next visit would estimate from those (adversary zk1).
-      const held = readTaxAnswers(browserStore, wallet, TAX_YEAR);
+      const held = peekTaxAnswers(browserStore, wallet, TAX_YEAR);
+      if (held === "unreadable") return setRun({ kind: "failed", message: UNREADABLE });
       if (held !== null && !sameAnswers(held, a)) {
         return setRun({ kind: "failed", message: CHANGED_ELSEWHERE });
       }
@@ -305,11 +312,11 @@ export default function TaxPage() {
                     </p>
                     <div className="tx-choices tx-two">
                       <label className="choice">
-                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "income" })), reclassified())} />
+                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "income"} onChange={() => reclassify(p.id, "income")} />
                         Income
                       </label>
                       <label className="choice">
-                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "not_income"} onChange={() => (setAnswers((a) => ({ ...a, [p.id]: "not_income" })), reclassified())} />
+                        <input type="radio" name={`pay-${p.id}`} checked={answers[p.id] === "not_income"} onChange={() => reclassify(p.id, "not_income")} />
                         Not income
                       </label>
                     </div>

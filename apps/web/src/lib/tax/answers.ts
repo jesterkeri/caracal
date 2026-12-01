@@ -9,9 +9,9 @@ export type TaxAnswers = { scope: "all" | "elsewhere"; elsewhere: string; rent: 
 const key = (wallet: string) => `caracal.taxAnswers.${wallet}`;
 const MAX = 40;
 
-export function readTaxAnswers(store: Pick<Store, "getItem">, wallet: string, taxYear: number): TaxAnswers | null {
+function parseTaxAnswers(raw: string | null, taxYear: number): TaxAnswers | null {
   try {
-    const v = JSON.parse(store.getItem(key(wallet)) ?? "null") as Record<string, unknown> | null;
+    const v = JSON.parse(raw ?? "null") as Record<string, unknown> | null;
     if (!v || v.taxYear !== taxYear || (v.scope !== "all" && v.scope !== "elsewhere")) return null;
     // Any answer that is not text or too long makes the whole record unusable: a blanked one would estimate a different
     // amount than the person gave (adversary w1).
@@ -21,6 +21,23 @@ export function readTaxAnswers(store: Pick<Store, "getItem">, wallet: string, ta
   } catch {
     return null;
   }
+}
+
+/** One read decides: the kept answers, null when there are none, or "unreadable" when the store refused the read
+ *  (Codex release R5 #1). */
+export function peekTaxAnswers(store: Pick<Store, "getItem">, wallet: string, taxYear: number): TaxAnswers | null | "unreadable" {
+  let raw: string | null;
+  try {
+    raw = store.getItem(key(wallet));
+  } catch {
+    return "unreadable";
+  }
+  return parseTaxAnswers(raw, taxYear);
+}
+
+export function readTaxAnswers(store: Pick<Store, "getItem">, wallet: string, taxYear: number): TaxAnswers | null {
+  const kept = peekTaxAnswers(store, wallet, taxYear);
+  return kept === "unreadable" ? null : kept;
 }
 
 /** True when this browser now holds exactly these answers, or none for this wallet. False when older answers are still
@@ -37,14 +54,11 @@ export function writeTaxAnswers(store: Store, wallet: string, taxYear: number, a
     } catch {
       // Checked below.
     }
-    // A record that cannot be read counts as gone only when its removal went through: a store that refused the write,
-    // the removal and the read may show the older record again once it reads (Codex release R4 #1; adversary zi1).
-    try {
-      store.getItem(key(wallet));
-    } catch {
-      return removed;
-    }
-    return readTaxAnswers(store, wallet, taxYear) === null;
+    // One read decides (Codex release R5 #1): a record that cannot be read counts as gone only when its removal went
+    // through, since a store that refused the write, the removal and the read may show the older record again once it
+    // reads (Codex release R4 #1; adversary zi1).
+    const kept = peekTaxAnswers(store, wallet, taxYear);
+    return kept === "unreadable" ? removed : kept === null;
   };
   // An answer too long to keep whole is not kept at all: a cut one would estimate a different amount next time (adversary t26).
   // Only what is stored is measured: with scope "all" the elsewhere text is not kept, so leftover text there is no reason (adversary zj1).
