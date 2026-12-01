@@ -319,7 +319,7 @@ export function SavingsTab(x: SavingsProps) {
  * Your split, moved here from Profile: Tax up to 30%, Goal up to 50%, Spend the rest. Saving it is the split page's
  * passkey write (lib/split/actions changeSplit, guarded by write-guard.ts), opened with the new numbers filled in.
  */
-function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
+export function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
   // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
   const saved = { tax: taxBps, goal: goalBps };
   // Opened from the split page's Change your split (/money#split): the slider is shown open and scrolled to.
