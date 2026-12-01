@@ -211,6 +211,31 @@ function readOpeningsBy(): Record<string, number> | "damaged" | null {
   }
 }
 
+/**
+ * The highest last ledger any opening from this browser was ever recorded with. It only grows (forgetting an opening
+ * leaves it), and it is written before an opening's own entry, so every recorded opening's last ledger is at or below it.
+ * A damaged ledgers record is then held at least to it, so an RPC that reads behind the network cannot end that hold
+ * while an earlier opening can still land (Codex release R1 #1). Missing: no opening of this build was recorded (each
+ * writes it first). "damaged" or null (unreadable): it cannot be told.
+ */
+const OPENING_HIGH_KEY = "caracal.invoiceOpeningHigh";
+
+function readOpeningHigh(): number | "damaged" | null {
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(OPENING_HIGH_KEY);
+  } catch {
+    return null;
+  }
+  if (raw === null) return 0;
+  try {
+    const v: unknown = JSON.parse(raw);
+    return isLedger(v) ? v : "damaged";
+  } catch {
+    return "damaged";
+  }
+}
+
 type SendHold = { ok: true } | { ok: false; why: "lost" | "pending" | "busy" | "storage" | "unreadable" };
 
 /**
@@ -229,13 +254,16 @@ async function holdForSend(ref: string, opensBy: number, tip: number, locks: Loc
         const o = readOpenings();
         const by = readOpeningsBy();
         if (o.kind !== "ok" || by === null) return void (out = { ok: false, why: "unreadable" });
+        const high = readOpeningHigh();
+        if (high === null || high === "damaged") return void (out = { ok: false, why: "unreadable" });
         if (by === "damaged") {
           // What it held cannot be told. Kept as it was, it would hold Create for ever (adversary i43); a hold by the
           // device clock would end early when the clock jumps (Codex invoices R12 #1). So it is replaced by one hold
           // by ledger, from the network's ledger read for this send: no opening recorded in it can land after
           // DAMAGED_HOLD_LEDGERS past that, as each could land for OPENING_LEDGERS past a ledger read about then.
           // Only that one write is made, and it is read back; nothing is sent this time either way.
-          const held = { [DAMAGED_OPENINGS]: tip + DAMAGED_HOLD_LEDGERS };
+          // Never shorter than the highest last ledger ever recorded here, whatever ledger this read reports.
+          const held = { [DAMAGED_OPENINGS]: Math.max(tip + DAMAGED_HOLD_LEDGERS, high) };
           try {
             window.localStorage.setItem(OPENING_BY_KEY, JSON.stringify(held));
           } catch {
@@ -250,6 +278,10 @@ async function holdForSend(ref: string, opensBy: number, tip: number, locks: Loc
         if (Object.entries(by).some(([other, b]) => other !== ref && b >= tip)) return void (out = { ok: false, why: "pending" });
         const kept = { ...Object.fromEntries(Object.entries(by).filter(([, b]) => b >= tip)), [ref]: opensBy };
         try {
+          if (opensBy > high) {
+            window.localStorage.setItem(OPENING_HIGH_KEY, JSON.stringify(opensBy));
+            if (readOpeningHigh() !== opensBy) return void (out = { ok: false, why: "storage" });
+          }
           window.localStorage.setItem(OPENING_BY_KEY, JSON.stringify(kept));
         } catch {
           return void (out = { ok: false, why: "storage" });

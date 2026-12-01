@@ -15,6 +15,9 @@ import type { Classification, PaymentRow, TaxOutcome } from "@/lib/tax/pipeline"
 import { ResultView, group } from "./result-view";
 import { scaled } from "@/lib/money/math";
 import { clearTaxSeen, writeTaxSeen } from "@/lib/money/plans";
+import { lagosToday } from "@/lib/money/derive";
+import { readTaxAnswers, writeTaxAnswers, type TaxAnswers } from "@/lib/tax/answers";
+import { AnswersFold } from "./answers-fold";
 
 type Who = { kind: "checking" } | { kind: "error"; message: string } | { kind: "no-wallet" } | { kind: "ready"; wallet: string };
 type Run = { kind: "idle" } | { kind: "running" } | { kind: "failed"; message: string } | { kind: "done"; outcome: TaxOutcome };
@@ -62,7 +65,16 @@ export default function TaxPage() {
         window.location.reload();
       });
       const wallet = rememberedWallet(browserStore, now.id);
+      // This year's answers, if this browser kept them for this wallet, are filled in again and the estimate runs from them
+      // at once, so the page does not ask again on every visit (Joshua, 1 Dec). Changing an answer clears the result as before.
+      const kept = wallet ? readTaxAnswers(browserStore, wallet, Number(lagosToday().slice(0, 4))) : null;
+      if (kept) {
+        setScope(kept.scope);
+        setElsewhere(kept.elsewhere);
+        setRent(kept.rent);
+      }
       setWho(wallet ? { kind: "ready", wallet } : { kind: "no-wallet" });
+      if (wallet && kept) void estimate({ wallet, a: kept });
     })().catch((e: unknown) => {
       console.error("could not check the sign-in:", e instanceof Error ? e.message : String(e));
       if (!gone) setWho({ kind: "error", message: "Caracal could not verify your sign-in. Check your connection and reload the page." });
@@ -81,8 +93,13 @@ export default function TaxPage() {
     setRun({ kind: "idle" });
   }
 
-  async function estimate() {
-    if (who.kind !== "ready" || scope === null) return;
+  /** Runs the estimate from the answers on screen, or, on opening, from the answers this browser kept (`given`): the state
+   *  set from them is not readable until the next render. */
+  async function estimate(given?: { wallet: string; a: TaxAnswers }) {
+    const wallet = given?.wallet ?? (who.kind === "ready" ? who.wallet : null);
+    const a = given?.a ?? (scope === null ? null : { scope, elsewhere, rent });
+    if (wallet === null || a === null) return;
+    writeTaxAnswers(browserStore, wallet, Number(lagosToday().slice(0, 4)), a);
     const mine = ++asked;
     const current = () => mine === asked;
     setRun({ kind: "running" });
@@ -100,9 +117,9 @@ export default function TaxPage() {
         signal: stop.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          wallet: who.wallet,
-          annualRentNgn: rent,
-          otherIncome: scope === "all" ? { kind: "all-in-caracal" } : { kind: "elsewhere", amountNgn: elsewhere },
+          wallet,
+          annualRentNgn: a.rent,
+          otherIncome: a.scope === "all" ? { kind: "all-in-caracal" } : { kind: "elsewhere", amountNgn: a.elsewhere },
           // Only answers for payments on the list on screen are sent.
           classifications: Object.fromEntries(Object.entries(answers).filter(([id]) => listed?.some((p) => p.id === id))),
         }),
@@ -126,8 +143,8 @@ export default function TaxPage() {
       // It keeps the newest ledger it read (coverage.to) as the last instant it counted payments through (adversary d18).
       if (body.status === "ok") {
         const totalKobo = scaled(body.estimate.totalTaxNgn, 2);
-        if (totalKobo === null || !writeTaxSeen(browserStore, who.wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to, taxYear: body.context.taxYear })) clearTaxSeen(browserStore, who.wallet);
-      } else if (body.status === "refused") clearTaxSeen(browserStore, who.wallet);
+        if (totalKobo === null || !writeTaxSeen(browserStore, wallet, { totalKobo, asOf: body.context.asOf, through: body.context.coverage.to, taxYear: body.context.taxYear })) clearTaxSeen(browserStore, wallet);
+      } else if (body.status === "refused") clearTaxSeen(browserStore, wallet);
       setRun({ kind: "done", outcome: body });
     } catch {
       if (current()) setRun({ kind: "failed", message: tooSlow ? TOO_SLOW : FAILED });
@@ -182,6 +199,7 @@ export default function TaxPage() {
             )}
 
             {who.kind === "ready" && (
+              <AnswersFold folded={okShown || run.kind === "running"} running={run.kind === "running"} scope={scope} elsewhere={elsewhere} rent={rent}>
               <div className="mo-sec tx-form">
                 <fieldset className="tx-q">
                   <legend className="mo-sec-h">
@@ -210,11 +228,12 @@ export default function TaxPage() {
                     <input className="input" inputMode="decimal" value={rent} onChange={(e) => (setRent(e.target.value), edited())} placeholder="600000" />
                   </label>
                 </div>
-                <button className="btn btn-green tx-go" disabled={scope === null || run.kind === "running"} onClick={estimate}>
+                <button className="btn btn-green tx-go" disabled={scope === null || run.kind === "running"} onClick={() => void estimate()}>
                   {run.kind === "running" ? "Working it out..." : "Estimate my 2026 tax"}
                 </button>
                 {scope === null && <p className="mo-note">Answer the income question first: Caracal cannot see income that arrives elsewhere unless you say so.</p>}
               </div>
+              </AnswersFold>
             )}
           </div>
 

@@ -3,6 +3,7 @@
 // Shows what /tax/estimate answered. Every naira figure here is the engine's,
 // shown with its rule and source; a refusal shows its reasons and no numbers.
 
+import { useState } from "react";
 import { Ic } from "@/components/design/parts";
 import { CalcPaws, ProfileCat } from "@/components/design/profile-parts";
 import { explorerLink } from "@/lib/stellar/config";
@@ -35,17 +36,23 @@ export function pct(rate: string): string {
 const naira = (s: string) => `N${group(s)}`;
 const time = (iso: string) => iso.replace("T", " ").replace("Z", " UTC");
 
-/** A card of the design's stack (.ms-card): a shape, its title, and the content open beneath (the page reads it all at once). */
+/** A card of the design's stack (.ms-card): a shape, its title, and its content. Each opens open and closes from its
+ *  heading, as Money's cards do (Joshua, 1 Dec: "these dropdowns do not close"). A closed card's body leaves the tab order. */
 function Card({ tone, shape, icon, title, children }: { tone: string; shape: string; icon: string; title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  // One result is on the page at a time, so its titles name its cards (no useId: the page tests fake only useState).
+  const id = `tc-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <section className={`ms-card ${tone}`} data-open="true">
-      <div className="ms-head">
-        <span className={`ms-ic ${shape}`} aria-hidden="true">
-          <Ic id={icon} />
-        </span>
-        <h2 className="lt">{title}</h2>
-      </div>
-      <div className="ms-body">
+    <section className={`ms-card ${tone}`} data-open={open} aria-labelledby={`${id}-h`}>
+      <h2 className="tx-card-h">
+        <button className="ms-head sl" type="button" id={`${id}-h`} aria-expanded={open} aria-controls={`${id}-b`} onClick={() => setOpen((o) => !o)}>
+          <span className={`ms-ic ${shape}`} aria-hidden="true">
+            <Ic id={icon} />
+          </span>
+          <span className="lt">{title}</span>
+        </button>
+      </h2>
+      <div className="ms-body" id={`${id}-b`} inert={!open}>
         <div className="tx-card-in">{children}</div>
       </div>
     </section>

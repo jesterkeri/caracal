@@ -97,3 +97,5 @@
 .tx .tx-big .dec { font-size: 0.42em; vertical-align: 0.95em; letter-spacing: 0; }
 /* an amount inside a receipt label takes the label's size, not the receipt's small detail size meant for .lt span */
 .mo-rcpt .lt b .tx-n { font-size: inherit; color: inherit; }
+/* Each result card's heading is its open and close button (Joshua, 1 Dec): the h2 keeps the page outline, the button does the work. */
+.tx .tx-card-h { margin: 0; font: inherit; }

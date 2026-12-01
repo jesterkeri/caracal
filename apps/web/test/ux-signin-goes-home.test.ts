@@ -24,7 +24,7 @@ async function open(auth: unknown, stored: Record<string, string>) {
     return { ...actual, default: actual, useState: (init: unknown) => [init, () => {}], useEffect: (fn: () => unknown) => void effects.push(fn) };
   });
   vi.doMock("@/lib/supabase/client", () => ({ supabaseBrowser: () => ({ auth }) }));
-  vi.doMock("@/lib/stellar/kit", () => ({ HTTPS_RPC_REQUIRED: "x", getKit: () => Promise.resolve({ disconnect: async () => {} }) }));
+  vi.doMock("@/lib/stellar/kit", () => ({ HTTPS_RPC_REQUIRED: "x", getKit: () => Promise.resolve({ disconnect: async () => {}, connectWallet: async () => ({ contractId: "CSAVED" }) }) }));
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
   const replace = vi.fn();

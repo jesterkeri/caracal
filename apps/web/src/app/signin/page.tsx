@@ -25,6 +25,21 @@ function hasWalletHere(userId: string): boolean {
     return false;
   }
 }
+/** True when the passkey kit in this browser still holds a saved wallet: after Disconnect on /wallet the owner key stays,
+ *  but the kit's saved wallet is gone and Home would only say "Connect your wallet" (adversary u4). The kit's silent
+ *  restore is the check Home itself uses (restoreWallet); a kit that cannot load or answer in 10 s counts as none. */
+async function kitHoldsWallet(): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), 10_000)));
+    const found = await Promise.race([getKit().then((k) => k.connectWallet()), late]);
+    return found !== null && found !== undefined;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 /** Supabase's error from the address fragment, kept briefly for an effect run again at once (see the effect). */
 let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null = null;
 /**
@@ -101,14 +116,16 @@ export default function SignIn() {
     // Only a session Supabase confirmed is shown as signed in. One that is
     // stored here but could not be confirmed keeps its Sign out control.
     readSignInState(auth)
-      .then((now) => {
+      .then(async (now) => {
         if (gone) return;
         // Someone signed in whose wallet is saved in this browser for this account has nothing to do here: Home is next.
-        // Read only (nothing is disconnected or forgotten); Home restores the wallet itself.
-        if (now.kind === "verified" && hasWalletHere(now.id)) {
+        // Nothing is disconnected or forgotten; the kit's saved wallet must still be there (adversary u4).
+        if (now.kind === "verified" && hasWalletHere(now.id) && (await kitHoldsWallet())) {
+          if (gone) return;
           window.location.replace("/home");
           return;
         }
+        if (gone) return;
         // An error already shown (a sign-out that failed meanwhile) is kept. A failed sign-in from the address is told
         // only to someone signed out, who sees Continue with Google: a person signed in already (an old attempt came
         // back) is not told to press a button the page does not show (adversary s1).

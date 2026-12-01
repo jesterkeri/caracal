@@ -27,7 +27,7 @@ export function cleanUp() {
   vi.resetModules();
 }
 
-export async function mountTaxPage(fetchStub: (url: string, init: { body: string }) => Promise<Response>) {
+export async function mountTaxPage(fetchStub: (url: string, init: { body: string }) => Promise<Response>, seed: Record<string, string> = {}) {
   const states = new Map<number, unknown>();
   let at = 0;
   let first = true;
@@ -55,7 +55,7 @@ export async function mountTaxPage(fetchStub: (url: string, init: { body: string
   vi.doMock("@/lib/supabase/client", () => ({ supabaseBrowser: () => ({ auth }) }));
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
-  const store = new Map<string, string>([[KNOWN_WALLETS_KEY, JSON.stringify({ A: WALLET })]]);
+  const store = new Map<string, string>([[KNOWN_WALLETS_KEY, JSON.stringify({ A: WALLET })], ...Object.entries(seed)]);
   vi.stubGlobal("window", {
     location: { replace: vi.fn(), reload: vi.fn(), origin: "https://caracal.test", search: "" },
     localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },

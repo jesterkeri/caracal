@@ -154,6 +154,17 @@ function openRouter(): (() => void) | null {
         put("get", before.get);
         throw e;
       }
+      // An extension can hand the page a Proxy whose own get and create shadow what was set here: the routing would never
+      // be called and a "retry" would go to the extension again under the note (adversary k12). Then there is no retry.
+      if (page.get !== routes.get || page.create !== routes.create) {
+        try {
+          put("get", before.get, true);
+          put("create", before.create, true);
+        } catch {
+          // Nothing more can be put back; the request goes on unrouted.
+        }
+        throw new Error("navigator.credentials does not keep its own get and create");
+      }
       const r: Router = {
         users: 0,
         native: undefined,
@@ -162,12 +173,20 @@ function openRouter(): (() => void) | null {
         // failed the way an extension does, the prototype's functions are not the browser's, whatever they look like
         // (a Proxy prints as native code), so the retry takes a fresh frame's (adversary k8).
         protoSuspect: !before.get && !before.create,
+        // Putting back can itself fail (a script made get or create unchangeable meanwhile). That must not replace the
+        // request's own answer, a real passkey included, nor stop the other one being put back (adversary k12).
         undo: () => {
+          for (const k of ["get", "create"] as const) {
+            try {
+              put(k, before[k], true);
+            } catch {
+              // Left as it is: routing with no request open hands every call straight on.
+            }
+          }
           try {
-            put("get", before.get, true);
-            put("create", before.create, true);
-          } finally {
             r.frame?.remove();
+          } catch {
+            // The hidden frame stays; it holds nothing.
           }
         },
       };
