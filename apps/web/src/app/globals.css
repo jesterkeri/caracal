@@ -288,10 +288,14 @@
   html:has(.setup-foot) .tabbar, html:has(.setup-foot) .fab, html:has(.setup-foot) .fab-menu, html:has(.setup-foot) .fab-scrim { display: none; }
   /* /wallet's Disconnect would out-weigh the dock's Next during setup: a small muted link there. */
   html:has(.setup-foot) .wallet-disconnect { min-height: 0; width: auto; align-self: flex-start; padding: 0; background: none; box-shadow: none; font-size: 0.875rem; font-weight: 500; color: var(--c-muted); text-decoration: underline; text-underline-offset: 3px; }
-  html:has(.setup-foot) body { padding-bottom: 7rem; }
+  /* Room for the dock inside the app frame (.shell paints the page and is at least the window's height): on body it
+     made the page taller than the window and left a bare band under the frame (Joshua, 1 Dec). */
+  html:has(.setup-foot) .shell { padding-bottom: 7rem; }
   /* /split during setup (Joshua, 30 Nov: the step "offers nothing" past the deploy): with nothing in the pots yet,
      Withdraw, Move and Change the split are left to the Money tab and /split, so the step ends at the pots and Next. */
   html:has(.setup-foot) .split-manage { display: none; }
+  /* During setup the summary's ways off the page (to Money, to the pots) wait until setup is done. */
+  html:has(.setup-foot) .split-leave { display: none; }
   /* on a phone the list of steps and the word Back are for screen readers only */
   .setup-steps, .setup-sr, .setup-back-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Laptop: the hero is a full-height panel beside the menu that also lists the steps; the page sits to its right under
@@ -299,8 +303,11 @@
   @media (min-width: 1024px) {
     html:has(.setup-foot) { --setup-panel: min(22rem, 28vw); }
     /* The design's rail is the shell's first 248px column; the step panel sits 16px past it and the page after the panel. */
-    html:has(.setup-foot) body { padding-bottom: 6rem; }
-    html:has(.setup-foot) .shell > main.page { margin-left: calc(var(--setup-panel) + 2rem); }
+    /* The rail is the window's height, so the dock's room goes under the page column, not under the frame. */
+    html:has(.setup-foot) .shell { padding-bottom: 0; }
+    html:has(.setup-foot) .shell > main.page { padding-bottom: 6rem; }
+    /* The page is narrowed by the panel's room, so it never runs past the window's right edge (adversary v4, 1024 to 1190 px). */
+    html:has(.setup-foot) .shell > main.page { margin-left: calc(var(--setup-panel) + 2rem); width: calc(100% - var(--setup-panel) - 2rem); }
     html:has(.setup-foot) main.page { max-width: 36rem; padding-top: 3.5rem; }
     html:has(.setup-foot) main.page > h1.h1 { display: block; }
     .setup-hero { position: fixed; z-index: 20; top: 1rem; bottom: 1rem; left: 264px; width: var(--setup-panel); gap: 0.75rem; padding: 2rem 1.75rem; }
@@ -319,3 +326,12 @@
     .setup-back-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
   }
 
+
+/* /split shows one thing at a time (Joshua, 1 Dec: "split should only have split"; lib/split/prefill.ts splitViewOf).
+   The split alone by default; the Money slider's new split to confirm; a move with its pots; the pots, withdraw and move.
+   .split-keep: a hold or warning that points at the pots keeps them, with Refresh, in every view (adversary v1). */
+.split-v-split :is(.split-pots:not(.split-keep), .split-wd, .split-mv, .split-ch),
+.split-v-confirm :is(.split-summary, .split-pots:not(.split-keep), .split-wd, .split-mv),
+.split-v-move :is(.split-summary, .split-wd, .split-ch),
+.split-v-pots :is(.split-summary, .split-ch) { display: none; }
+main.page:has(.split-v-confirm) > .lead { display: none; }

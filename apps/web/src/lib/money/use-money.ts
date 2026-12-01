@@ -91,14 +91,18 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
       setPlansState(readPlans(browserStore, wallet));
       setTaxSeen(thisYears(readTaxSeen(browserStore, wallet)));
       const kit = await getKit();
-      const [loaded, earned] = await Promise.all([
-        loadSplit(kit.rpc as unknown as LedgerReader & SimulatingRpc, wallet).catch(
-          (e: unknown): Loaded => ({ kind: "error", split: "", message: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` }),
-        ),
-        wantEarnings ? fetchEarnings(wallet, stop.signal) : Promise.resolve<Earnings>({ kind: "loading" }),
-      ]);
+      // Both reads start together; the split is shown as soon as the chain answers, so the split slider never waits for
+      // the payments service (up to EARNINGS_TIMEOUT_MS) (adversary v4).
+      const earning = wantEarnings ? fetchEarnings(wallet, stop.signal) : Promise.resolve<Earnings>({ kind: "loading" });
+      const loaded = await loadSplit(kit.rpc as unknown as LedgerReader & SimulatingRpc, wallet).catch(
+        (e: unknown): Loaded => ({ kind: "error", split: "", message: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` }),
+      );
       if (stale()) return;
-      setSplit({ kind: "read", loaded });
+      // A Try again whose chain read fails keeps the split already read (as while it runs, adversary v8), so the slider and
+      // what the person set on it stay; only a first read that fails shows the failure (adversary v12).
+      setSplit((now) => (loaded.kind === "error" && now.kind === "read" && now.loaded.kind === "present" ? now : { kind: "read", loaded }));
+      const earned = await earning;
+      if (stale()) return;
       setEarnings(earned);
     })().catch((e: unknown) => {
       console.error("could not open the page:", e instanceof Error ? e.message : String(e));
@@ -147,7 +151,9 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
   );
 
   const retry = useCallback(() => {
-    setSplit({ kind: "loading" });
+    // A split already read stays while it is read again, so Money's split slider (and what the person set on it)
+    // is not taken away by Try again; a failed or missing read goes back to loading (adversary v8).
+    setSplit((now) => (now.kind === "read" && now.loaded.kind === "present" ? now : { kind: "loading" }));
     setEarnings({ kind: "loading" });
     setRound((n) => n + 1);
   }, []);

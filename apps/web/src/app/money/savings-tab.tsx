@@ -319,12 +319,57 @@ export function SavingsTab(x: SavingsProps) {
  * Your split, moved here from Profile: Tax up to 30%, Goal up to 50%, Spend the rest. Saving it is the split page's
  * passkey write (lib/split/actions changeSplit, guarded by write-guard.ts), opened with the new numbers filled in.
  */
-function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
+/** Set once the slider opened by /money#split has been scrolled to, so a later render (a drag) never scrolls again. */
+let scrolledToSplit = false;
+/**
+ * While the payments are read, Money draws the slider under the loader (whileLoading); once they are, the Savings tab
+ * draws its own, at a different place in the page, so React makes a new one. The loader's slider records its open
+ * state and unsaved numbers here at every change and the Savings tab's slider starts from them, so the slider the
+ * person is using stays open with their numbers (adversary v5, v6). Taken once; only for the split it was drawn for.
+ */
+let handover: { from: { tax: number; goal: number }; open: boolean; cur: { tax: number; goal: number } } | null = null;
+const handOver = (h: typeof handover) => {
+  handover = h;
+};
+
+export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps: number; goalBps: number; whileLoading?: boolean }) {
   // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
   const saved = { tax: taxBps, goal: goalBps };
-  const [open, setOpen] = useState(false);
-  const [cur, setCur] = useState(saved);
+  // Taken whatever split it was made on: the chain's split and the payments can arrive in one render, so the loader's
+  // slider never drew the new split (adversary v10); `base` below then moves an untouched slider to it.
+  const got = !whileLoading ? handover : null;
+  // Opened from the split page's Change your split (/money#split): the slider is shown open and scrolled to.
+  // The link opens it once per page load: a browser that refuses replaceState keeps #split, and a later Savings slider
+  // must not open again by itself (adversary v11).
+  const [open, setOpen] = useState(() => (typeof window !== "undefined" && !scrolledToSplit && window.location.hash === "#split") || (got?.open ?? false));
+  const [cur, setCur] = useState(got?.cur ?? saved);
+  // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
+  const here = (el: HTMLElement | null) => {
+    // The loader's slider going away (to a tab, or redrawn) leaves no record behind: the Savings tab's slider that
+    // replaces it read the record while it was drawn, before this runs, and any later one starts afresh (adversary v7).
+    if (!el) {
+      if (whileLoading) handOver(null);
+      return;
+    }
+    // Run after every change is drawn: the loader's slider hands over where it is; the Savings tab's has taken it.
+    handOver(whileLoading ? { from: saved, open, cur } : null);
+    if (scrolledToSplit || window.location.hash !== "#split") return;
+    scrolledToSplit = true;
+    try {
+      history.replaceState(null, "", "#savings");
+    } catch {
+      // A browser that refuses (a sandboxed frame, a rate limit) keeps #split; the flag above still scrolls only once.
+    }
+    el.scrollIntoView({ block: "start" });
+  };
   const [drag, setDrag] = useState<"tax" | "goal" | null>(null);
+  // The saved split the slider's numbers were set from. When the chain's split changes under a slider that stays on the
+  // page (Try again keeps it), an untouched slider follows the new split; numbers the person set stay theirs (adversary v9).
+  const [base, setBase] = useState(got?.from ?? saved);
+  if (base.tax !== saved.tax || base.goal !== saved.goal) {
+    setBase(saved);
+    if (cur.tax === base.tax && cur.goal === base.goal) setCur(saved);
+  }
   const sp = 10_000 - cur.tax - cur.goal;
   const changed = cur.tax !== saved.tax || cur.goal !== saved.goal;
   const u = (bps: number) => `${((500 * bps) / 10_000).toFixed(2)} USDC`;
@@ -351,7 +396,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
     else setGoal(Math.round(Math.max(0, Math.min(max.goal * 100, ((x - 21) / us) * 10_000 - cur.tax)) / 100) * 100);
   };
   return (
-    <section className={`mo-split li-acc ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
+    <section ref={here} className={`mo-split li-acc ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
       <button className="li sl" type="button" aria-expanded={open} aria-controls="split-body" id="split-btn" onClick={() => setOpen(!open)}>
         <span className="lic t-green">
           <Ic id="i-pie" />

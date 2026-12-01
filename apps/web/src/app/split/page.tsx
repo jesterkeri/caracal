@@ -2,7 +2,7 @@
 
 import { SetupBar } from "@/components/setup-steps";
 import { useEffect, useState } from "react";
-import { prefillOf } from "@/lib/split/prefill";
+import { MONEY_SPLIT_HREF, SPLIT_POTS_HREF, prefillOf, splitViewOf } from "@/lib/split/prefill";
 import { followAccount } from "@/lib/auth/account";
 import { browserStore } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -312,6 +312,16 @@ export default function SplitPage() {
   }
 
   const busy = note.busy !== undefined;
+  // Which part of the page this link opened (lib/split/prefill.ts splitViewOf). It only shows or hides parts with CSS,
+  // on markup drawn after the wallet is read, so the server's render cannot differ; every write and guard is unchanged.
+  const pageView = typeof window === "undefined" ? "split" : splitViewOf(window.location.search ?? "");
+  // The confirm view offers the passkey only for a split that can be saved (NewSplit says why when it cannot).
+  const newOk = (() => {
+    if (pageView !== "confirm") return true;
+    const t = parsePercent(form.newTax, "tax");
+    const g = parsePercent(form.newGoal, "goal");
+    return t.ok && g.ok && t.value + g.value <= 10_000;
+  })();
   // This tab is sending a write this copy of the page did not start (it was mounted again while it was sent).
   const writingElsewhere = writing && !busy;
   const loaded = view.kind === "ready" ? view.loaded : null;
@@ -326,6 +336,9 @@ export default function SplitPage() {
   const shownLedger = readAt(loaded);
   const stale = !hold.held && mustPass !== null && !(shownLedger !== null && shownLedger > mustPass);
   const blocked = busy || hold.held || stale || writingElsewhere;
+  // A message that sends the person to the pots (a hold, a stale read, a write from another copy of this page, an
+  // outcome Caracal could not confirm) keeps the pots and their Refresh on screen in every view (adversary v1).
+  const keepPots = hold.held || stale || writingElsewhere || note.said?.tone === "unsure";
   // When a hold lifts, the pots are read again (as of a ledger past closeBy) and its note goes: a write that landed
   // after the write's own re-read is then on screen before the person repeats it (adversary s11, Codex split R4 #2).
   const readyWallet = view.kind === "ready" ? view.wallet : null;
@@ -370,7 +383,7 @@ export default function SplitPage() {
   return (
     <main className="page" id="main" tabIndex={-1}>
       <SetupBar step={2} done={view.kind === "ready" && view.loaded.kind === "present"} />
-      <h1 className="h1">Your split and pots</h1>
+      <h1 className="h1">Your split</h1>
       <p className="lead">
         Each payment you receive is divided on Stellar testnet into three pots, Tax, Goal and Spend, by a contract that only your passkey can move money out of.
         Caracal pays the network fee and can never move your money.
@@ -427,8 +440,24 @@ export default function SplitPage() {
       )}
 
       {view.kind === "ready" && loaded?.kind === "present" && (
-        <>
-          <section className="card">
+        <div className={`flex flex-col gap-6 split-v-${pageView}`}>
+          <section className="card split-summary">
+            <h2 className="h2">Your split</h2>
+            <p className="small muted">
+              New payments split {bpsText(loaded.config.taxBps)}% to Tax, {bpsText(loaded.config.goalBps)}% to Goal and the rest ({bpsText(10_000 - loaded.config.taxBps - loaded.config.goalBps)}%) to Spend.
+            </p>
+            <a className="btn btn-primary btn-block split-leave" href={MONEY_SPLIT_HREF}>
+              Change your split
+            </a>
+            <p className="small muted split-leave">You set it with a slider on Money, then confirm it with your passkey. Money already in your pots stays where it is.</p>
+            <p className="small split-leave">
+              <a className="link" href={SPLIT_POTS_HREF}>
+                Withdraw or move money between pots
+              </a>
+            </p>
+          </section>
+
+          <section className={`card split-pots${keepPots ? " split-keep" : ""}`}>
             <h2 className="h2">Your pots (USDC)</h2>
             <ul className="kv">
               {POTS.map((p) => (
@@ -453,7 +482,7 @@ export default function SplitPage() {
           </section>
 
           {/* split-manage: hidden while this page is a setup step (globals.css); nothing to withdraw, move or change yet */}
-          <section className="card split-manage">
+          <section className="card split-manage split-wd">
             <h2 className="h2">Withdraw to your wallet</h2>
             <label className="field">
               From pot
@@ -477,7 +506,7 @@ export default function SplitPage() {
             </button>
           </section>
 
-          <section className="card scroll-mt-20 split-manage" id="move">
+          <section className="card scroll-mt-20 split-manage split-mv" id="move">
             <h2 className="h2">Move between pots</h2>
             <label className="field">
               From
@@ -508,22 +537,18 @@ export default function SplitPage() {
             </button>
           </section>
 
-          <section className="card scroll-mt-20 split-manage" id="change">
-            <h2 className="h2">Change the split</h2>
-            <p className="small muted">This applies to payments that arrive after the change. Money already in the pots stays where it is.</p>
-            <label className="field">
-              Tax pot, percent
-              <input className="input" inputMode="decimal" placeholder={bpsText(loaded.config.taxBps)} value={form.newTax} onChange={(e) => set("newTax", e.target.value)} />
-            </label>
-            <label className="field">
-              Goal pot, percent
-              <input className="input" inputMode="decimal" placeholder={bpsText(loaded.config.goalBps)} value={form.newGoal} onChange={(e) => set("newGoal", e.target.value)} />
-            </label>
-            <button className="btn btn-primary btn-block" disabled={blocked} onClick={newSplit}>
+          <section className="card scroll-mt-20 split-manage split-ch" id="change">
+            <h2 className="h2">Confirm your new split</h2>
+            <NewSplit now={loaded.config} tax={form.newTax} goal={form.newGoal} />
+            <p className="small muted">This applies to payments that arrive after the change. Money already in the pots stays where it is. Your passkey signs it, and Caracal pays the fee.</p>
+            <button className="btn btn-primary btn-block" disabled={blocked || (pageView === "confirm" && !newOk)} onClick={newSplit}>
               Change split with my passkey
             </button>
+            <a className="link small self-start" href={MONEY_SPLIT_HREF}>
+              Back to the slider
+            </a>
           </section>
-        </>
+        </div>
       )}
 
       {!busy && hold.held && <p className="msg msg-unsure">{holdText(hold)}</p>}
@@ -547,5 +572,31 @@ export default function SplitPage() {
       )}
       <p className="small muted">Network: Stellar {NETWORK.name}.</p>
     </main>
+  );
+}
+
+/** The split as it is and as the person set it on the slider, side by side: what the passkey is asked to sign. */
+function NewSplit({ now, tax, goal }: { now: { taxBps: number; goalBps: number }; tax: string; goal: string }) {
+  const t = parsePercent(tax, "tax");
+  const g = parsePercent(goal, "goal");
+  if (!t.ok || !g.ok) return <p className="msg msg-bad">{!t.ok ? t.message : !g.ok ? g.message : ""} Go back to the slider and set it again.</p>;
+  if (t.value + g.value > 10_000) return <p className="msg msg-bad">Tax and goal together cannot be more than 100%. Go back to the slider and set it again.</p>;
+  const rows: [string, number, number][] = [
+    ["Tax", now.taxBps, t.value],
+    ["Goal", now.goalBps, g.value],
+    ["Spend", 10_000 - now.taxBps - now.goalBps, 10_000 - t.value - g.value],
+  ];
+  return (
+    <ul className="kv" aria-label="Your split now and after the change">
+      {rows.map(([name, was, will]) => (
+        <li key={name} className="kv-row [&>:first-child]:text-(color:--c-muted)">
+          <span>{name}</span>
+          <span className="kv-v num">
+            {bpsText(was)}% <span aria-hidden="true">&rarr;</span>
+            <span className="sr-only"> becomes </span> <b>{bpsText(will)}%</b>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
