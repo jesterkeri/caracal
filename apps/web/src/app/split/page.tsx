@@ -417,8 +417,8 @@ export default function SplitPage() {
           <button className="btn btn-primary btn-block" disabled={blocked} onClick={deploy}>
             Deploy my split contract with my passkey
           </button>
-          <p className="small muted leading-7">
-            Your wallet deploys it at a fixed address, <span className="addr addr-box box-decoration-clone px-1.5 py-0.5 text-[color:var(--c-text)]">{loaded.split}</span>, so it cannot be deployed twice. Caracal pays the fee.
+          <p className="small muted lead-7">
+            Your wallet deploys it at a fixed address, <span className="addr addr-box addr-inline">{loaded.split}</span>, so it cannot be deployed twice. Caracal pays the fee.
           </p>
           <button className="btn btn-secondary btn-sm self-start" disabled={busy || writingElsewhere} onClick={() => reread(view.wallet)}>
             Check again
@@ -469,8 +469,8 @@ export default function SplitPage() {
               Amount in USDC
               <input className="input" inputMode="decimal" placeholder="25.00" value={form.wdAmount} onChange={(e) => set("wdAmount", e.target.value)} />
             </label>
-            <p className="small muted leading-7">
-              Goes to your own wallet <span className="addr addr-box box-decoration-clone px-1.5 py-0.5 text-[color:var(--c-text)]">{view.wallet}</span>.
+            <p className="small muted lead-7">
+              Goes to your own wallet <span className="addr addr-box addr-inline">{view.wallet}</span>.
             </p>
             <button className="btn btn-primary btn-block" disabled={blocked} onClick={withdraw}>
               Withdraw with my passkey
@@ -539,7 +539,7 @@ export default function SplitPage() {
         <div className={`msg flex flex-col gap-1 ${note.said.tone === "good" ? "msg-good" : note.said.tone === "bad" ? "msg-bad" : "msg-unsure"}`}>
           <p>{note.said.text}</p>
           {note.said.hash && (
-            <a className="link self-start text-current" href={explorerLink("tx", note.said.hash)}>
+            <a className="link self-start link-current" href={explorerLink("tx", note.said.hash)}>
               Transaction on Stellar testnet (fee paid by the sponsor)
             </a>
           )}
