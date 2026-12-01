@@ -105,7 +105,7 @@ const FAB_ITEMS: { href: string; label: string; cls: string; disc: string; icon:
   { href: MONEY_SPLIT_HREF, label: "Edit split", cls: "fi-green", disc: "disc-green", icon: "i-goal" },
   { href: SPLIT_POTS_HREF, label: "Move or withdraw", cls: "fi-green", disc: "disc-green", icon: "i-money" },
   { href: "/cashout", label: "Cash out to naira", cls: "fi-brown", disc: "disc-brown", icon: "i-cashout" },
-  { href: "/invoices", label: "New invoice", cls: "fi-green", disc: "disc-green", icon: "i-invoice" },
+  { href: "/home#receive", label: "Receive money", cls: "fi-green", disc: "disc-green", icon: "i-invoice" },
 ];
 
 function Fab() {

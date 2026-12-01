@@ -2,7 +2,7 @@
 
 // Home (design/site/home.html): Safe to spend and how it adds up, the three pots, money in over the last six months,
 // the latest payments and the wallet. All of it read live, as the Money page reads it (lib/money/use-money.ts).
-// Cash out links to /cashout, New invoice to /invoices. Left out: the Unpaid invoices tab (Home does not read invoices).
+// Cash out links to /cashout; Receive money offers an invoice or the wallet address (receive.tsx). Left out: the Unpaid invoices tab (Home does not read invoices).
 // Left out until after submission (Joshua, 28 Nov): Money arrived.
 
 import CaracalMark from "@/components/caracal-mark";
@@ -20,6 +20,7 @@ import { MONEY_SPLIT_HREF } from "@/lib/split/prefill";
 import { explorerLink } from "@/lib/stellar/config";
 import { Big, N, R, kobo } from "../money/parts";
 import { GreetName } from "@/components/app-nav";
+import { ReceiveMoney } from "./receive";
 import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, MonthList, Wavy, WideBody, WideToggle, dayPartOf, longDay } from "@/components/design/parts";
 
 const ZERO = BigInt(0);
@@ -75,10 +76,7 @@ export default function HomePage() {
         <span>Caracal</span>
       </a>
       <div className="head-actions">
-        <a className="btn btn-primary sl" href="/invoices">
-          <Ic id="i-invoice" />
-          New invoice
-        </a>
+        <ReceiveMoney wallet={who.kind === "ready" ? who.wallet : null} />
         <a className="btn btn-tonal-brown sl" href="/cashout">
           <Ic id="i-cashout" />
           Cash out to naira

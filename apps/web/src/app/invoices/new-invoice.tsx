@@ -5,7 +5,7 @@
 // open while the passkey and the network answer, shows the page's busy line and notice, and closes itself once the
 // invoice is opened (a "good" notice); any other outcome leaves it open with the message and the details still in it.
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Ic } from "@/components/design/parts";
 import { Sheet } from "@/components/ui";
 
@@ -13,6 +13,10 @@ export function NewInvoice({ busy, notice, noticeClass, tone, children }: { busy
   const [open, setOpen] = useState(false);
   // Set when this sheet's form is sent: the first answer after it decides whether the sheet closes.
   const [sent, setSent] = useState(false);
+  // Home's Receive money links here as /invoices#new: the sheet opens on arrival.
+  useEffect(() => {
+    queueMicrotask(() => window.location.hash === "#new" && setOpen(true));
+  }, []);
   if (sent && busy === null && notice !== null) {
     setSent(false);
     if (tone === "good") setOpen(false);

@@ -1106,7 +1106,7 @@ export default function InvoicesPage() {
                             <div className="iv-body">
                               <p className="num iv-top">
                                 <strong>{r.client_name}</strong>
-                                {typeof r.chain === "object" && r.chain !== null && <> , {formatUsdc(r.chain.amount)} USDC</>}
+                                {typeof r.chain === "object" && r.chain !== null && <span>{formatUsdc(r.chain.amount)} USDC</span>}
                               </p>
                               {r.description && <p className="small muted">{r.description}</p>}
                               <div className={`${r.ahead || r.cancelling !== undefined || r.chain === "unreadable" || (r.chain === null && (r.stillOpening || r.startedRecently || r.mayOpen)) ? "chip chip-unsure self-start" : r.chain === null || r.chain.status === "cancelled" ? "chip chip-bad self-start" : r.chain.status === "paid" ? "chip chip-good self-start" : "chip self-start"} chip-wrap`}>
