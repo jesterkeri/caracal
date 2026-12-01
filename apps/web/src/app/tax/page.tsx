@@ -25,6 +25,11 @@ type Run = { kind: "idle" } | { kind: "running" } | { kind: "failed"; message: s
 
 const FAILED = "Caracal could not get an estimate. No number was produced. Check your connection and try again.";
 
+/** The same answers as kept: the elsewhere text counts only under scope "elsewhere", as it is stored. */
+function sameAnswers(kept: TaxAnswers, a: TaxAnswers): boolean {
+  return kept.scope === a.scope && kept.rent === a.rent && kept.elsewhere === (a.scope === "elsewhere" ? a.elsewhere : "");
+}
+
 /** Another tab kept different answers while this estimate was worked out (adversary zk1). */
 const CHANGED_ELSEWHERE = "Your tax answers were changed in another tab while this estimate was worked out, so it is not shown. Reload the page to estimate from the newer answers.";
 
@@ -109,6 +114,11 @@ export default function TaxPage() {
     if (wallet === null || a === null) return;
     // Fail closed when older answers stay in this browser: an estimate now would differ from the one the next visit
     // makes from them (Codex release R3 #1).
+    // Answers different from the ones kept make Money's kept estimate stale at once, whatever this request ends in: Safe to
+    // spend never stands on tax worked out from answers the person has since changed (adversary zl1). Unchanged answers
+    // keep it, so a service that could not answer changes nothing.
+    const before = readTaxAnswers(browserStore, wallet, TAX_YEAR);
+    if (before !== null && !sameAnswers(before, a)) clearTaxSeen(browserStore, wallet);
     if (!writeTaxAnswers(browserStore, wallet, TAX_YEAR, a)) {
       asked++;
       inFlight?.abort();
@@ -158,7 +168,7 @@ export default function TaxPage() {
       // Shown only while this browser still holds these answers (or none a visit would restore): another tab may have kept
       // newer ones meanwhile, and the next visit would estimate from those (adversary zk1).
       const held = readTaxAnswers(browserStore, wallet, TAX_YEAR);
-      if (held !== null && (held.scope !== a.scope || held.rent !== a.rent || held.elsewhere !== (a.scope === "elsewhere" ? a.elsewhere : ""))) {
+      if (held !== null && !sameAnswers(held, a)) {
         return setRun({ kind: "failed", message: CHANGED_ELSEWHERE });
       }
       if (body.status === "ok") {
