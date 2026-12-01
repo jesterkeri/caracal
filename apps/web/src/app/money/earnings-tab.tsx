@@ -184,7 +184,7 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
         <h2 id="ch-h">By month</h2>
         <span className="chip">{year}</span>
       </div>
-      <div className="bars grow" role="img" aria-label={`USDC received per month in ${year}: ${months.map((m) => `${monthName(Number(m.key.slice(5)) - 1).slice(0, 3)} ${barWords(m, "")}`).join(", ")}`}>
+      <div className="bars grow" role="img" aria-label={`USDC received per month in ${year}: ${months.map((m) => `${monthName(Number(m.key.slice(5)) - 1).slice(0, 3)} ${barWords(m, "")}${prizeMonth(m.key) ? " with a prize or bounty" : ""}`).join(", ")}`}>
         {months.map((m, i) => {
           const last = i === months.length - 1;
           // A month Caracal could not read draws no bar: its payments are unknown, not 0 (adversary d31).

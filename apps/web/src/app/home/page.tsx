@@ -18,7 +18,7 @@ import { bpsText } from "@/lib/split/amounts";
 import { explorerLink } from "@/lib/stellar/config";
 import { Big, N, R, kobo } from "../money/parts";
 import { GreetName } from "@/components/app-nav";
-import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, Wavy, WideToggle, dayPartOf, longDay } from "@/components/design/parts";
+import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, Wavy, WideBody, WideToggle, dayPartOf, longDay } from "@/components/design/parts";
 
 const ZERO = BigInt(0);
 
@@ -429,7 +429,8 @@ export default function HomePage() {
             <Ic id="i-chev" />
           </span>
         </WideToggle>
-        <div className="chart-more" id="chart-more">
+        {/* Closed on a phone, the chart is clipped to nothing, so it leaves the accessibility tree; laptops always draw it open (adversary p22) */}
+        <WideBody className="chart-more" id="chart-more" open={chartOpen}>
           <div>
             <div className="chart-meta">
               <span className="chip">Last 6 months</span>
@@ -491,7 +492,7 @@ export default function HomePage() {
               </>
             )}
           </div>
-        </div>
+        </WideBody>
       </section>
     );
 

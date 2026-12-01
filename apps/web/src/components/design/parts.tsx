@@ -155,6 +155,16 @@ const onWide = (f: () => void) => {
 };
 export const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
 
+/** The body a WideToggle opens: inert while closed on a narrow screen (clipped to nothing there), never on the wide layout, which draws it open. */
+export function WideBody({ className, id, open, children }: { className: string; id: string; open: boolean; children: React.ReactNode }) {
+  const wide = useWide();
+  return (
+    <div className={className} id={id} inert={!open && !wide}>
+      {children}
+    </div>
+  );
+}
+
 /** A toggle whose content the wide layout always draws open (and which then takes no pointer): there it says expanded and leaves the tab order. */
 export function WideToggle({ className, controls, open, onToggle, children }: { className: string; controls: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   const wide = useWide();
