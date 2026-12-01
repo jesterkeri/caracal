@@ -327,7 +327,12 @@ export function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: numb
   // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
   const here = (el: HTMLElement | null) => {
     if (!el || window.location.hash !== "#split") return;
-    history.replaceState(null, "", "#savings");
+    try {
+      history.replaceState(null, "", "#savings");
+    } catch {
+      // A browser that refuses (a sandboxed frame, a rate limit) keeps #split; the page still works, as Money's tabs do.
+      return;
+    }
     el.scrollIntoView({ block: "start" });
   };
   const [cur, setCur] = useState(saved);
