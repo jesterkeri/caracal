@@ -46,3 +46,8 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
    shrink to it, with less side padding so "Spending" still fits whole (it was also 2 px cut at 360 px). */
 .mo { grid-template-columns: minmax(0, 1fr); }
 .mo-tabs .fchip { min-width: 0; padding-inline: 4px; }
+
+/* Under 360 px a Money row's title had about 80 px beside its icon and amount, so "From GDN4…AL2M" split mid-word and
+   "INV-007" broke at its hyphen (adversary p29, 320 and 340 px); there the row drops its leading badge (initials or an icon
+   that repeats the title), giving the title the room. */
+@media (max-width: 359px) { .mo-li > .lic { display: none; } }

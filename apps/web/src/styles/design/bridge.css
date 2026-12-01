@@ -123,7 +123,9 @@ main.page .link.link-current { color: currentColor; }
    contract). In a list row's name and in the payment sheet's head and facts it now breaks inside the word, so the row keeps its
    amount on screen and the sheet does not scroll sideways (adversary p28: the row was 894 px wide in a 288 to 512 px card, the
    sheet 624 px wide on a 320 or 390 px phone). */
-.li .lt b, .mo-li .lt b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Money's list rows only, where a reference or a payer is the title (a global .li rule broke Profile's fixed titles such as
+   "Appearance" mid-word beside their toggles, adversary p29) */
+.mo-li .lt b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .dt-head .lt { flex: 1 1 auto; min-width: 0; }
 .dt-head .lt b, .dt-head .lt span, .dt-facts dd { overflow-wrap: anywhere; min-width: 0; }
 /* The + button and its menu share one focus group (app-nav Fab); the wrapper draws nothing */

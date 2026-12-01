@@ -125,8 +125,11 @@ function Fab() {
   useEffect(() => {
     if (open) menu.current?.querySelector<HTMLElement>(".fab-item")?.focus();
   }, [open]);
+  // Only focus moving to something else closes it. A tap on + in Safari moves focus nowhere (Safari does not focus a tapped
+  // button), so a blur with no new target must not close the menu, or the tap's click would open it again (adversary p29).
   const leave = (e: React.FocusEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+    const to = e.relatedTarget as Node | null;
+    if (to && !e.currentTarget.contains(to)) setOpen(false);
   };
   return (
     <>

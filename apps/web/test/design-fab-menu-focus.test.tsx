@@ -31,7 +31,8 @@ describe("the + menu keeps keyboard focus with it", () => {
   it("opening focuses the first action, leaving the group closes it, Escape returns focus to +", () => {
     expect(src).toMatch(/if \(open\) menu\.current\?\.querySelector<HTMLElement>\("\.fab-item"\)\?\.focus\(\)/);
     expect(src).toMatch(/onBlur=\{leave\}/);
-    expect(src).toMatch(/if \(!e\.currentTarget\.contains\(e\.relatedTarget as Node \| null\)\) setOpen\(false\)/);
+    // Only focus moving elsewhere closes it; a blur to nothing (a tap on + in Safari, which does not focus buttons) does not
+    expect(src).toMatch(/if \(to && !e\.currentTarget\.contains\(to\)\) setOpen\(false\)/);
     expect(src).toMatch(/setOpen\(false\);\s*plus\.current\?\.focus\(\);/);
   });
 });
