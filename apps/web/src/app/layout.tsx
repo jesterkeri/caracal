@@ -5,6 +5,7 @@ import AppNav from "@/components/app-nav";
 import PasskeyRetryNote from "@/components/passkey-retry-note";
 import { IconSprite } from "@/components/icons";
 import { DesignSprite } from "@/components/design/sprite";
+import { CatLife } from "@/components/design/cat-life";
 import "./globals.css";
 import "@/styles/design/tokens.css";
 import "@/styles/design/app.css";
@@ -46,7 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Profile > Appearance and Show amounts in, applied before the first paint so a dark choice never flashes light. */}
         <script dangerouslySetInnerHTML={{ __html: PREFS_BEFORE_PAINT }} />
       </head>
-      <body>
+      {/* body.intro is the design's entrance (the cat's head rises, the paws pop in); CatLife ends it after 1.6 s. */}
+      <body className="intro">
         <a className="skip" href="#main">
           Skip to content
         </a>
@@ -63,6 +65,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </div>
         {/* A second passkey prompt may follow when an extension failed the first request (passkey-guard.ts). */}
         <PasskeyRetryNote />
+        <CatLife />
       </body>
     </html>
   );
