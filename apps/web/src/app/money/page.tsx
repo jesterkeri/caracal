@@ -177,43 +177,47 @@ export default function MoneyPage() {
     );
   else if (!plans.ok)
     body = (
-      <Msg
-        icon="i-alert"
-        h="Your plans could not be read"
-        p={
-          plans.reason === "blocked"
-            ? "This browser is blocking storage, so your goals, bills and subscriptions cannot be read. Allow site data for Caracal and reload."
-            : "The goals, bills and subscriptions saved in this browser are damaged, so Caracal will not guess at them. You can clear them and start again; nothing on chain changes."
-        }
-        act={
-          plans.reason === "unreadable" ? (
-            <button
-              className="btn btn-green btn-sm"
-              type="button"
-              onClick={() => {
-                if (
-                  who.kind !== "ready" ||
-                  !window.confirm(
-                    "Clear the goals, bills and subscriptions saved in this browser? This cannot be undone.",
+      <>
+        <Msg
+          icon="i-alert"
+          h="Your plans could not be read"
+          p={
+            plans.reason === "blocked"
+              ? "This browser is blocking storage, so your goals, bills and subscriptions cannot be read. Allow site data for Caracal and reload."
+              : "The goals, bills and subscriptions saved in this browser are damaged, so Caracal will not guess at them. You can clear them and start again; nothing on chain changes."
+          }
+          act={
+            plans.reason === "unreadable" ? (
+              <button
+                className="btn btn-green btn-sm"
+                type="button"
+                onClick={() => {
+                  if (
+                    who.kind !== "ready" ||
+                    !window.confirm(
+                      "Clear the goals, bills and subscriptions saved in this browser? This cannot be undone.",
+                    )
                   )
-                )
-                  return;
-                // Read again at the press: another tab may have saved good plans since this one read the damaged record,
-                // and those are never cleared from here; the page loads again to show them (adversary d26).
-                if (readPlans(browserStore, who.wallet).ok)
-                  return window.location.reload();
-                if (!writePlans(browserStore, who.wallet, EMPTY_PLANS))
-                  return toast(
-                    "This browser did not keep it, so nothing changed.",
-                  );
-                window.location.reload();
-              }}
-            >
-              Clear them and start again
-            </button>
-          ) : undefined
-        }
-      />
+                    return;
+                  // Read again at the press: another tab may have saved good plans since this one read the damaged record,
+                  // and those are never cleared from here; the page loads again to show them (adversary d26).
+                  if (readPlans(browserStore, who.wallet).ok)
+                    return window.location.reload();
+                  if (!writePlans(browserStore, who.wallet, EMPTY_PLANS))
+                    return toast(
+                      "This browser did not keep it, so nothing changed.",
+                    );
+                  window.location.reload();
+                }}
+              >
+                Clear them and start again
+              </button>
+            ) : undefined
+          }
+        />
+        {/* The slider reads only the chain and saves nothing here (it opens /split), so it cannot touch the damaged plans (d9); asked for by Savings or #split only (adversary v3). */}
+        {splitAlone}
+      </>
     );
   else if (!ready)
     body =

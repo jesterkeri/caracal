@@ -319,6 +319,9 @@ export function SavingsTab(x: SavingsProps) {
  * Your split, moved here from Profile: Tax up to 30%, Goal up to 50%, Spend the rest. Saving it is the split page's
  * passkey write (lib/split/actions changeSplit, guarded by write-guard.ts), opened with the new numbers filled in.
  */
+/** Set once the slider opened by /money#split has been scrolled to, so a later render (a drag) never scrolls again. */
+let scrolledToSplit = false;
+
 export function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
   // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
   const saved = { tax: taxBps, goal: goalBps };
@@ -326,12 +329,12 @@ export function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: numb
   const [open, setOpen] = useState(() => typeof window !== "undefined" && window.location.hash === "#split");
   // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
   const here = (el: HTMLElement | null) => {
-    if (!el || window.location.hash !== "#split") return;
+    if (!el || scrolledToSplit || window.location.hash !== "#split") return;
+    scrolledToSplit = true;
     try {
       history.replaceState(null, "", "#savings");
     } catch {
-      // A browser that refuses (a sandboxed frame, a rate limit) keeps #split; the page still works, as Money's tabs do.
-      return;
+      // A browser that refuses (a sandboxed frame, a rate limit) keeps #split; the flag above still scrolls only once.
     }
     el.scrollIntoView({ block: "start" });
   };
