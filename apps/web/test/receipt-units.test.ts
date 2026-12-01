@@ -31,6 +31,8 @@ describe("receiptUnits", () => {
       rows.forEach((u, i) => u === Z && expect(rc.rows[i]).toBe(Z));
       const adjustable = rows.some((u, i) => u !== Z && !keep[i]);
       if (heldKobo <= spendKobo && adjustable) expect(rc.pot - rc.rows.reduce((a, u) => a + u, Z)).toBe(rc.safe);
+      // foots says exactly whether it adds up, so the page can say when it does not (only kept rows held back).
+      expect(rc.foots).toBe(rc.pot - rc.rows.reduce((a, u) => a + u, Z) === rc.safe);
       // No row moves more than two cents from its exact value.
       rows.forEach((u, i) => expect(rc.rows[i]! - u! <= BigInt(2) * CENT && u! - rc.rows[i]! <= BigInt(2) * CENT).toBe(true));
     }

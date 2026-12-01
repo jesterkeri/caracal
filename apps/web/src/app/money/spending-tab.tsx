@@ -68,6 +68,9 @@ export function SpendingTab(x: SpendingProps) {
   const empty = x.spendUnits !== null && x.spendUnits === ZERO;
 
   const s = x.safe;
+  // In USDC every figure of the receipt is to the cent and they add up: Spend pot less the held-back rows is Safe to spend (adversary p11).
+  // Subscriptions and goals keep their own cents, as their lines show them in USDC; the cent that makes it add up goes to bills or tax.
+  const rc = r && s && x.spendUnits !== null ? receiptUnits(x.spendUnits, s, [koboUnits(s.billsKobo, r.rate), subsUnits(subs, r.rate), s.goalGapUnits, koboUnits(s.taxGapKobo, r.rate)], r.rate, [false, true, true, false]) : null;
   const hero =
     x.spendUnits === null || !r || !s ? (
       <section className="iv-hero-wrap" aria-label="Summary">
@@ -126,7 +129,8 @@ export function SpendingTab(x: SpendingProps) {
         <span className="iv-row">
           <span className="iv-stat">
             <b className="num">
-              <Both k={billsHeld(s)} rate={r.rate} />
+              {/* In USDC, the receipt's own Bills and Subscriptions rows (or all of the pot), so the two never differ by a cent (adversary p12) */}
+              <Both k={billsHeld(s)} rate={r.rate} units={rc ? (billsHeld(s) < s.billsKobo + s.subsKobo ? rc.pot : rc.rows[0]! + rc.rows[1]!) : undefined} />
             </b>
             {s.billsKobo + s.subsKobo > billsHeld(s) ? "held back for bills and subscriptions, all of your Spend pot" : "held back for bills and subscriptions"}
           </span>
@@ -145,9 +149,6 @@ export function SpendingTab(x: SpendingProps) {
       </section>
     );
 
-  // In USDC every figure of the receipt is to the cent and they add up: Spend pot less the held-back rows is Safe to spend (adversary p11).
-  // Subscriptions and goals keep their own cents, as their lines show them in USDC; the cent that makes it add up goes to bills or tax.
-  const rc = r && s && x.spendUnits !== null ? receiptUnits(x.spendUnits, s, [koboUnits(s.billsKobo, r.rate), subsUnits(subs, r.rate), s.goalGapUnits, koboUnits(s.taxGapKobo, r.rate)], r.rate, [false, true, true, false]) : null;
   const calc =
     r && s && x.spendUnits !== null ? (
       <section className="mo-sec mo-fold" data-open={fold} aria-labelledby="ca-h">
@@ -235,6 +236,7 @@ export function SpendingTab(x: SpendingProps) {
           <p className="mo-note">
             Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <R rate={r.rate} /> per USD, CBN official rate, {shortDay(r.day)}
             {r.day !== x.today ? " (the latest CBN published)" : ""}.{" "}
+            {rc && !rc.foots && s.heldKobo <= s.spendKobo && <Amt ngn={null} usdc={<>In USDC each amount is rounded to the cent on its own, so the rows can differ from the total by a cent. </>} />}
             {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
           </p>
           </div>

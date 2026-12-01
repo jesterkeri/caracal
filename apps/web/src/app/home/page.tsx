@@ -664,6 +664,7 @@ function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { sa
       </div>
       <p className="note sts-note">
         Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <R rate={rate} /> per USD, CBN official rate, {shortDay(rateDay)}.{" "}
+        {rc && !rc.foots && safe.heldKobo <= safe.spendKobo && <Amt ngn={null} usdc={<>In USDC each amount is rounded to the cent on its own, so the rows can differ from the total by a cent. </>} />}
         {taxAsOf ? `Tax is your estimate of ${shortDay(lagosToday(new Date(taxAsOf)))}, an estimate, not tax advice.` : "Tax is an estimate, not tax advice."}
       </p>
       <div className="bgroup">

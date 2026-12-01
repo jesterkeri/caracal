@@ -29,3 +29,5 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
 /* Each chip is as wide as its name (the design's :is(.tf .due, .qchips) .dchip gives every chip a zero basis, which squeezes a wrapped name), and the Yes/No row beside its question stays one row */
 .ms-outs .qchips .dchip { flex: 1 0 auto; }
 .ms-outs .ms-q .qchips { flex-wrap: nowrap; }
+/* A payer's full address wraps rather than being cut with an ellipsis, as at 651a990: it is how a person tells their payers apart */
+.ms-body .lt b.addr { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

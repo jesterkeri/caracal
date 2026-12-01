@@ -40,11 +40,11 @@ export function koboToUnits(kobo: bigint, rate: string): bigint | null {
  * Each row starts at its own value rounded half up (as unitsText shows it); when those do not add up, the cent goes to
  * the row nearest to rounding the other way. A row in `keep` (one whose own line already shows its USDC, such as the
  * goals' "3.33 USDC still to save") is never changed, so it agrees with that line (adversary d17); when only kept rows
- * are left, the receipt is shown as rounded. When more is held back
+ * are left, the receipt is shown as rounded and `foots` is false, so the page can say each amount is rounded on its own. When more is held back
  * than the pot holds (Safe to spend is zero), the rows are their own values, as the naira rows are. Null when the rate
  * cannot convert or a row has no USDC value.
  */
-export function receiptUnits(spendUnits: bigint, safe: { spendKobo: bigint; safeKobo: bigint; heldKobo: bigint }, rows: (bigint | null)[], rate: string, keep: boolean[] = []): { pot: bigint; rows: bigint[]; safe: bigint; held: bigint } | null {
+export function receiptUnits(spendUnits: bigint, safe: { spendKobo: bigint; safeKobo: bigint; heldKobo: bigint }, rows: (bigint | null)[], rate: string, keep: boolean[] = []): { pot: bigint; rows: bigint[]; safe: bigint; held: bigint; foots: boolean } | null {
   const CENT = UNITS_PER_USDC / BigInt(100);
   const safeUnits = safeUnitsOf(spendUnits, safe, rate);
   if (safeUnits === null || rows.some((u) => u === null)) return null;
@@ -69,7 +69,7 @@ export function receiptUnits(spendUnits: bigint, safe: { spendKobo: bigint; safe
     }
   }
   const held = cents.reduce((a, c) => a + c, ZERO);
-  return { pot: potC * CENT, rows: cents.map((c) => c * CENT), safe: safeC * CENT, held: held * CENT };
+  return { pot: potC * CENT, rows: cents.map((c) => c * CENT), safe: safeC * CENT, held: held * CENT, foots: potC - held === safeC };
 }
 
 export type Every = "month" | "quarter" | "year";
