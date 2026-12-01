@@ -440,6 +440,14 @@ const FINAL_TEXT = {
   cancelled: "This invoice was cancelled. Its pay link no longer works.",
 } as const;
 
+/** Why an invoice's link must not be handed over now, or null: read at the press by Copy and Share everywhere. */
+function heldBack(split: string, ref: string): string | null {
+  const seen = finalSeen(split, ref);
+  if (seen !== null) return FINAL_TEXT[seen];
+  const by = cancelPendingOf(ref);
+  return by !== null ? CANCELLING_TEXT(by) : null;
+}
+
 const CANCELLING_TEXT = (by: number) =>
   `Cancelling: Caracal could not confirm the cancellation, and it may still go through until the network passes ledger ${by} (about 5 minutes after it was sent). Do not share its pay link meanwhile: it may stop working. Reload the page in a few minutes.`;
 
@@ -876,7 +884,7 @@ export default function InvoicesPage() {
     if (outcome.kind !== "done") said = outcomeText(outcome, "Opening the invoice");
     else {
       // The sheet turns to "Pay link ready" with these (new-invoice.tsx), as the design's sheet does.
-      announceOpened({ link: `${window.location.origin}${payPath(ready.split, ref)}`, amount: formatUsdc(stroops), client: details.name, dueOn });
+      announceOpened({ link: `${window.location.origin}${payPath(ready.split, ref)}`, amount: formatUsdc(stroops), client: details.name, dueOn, split: ready.split, ref });
       setAmount("");
       setClient("");
       setDescription("");
@@ -1043,6 +1051,7 @@ export default function InvoicesPage() {
           {load.kind === "ready" && (
             <>
               <NewInvoice
+                heldBack={heldBack}
                 busy={busy}
                 notice={notice}
                 noticeClass={TONE_CLASS[noticeTone]}

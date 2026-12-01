@@ -12,7 +12,8 @@ afterEach(cleanUp);
 
 const mem = () => {
   const m = new Map<string, string>();
-  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  // removeItem added with Codex release R2 #1 (writeTaxAnswers removes a record it cannot replace), as localStorage has.
+  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
 
 describe("kept tax answers", () => {
@@ -31,7 +32,7 @@ describe("kept tax answers", () => {
   });
 
   it("a browser that will not store loses nothing but the answers", () => {
-    const s = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
+    const s = { getItem: () => null, setItem: () => { throw new Error("quota"); }, removeItem: () => {} };
     expect(() => writeTaxAnswers(s, "W1", 2026, { scope: "all", elsewhere: "", rent: "" })).not.toThrow();
     expect(readTaxAnswers(s, "W1", 2026)).toBeNull();
   });

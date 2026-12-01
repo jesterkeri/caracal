@@ -367,6 +367,23 @@ function DetailsCard({ e }: { e: Estimate }) {
             </div>
           </li>
         ))}
+        {e.declaredIncomeLines.map((l, i) => (
+          <li key={`d${i}`}>
+            <div className="li mo-li tx-wrap">
+              <span className="lic t-brown" aria-hidden="true">
+                <Ic id="i-pen" />
+              </span>
+              <span className="lt">
+                <b>{l.label}</b>
+                {/* The head says "other income", so it is listed here too (adversary zd1). */}
+                <span>Your answer, not checked on chain</span>
+              </span>
+              <span className="mo-end">
+                <b className="num tx-n">{naira(l.amountNgn)}</b>
+              </span>
+            </div>
+          </li>
+        ))}
         {e.reliefs.length === 0 && (
           <li>
             <div className="li mo-li tx-wrap">

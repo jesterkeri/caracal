@@ -4,7 +4,22 @@
 
 Built for the Stellar Buildathon 2026 (Nigeria chapter). Testnet only.
 
-> Status: build week, 25 to 30 November 2026. This README tracks what is real. Anything not marked **live** is still being built.
+Live app (Stellar testnet): https://caracal-wallet.vercel.app
+
+> Status at submission, 1 December 2026. This README tracks what is real. Anything not marked **live** is not built yet.
+
+## What is in the app
+
+| Page | What it does |
+|---|---|
+| Sign in and setup | Google sign-in, then a passkey smart wallet and the person's own split contract, created in two steps with fees sponsored |
+| Home | Safe to spend in naira, the three pots, Receive money (send an invoice or copy the wallet address) and Cash out |
+| Invoices | New invoice with a due date (7, 14 or 30 days, or a day on the calendar) and drafts; the passkey opens it on chain and gives a pay link to copy or share; a list of what is waiting, paid, cancelled or needs a look |
+| Pay link | The client connects a Stellar wallet and pays the exact USDC amount into the split contract, which splits it in the same transaction |
+| Money | The pots, payments as they arrived, and the split slider |
+| Tax | A naira estimate for 2026 from the payments on chain, with every rule and source shown; answers are kept per wallet so the estimate runs on its own next time |
+| Cash out | A SEP-24 withdrawal through the SDF test anchor |
+| Profile | Wallet address, appearance, amounts in naira or USDC, sign out |
 
 ## The problem
 
@@ -31,14 +46,14 @@ Caracal never holds user funds or keys. It is an estimate tool, not a tax advise
 
 | Step | Stellar feature | Status |
 |---|---|---|
-| Sign-up | Passkey smart wallet: a Soroban smart account via `smart-account-kit` and OpenZeppelin smart accounts | **live** (spike page `/wallet`), e.g. [wallet](https://stellar.expert/explorer/testnet/contract/CDK24QZKOWOF3JPDLFQI4YAGIUYJO4YBLFFMOS6BK3SQ2HAPICZL3FGX) |
+| Sign-up | Passkey smart wallet: a Soroban smart account via `smart-account-kit` and OpenZeppelin smart accounts | **live**, e.g. [wallet](https://stellar.expert/explorer/testnet/contract/CDK24QZKOWOF3JPDLFQI4YAGIUYJO4YBLFFMOS6BK3SQ2HAPICZL3FGX) |
 | No XLM needed | Fee sponsorship: our `/api/relay` server route builds and signs each transaction, then OpenZeppelin Channels fee-bumps it (wallet creation goes through SDF's testnet relayer proxy). Live for both: a passkey wallet deploying its own split contract went through Channels ([tx](https://stellar.expert/explorer/testnet/tx/81842cbc7b1a31b0492eca57c954e865a0d4ddd08f879054cb864d8e05e349a4)) | **live**: [deploy tx](https://stellar.expert/explorer/testnet/tx/77975e3e1a03c93603a03515566dc984eb22668336b7a60a6916163bcd9cf727), fee paid by the sponsor |
-| Client pays | Direct USDC `deposit` into the split contract; for XLM, a classic `path_payment_strict_receive` on the Stellar DEX first (XLM in, exact USDC out) | planned |
+| Client pays | Direct USDC `deposit` into the split contract from the invoice's pay link | **live** for USDC. Paying with XLM through a `path_payment_strict_receive` on the Stellar DEX is planned |
 | Payment arrives | Soroban split contract, one per user, emitting a `split` event per payment | **live** on testnet: [contract](https://stellar.expert/explorer/testnet/contract/CAQ6XR26TUJLHT7W2IRCYN3YRDI52FHV6D7FHJ47SH7FMWM5DKKEXV6M), [invoice](https://stellar.expert/explorer/testnet/tx/bc24a22ffcc4d69fe8b0d4538157df16f22c7b4f8f7db3bfa599aa7b94d633a3), [payment](https://stellar.expert/explorer/testnet/tx/7b4c51da532d16c49ff331b808b4decc7e02ddfe9ac0bc6c3d8f0260e48634fb) |
-| Invoice match | The owner opens each invoice on chain with its exact amount. A payment must quote the invoice and pay exactly that amount, once, so nobody can block an invoice by paying 1 stroop first | **live** in the contract; app side planned |
-| Ledger | Horizon payments and Soroban events indexed into Postgres; the tax engine reads this | planned |
-| Cash-out | SEP-24 interactive withdraw with SEP-45 (or SEP-10) auth on the SDF test anchor | planned |
-| Naira value | Oracle-shaped rate interface. Reflector has no NGN feed, so the CBN official rate is used and labelled | planned |
+| Invoice match | The owner opens each invoice on chain with its exact amount. A payment must quote the invoice and pay exactly that amount, once, so nobody can block an invoice by paying 1 stroop first | **live**: contract and app (open, pay link, pay, cancel) |
+| Ledger | The tax estimate reads the split contract's events straight from the public Soroban RPC (`getEvents`), and refuses to estimate when that history window does not reach back far enough | **live**. An indexer that keeps the full history is planned |
+| Cash-out | SEP-24 interactive withdraw with SEP-45 auth on the SDF test anchor | **live** on testnet (a simulated withdrawal, not naira reaching a bank) |
+| Naira value | Reflector has no NGN feed, so each payment is valued at the Central Bank of Nigeria's official NFEM rate for its day, read from the CBN and labelled as such | **live** |
 | Bonus | Claimable balances, CCTP inbound USDC | only if time allows |
 
 Details and sources for every choice are in [docs/research/verify-2026-11-25.md](docs/research/verify-2026-11-25.md).
@@ -81,7 +96,7 @@ cd contracts/split && cargo test
 ```
 
 ```
-corepack pnpm@10.32.1 -C apps/web dev     # http://localhost:3000/wallet
+corepack pnpm@10.32.1 -C apps/web dev     # http://localhost:3000
 ```
 
 Environment variables are optional on testnet; see `apps/web/.env.example`. Leave them commented out to use the defaults.

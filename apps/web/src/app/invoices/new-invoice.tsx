@@ -63,6 +63,9 @@ export type Opened = {
   amount: string;
   client: string;
   dueOn: string;
+  /** The invoice's split contract and reference, to check it again before its link is handed over. */
+  split?: string;
+  ref?: string;
 };
 const opened: { last: Opened | null; draftOf: string | null } = {
   last: null,
@@ -273,6 +276,7 @@ export function NewInvoice({
   tone,
   draft,
   children,
+  heldBack,
 }: {
   busy: string | null;
   notice: string | null;
@@ -280,6 +284,8 @@ export function NewInvoice({
   tone: string;
   draft: DraftFields;
   children: ReactNode;
+  /** Why this invoice's link must not be handed over now (paid, cancelled, or a cancellation pending), or null. */
+  heldBack?: (split: string, ref: string) => string | null;
 }) {
   const [open, setOpen] = useState(false);
   // Set when this sheet's form is sent: the first answer after it decides the stage.
@@ -315,7 +321,17 @@ export function NewInvoice({
     setCopied(null);
     setOpen(false);
   };
-  const copy = (link: string) => {
+  // Read again at the press, as the detail pane does: another tab may have seen it paid or cancelled (Codex release R2 #2).
+  const held = (o: Opened) => (heldBack && o.split && o.ref ? heldBack(o.split, o.ref) : null);
+  const share = (o: Opened) => {
+    const why = held(o);
+    if (why) return setCopied(why);
+    void navigator.share({ title: "Caracal invoice", url: o.link }).catch(() => {});
+  };
+  const copy = (o: Opened) => {
+    const why = held(o);
+    if (why) return setCopied(why);
+    const link = o.link;
     const failed = () =>
       setCopied("Could not copy. Select the link above instead.");
     try {
@@ -393,7 +409,7 @@ export function NewInvoice({
               <button
                 className="btn btn-outline sl"
                 type="button"
-                onClick={() => copy(ready.link)}
+                onClick={() => copy(ready)}
               >
                 <Ic id="i-copy" />
                 {copied === "Link copied." ? "Copied" : "Copy link"}
@@ -402,11 +418,7 @@ export function NewInvoice({
                 <button
                   className="btn btn-green sl"
                   type="button"
-                  onClick={() =>
-                    void navigator
-                      .share({ title: "Caracal invoice", url: ready.link })
-                      .catch(() => {})
-                  }
+                  onClick={() => share(ready)}
                 >
                   <Ic id="i-share" />
                   Share

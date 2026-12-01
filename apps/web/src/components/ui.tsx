@@ -53,8 +53,12 @@ export function Sheet({ open, onClose, title, children, labelledBy }: { open: bo
       aria-labelledby={labelledBy ?? (title ? "sheet-h" : undefined)}
       onClose={onClose}
       onClick={(e) => {
-        // A click on the backdrop (the dialog element itself, outside its content) closes it.
-        if (e.target === ref.current) onClose();
+        // A click on the backdrop closes it. The dialog element is the white sheet itself, padding included, so a
+        // click on it counts only when it lands outside its box (adversary zd3); a keyboard click has no position.
+        const d = ref.current;
+        if (e.target !== d || !d || (e.clientX === 0 && e.clientY === 0)) return;
+        const r = d.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose();
       }}
     >
       {open && (
