@@ -115,3 +115,7 @@ The 2026 rules live in `packages/tax/rules/NG/2026.json`, and every rule carries
 - Pro tax assistant: an agent that reads the person's payments and invoices and points out lawful ways to lower their tax (reliefs not claimed, records to keep), with sources, and always as an estimate, not tax advice.
 - Business accounts: sign-up for small businesses to manage revenue, invoices and business taxes alongside personal ones.
 - Bank linking, cards and mainnet are out of scope for the Buildathon.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
