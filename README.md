@@ -94,4 +94,6 @@ The 2026 rules live in `packages/tax/rules/NG/2026.json`, and every rule carries
 
 - Everything marked "building" or "planned" above.
 - Proof of income statement, Tax ID registration help, filing reminders and full runway forecasting are roadmap items.
+- Money arrived: today only a payment through an invoice's pay link is split into Tax, Goal and Spend. USDC sent straight to the wallet address stays in the wallet, and Receive money says so. Next, Caracal will notice such a payment and ask what it was for and whether it goes through the split, then sort it into the pots and count it in the tax estimate.
+- Split per invoice: on testnet the split can be changed at any time. On mainnet, free accounts will have one split for all their invoices.
 - Bank linking, cards and mainnet are out of scope for the Buildathon.
