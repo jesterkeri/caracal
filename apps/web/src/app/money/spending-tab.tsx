@@ -236,7 +236,7 @@ export function SpendingTab(x: SpendingProps) {
           <p className="mo-note">
             Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <R rate={r.rate} /> per USD, CBN official rate, {shortDay(r.day)}
             {r.day !== x.today ? " (the latest CBN published)" : ""}.{" "}
-            {rc && !rc.foots && s.heldKobo <= s.spendKobo && <Amt ngn={null} usdc={<>In USDC each amount is rounded to the cent on its own, so the rows can differ from the total by a cent. </>} />}
+            {rc && (rc.moved || !rc.foots) && s.heldKobo <= s.spendKobo && <Amt ngn={null} usdc={<>{rc.moved ? "In USDC each amount is rounded to the cent on its own, and a row here may take a cent more or less so the rows add up, so it can differ by that cent from the same amount elsewhere on the page. " : "In USDC each amount is rounded to the cent on its own, so the rows can differ from the total by a cent. "}</>} />}
             {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
           </p>
           </div>
