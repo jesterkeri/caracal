@@ -47,7 +47,65 @@ export function passkeyBlockedMessage(e: unknown): string | null {
 
 type WebAuthnFns = { startRegistration: (o: never) => Promise<unknown>; startAuthentication: (o: never) => Promise<unknown> };
 
-/** The kit's two passkey calls, each turning an answer that did not come from the browser into PasskeyBlockedError. */
+const isNative = (f: unknown): f is (...a: unknown[]) => Promise<unknown> =>
+  typeof f === "function" && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f));
+
+/**
+ * For one retry, makes navigator.credentials the browser's own: the real container (from Navigator.prototype's getter,
+ * past any proxy) with get and create from CredentialsContainer.prototype, or, when an extension patched those, from a
+ * fresh same-origin frame's. Returns the undo, or null when no untouched function can be found (then nothing changed).
+ * Bitwarden, for one, sets navigator.credentials.get and .create on the instance and throws "Something went wrong."
+ * when it has no answer; the prototype stays the browser's (debug agent, 1 Dec, proven in Chromium with a virtual
+ * authenticator: the retry gets a real assertion and a real new passkey).
+ */
+function installBrowserCredentials(): (() => void) | null {
+  if (typeof window === "undefined" || typeof navigator === "undefined" || typeof CredentialsContainer === "undefined") return null;
+  let frame: HTMLIFrameElement | null = null;
+  try {
+    let real = Object.getOwnPropertyDescriptor(Navigator.prototype, "credentials")?.get?.call(navigator) as CredentialsContainer | undefined;
+    let get: unknown = CredentialsContainer.prototype.get;
+    let create: unknown = CredentialsContainer.prototype.create;
+    if (!real || !isNative(get) || !isNative(create)) {
+      frame = document.createElement("iframe");
+      frame.style.display = "none";
+      frame.setAttribute("aria-hidden", "true");
+      frame.tabIndex = -1;
+      document.body.appendChild(frame);
+      const w = frame.contentWindow as (Window & typeof globalThis) | null;
+      get = w?.CredentialsContainer?.prototype.get;
+      create = w?.CredentialsContainer?.prototype.create;
+      real = w ? (Object.getOwnPropertyDescriptor(w.Navigator.prototype, "credentials")?.get?.call(w.navigator) as CredentialsContainer | undefined) : undefined;
+      if (!real || !isNative(get) || !isNative(create)) {
+        frame.remove();
+        return null;
+      }
+    }
+    const container = real;
+    const g = get as (o?: CredentialRequestOptions) => Promise<Credential | null>;
+    const c = create as (o?: CredentialCreationOptions) => Promise<Credential | null>;
+    const shim = { get: (o?: CredentialRequestOptions) => g.call(container, o), create: (o?: CredentialCreationOptions) => c.call(container, o) };
+    const before = Object.getOwnPropertyDescriptor(navigator, "credentials");
+    Object.defineProperty(navigator, "credentials", { configurable: true, get: () => shim });
+    const used = frame;
+    return () => {
+      try {
+        if (before) Object.defineProperty(navigator, "credentials", before);
+        else delete (navigator as unknown as { credentials?: unknown }).credentials;
+      } finally {
+        used?.remove();
+      }
+    };
+  } catch {
+    frame?.remove();
+    return null;
+  }
+}
+
+/**
+ * The kit's two passkey calls. A failure that did not come from the browser (an extension answered instead) is tried
+ * once more with the browser's own passkey functions, so the prompt appears; a password manager that answers, or the
+ * browser's own refusal, is never bypassed. If that is not possible or also fails that way, PasskeyBlockedError.
+ */
 export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
   const guard =
     <A extends unknown[], R>(f: (...a: A) => Promise<R>) =>
@@ -55,8 +113,20 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
       try {
         return await f(...a);
       } catch (e) {
-        if (notFromBrowser(e)) throw new PasskeyBlockedError(e instanceof Error ? e.message : String(e), { cause: e });
-        throw e;
+        if (!notFromBrowser(e)) throw e;
+        const said = e instanceof Error ? e.message : String(e);
+        // Only an extension's plain Error is retried (Bitwarden's "Something went wrong."); one that names itself
+        // otherwise keeps the message, as before.
+        const restore = e instanceof Error && e.name === "Error" ? installBrowserCredentials() : null;
+        if (!restore) throw new PasskeyBlockedError(said, { cause: e });
+        try {
+          return await f(...a);
+        } catch (again) {
+          if (notFromBrowser(again)) throw new PasskeyBlockedError(again instanceof Error ? again.message : String(again), { cause: again });
+          throw again;
+        } finally {
+          restore();
+        }
       }
     };
   return { ...fns, startRegistration: guard(fns.startRegistration), startAuthentication: guard(fns.startAuthentication) };
