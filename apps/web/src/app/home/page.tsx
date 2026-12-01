@@ -5,6 +5,7 @@
 // Cash out links to /cashout, New invoice to /invoices. Left out: the Unpaid invoices tab (Home does not read invoices).
 // Left out until after submission (Joshua, 28 Nov): Money arrived.
 
+import CaracalMark from "@/components/caracal-mark";
 import { useMemo, useState } from "react";
 import "../money/money.css";
 import { Amt, Loader, Sheet, useToast } from "@/components/ui";
@@ -15,6 +16,7 @@ import { HELD_KEEP, heldRowsUnits, receiptUnits, safeToSpend, safeUnitsOf, share
 import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
+import { MONEY_SPLIT_HREF } from "@/lib/split/prefill";
 import { explorerLink } from "@/lib/stellar/config";
 import { Big, N, R, kobo } from "../money/parts";
 import { GreetName } from "@/components/app-nav";
@@ -69,9 +71,7 @@ export default function HomePage() {
         {today && <p className="date">{longDay(today)}</p>}
       </div>
       <a className="head-mark" href="/home" aria-label="Caracal home">
-        <svg className="mark" aria-hidden="true">
-          <use href="#mark" />
-        </svg>
+        <CaracalMark className="mark brand-mark" />
         <span>Caracal</span>
       </a>
       <div className="head-actions">
@@ -331,7 +331,7 @@ export default function HomePage() {
           <h2 id="pots-h">
             Pots <span className="count">3</span>
           </h2>
-          <a className="link-btn sl" href="/money#savings">
+          <a className="link-btn sl" href={MONEY_SPLIT_HREF}>
             Edit split <Ic id="i-chev" />
           </a>
         </div>
@@ -347,9 +347,6 @@ export default function HomePage() {
             null,
             <>
               <span>An estimate, not tax advice</span>
-              <a className="pc-open" href="/tax">
-                See tax estimate <Ic id="i-chev" />
-              </a>
             </>,
           )}
           {pot(
@@ -379,11 +376,17 @@ export default function HomePage() {
             null,
             <>
               <span>{pots.spend === ZERO ? "Nothing here yet" : ""}</span>
-              <a className="pc-open" href="/money#spending">
-                See Safe to spend <Ic id="i-chev" />
-              </a>
             </>,
           )}
+        </div>
+        {/* Outside the stacked cards, so the next card, the tab bar and the + button never sit over them */}
+        <div className="pot-links">
+          <a className="pc-open" href="/tax">
+            See tax estimate <Ic id="i-chev" />
+          </a>
+          <a className="pc-open" href="/money#spending">
+            See Safe to spend <Ic id="i-chev" />
+          </a>
         </div>
       </section>
     );

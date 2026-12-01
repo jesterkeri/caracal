@@ -1,9 +1,11 @@
 "use client";
 
+import CaracalMark from "@/components/caracal-mark";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
+import { SPLIT_POTS_HREF, MONEY_SPLIT_HREF } from "@/lib/split/prefill";
 
 // The app's frame, 1:1 with the Claude Design mockup (design/site/home.html: .sidebar, .tabbar, .fab, .fab-menu; styles in
 // src/styles/design/app.css). Laptops: the expanded navigation rail (brand, links, testnet chip, account). Phones: the
@@ -76,9 +78,7 @@ const I = ({ id, cls = "i" }: { id: string; cls?: string }) => (
 export function Brand() {
   return (
     <a className="brand" href="/home">
-      <svg className="mark" aria-hidden="true">
-        <use href="#mark" />
-      </svg>
+      <CaracalMark className="mark brand-mark" />
       Caracal
     </a>
   );
@@ -102,7 +102,8 @@ function Account() {
 
 /** The + button's menu on phones (the mockup's .fab-menu), with the actions this build has. */
 const FAB_ITEMS: { href: string; label: string; cls: string; disc: string; icon: string }[] = [
-  { href: "/split", label: "Edit split", cls: "fi-green", disc: "disc-green", icon: "i-goal" },
+  { href: MONEY_SPLIT_HREF, label: "Edit split", cls: "fi-green", disc: "disc-green", icon: "i-goal" },
+  { href: SPLIT_POTS_HREF, label: "Move or withdraw", cls: "fi-green", disc: "disc-green", icon: "i-money" },
   { href: "/cashout", label: "Cash out to naira", cls: "fi-brown", disc: "disc-brown", icon: "i-cashout" },
   { href: "/invoices", label: "New invoice", cls: "fi-green", disc: "disc-green", icon: "i-invoice" },
 ];

@@ -5,7 +5,7 @@
 // /money/earnings, and the person's own plans from this browser. A tab shows only once both reads are in; a read that
 // fails says so, with Try again, and nothing on the page is guessed.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "@/styles/design/profile.css";
 import "@/styles/design/invoices.css";
 import "@/styles/design/money.css";
@@ -55,6 +55,22 @@ const secOf = (h: string): Sec =>
     : h === "spending"
       ? h
       : "earnings";
+
+/**
+ * Money reads its address's #section when it loads. A link to /money#split followed while Money is open (the + menu's Edit
+ * split) only changes the hash, so the page is loaded again there, as it is from any other page, and the slider opens
+ * (adversary u1). Only #split: Money's own tabs change the hash without this event (replaceState).
+ */
+function ReloadOnSplitHash() {
+  useEffect(() => {
+    const f = () => {
+      if (window.location.hash === "#split") window.location.reload();
+    };
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  return null;
+}
 
 export default function MoneyPage() {
   const { who, split, earnings, plans, taxSeen, savePlans, retry } = useMoney();
@@ -367,6 +383,7 @@ export default function MoneyPage() {
   const at = SECS.findIndex(([s]) => s === sec);
   return (
     <main className="main" id="main" tabIndex={-1}>
+      <ReloadOnSplitHash />
       <div className="page-head">
         <div>
           <h1 id="title">Money</h1>

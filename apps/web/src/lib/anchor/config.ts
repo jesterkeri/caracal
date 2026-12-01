@@ -28,5 +28,5 @@ export const SIMULATION_NOTE =
 export const STAMP_DUTY_NOTE = {
   text: "Stamp duty may apply to a cash-out. The rule puts the duty at 1.5% of the amount, paid by the party receiving the tokens, so on a cash-out that is usually the buyer, not you. Caracal shows this note only. It deducts nothing and does not collect any duty.",
   source:
-    "Nigeria Tax Act (NTA), Ninth Schedule item 33, as reported by PwC and KPMG. These are secondary sources: the gazetted text could not be read, so check the rule with a tax adviser (docs/research/verify-2026-11-25.md section 9).",
+    "Nigeria Tax Act (NTA), Ninth Schedule item 33, as reported by PwC and KPMG. These are secondary sources: the official text could not be read, so check the rule with a tax adviser.",
 } as const;

@@ -335,3 +335,6 @@
 .split-v-move :is(.split-summary, .split-wd, .split-ch),
 .split-v-pots :is(.split-summary, .split-ch) { display: none; }
 main.page:has(.split-v-confirm) > .lead { display: none; }
+
+/* The approved Caracal mark (components/caracal-mark.tsx) in the rail and Home's head, coloured as the app icon is. */
+.brand-mark { color: var(--color-green-text); }

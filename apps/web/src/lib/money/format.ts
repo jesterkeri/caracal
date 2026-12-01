@@ -32,6 +32,9 @@ export function rateText(rate: string): string {
 }
 
 export const usdcText = (units: bigint) => `${unitsText(units)} USDC`;
+
+/** unitsPlain with at least two decimals ("190.50", "12.3456789", "100.00"): the same exact value, written as the app writes USDC. */
+export const unitsPlain2 = (units: bigint): string => unitsPlain(units).replace(/^(-?\d+)$/, "$1.00").replace(/^(-?\d+\.\d)$/, "$10");
 /** A plain number with two decimals, for amounts that are already only for display (chart labels). */
 export const num2 = (v: number) => fmt.format(v);
 

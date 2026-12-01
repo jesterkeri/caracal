@@ -71,6 +71,14 @@ export function SpendingTab(x: SpendingProps) {
   // In USDC every figure of the receipt is to the cent and they add up: Spend pot less the held-back rows is Safe to spend (adversary p11).
   // Subscriptions and goals keep their own cents, as their lines show them in USDC; the cent that makes it add up goes to bills or tax.
   const rc = r && s && x.spendUnits !== null ? receiptUnits(x.spendUnits, s, heldRowsUnits(s, subs, r.rate), r.rate, HELD_KEEP) : null;
+  // The rows the receipt shows, so its footnote speaks only of those.
+  const taxRowShown = !!s && s.taxGapKobo > ZERO && !!x.taxSeen;
+  // What brought Safe to spend to nothing, named from the held-back rows that are not zero.
+  const used = s
+    ? [s.billsKobo > ZERO && "bills", s.subsKobo > ZERO && "subscriptions", s.goalGapKobo > ZERO && "your goal's monthly saving", s.taxGapKobo > ZERO && "tax not yet in the Tax pot"].filter((v): v is string => !!v)
+    : [];
+  const whyZero = s && s.safeKobo === ZERO && !empty ? `Nothing is safe to spend because ${used.length > 0 ? used.join(", ").replace(/, ([^,]*)$/, " and $1") : "what is held back"} use up your Spend pot.` : null;
+
   const hero =
     x.spendUnits === null || !r || !s ? (
       <section className="iv-hero-wrap" aria-label="Summary">
@@ -126,6 +134,7 @@ export function SpendingTab(x: SpendingProps) {
             />
           )}
         </span>
+        {whyZero && <span className="iv-sub">{whyZero}</span>}
         <span className="iv-row">
           <span className="iv-stat">
             <b className="num">
@@ -237,7 +246,11 @@ export function SpendingTab(x: SpendingProps) {
             Held back money stays in your Spend pot. Nothing is moved; it is just not counted as spendable. Naira at <R rate={r.rate} /> per USD, CBN official rate, {shortDay(r.day)}
             {r.day !== x.today ? " (the latest CBN published)" : ""}.{" "}
             {rc && (rc.moved || !rc.foots) && s.heldKobo <= s.spendKobo && <Amt ngn={null} usdc={<>{rc.moved ? "In USDC each amount is rounded to the cent on its own, and a row here may take a cent more or less so the rows add up, so it can differ by that cent from the same amount elsewhere on the page. " : "In USDC each amount is rounded to the cent on its own, so the rows can differ from the total by a cent. "}</>} />}
-            {x.taxSeen ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, an estimate, not tax advice.` : "No tax estimate yet: open the Tax page to make one, and Safe to spend holds back what the Tax pot does not cover. Tax is an estimate, not tax advice."}
+            {taxRowShown
+              ? `Tax is your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen!.asOf)))}, an estimate, not tax advice.`
+              : x.taxSeen
+                ? `Your Tax pot already covers your Tax page estimate of ${shortDay(lagosToday(new Date(x.taxSeen.asOf)))}, so nothing is held back for tax. It is an estimate, not tax advice.`
+                : "No tax estimate yet, so nothing is held back for tax. Open the Tax page to make one. Tax is an estimate, not tax advice."}
           </p>
           </div>
         </FoldBody>

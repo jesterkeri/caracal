@@ -9,7 +9,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Ic } from "@/components/design/parts";
 import { Sheet } from "@/components/ui";
-import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsText } from "@/lib/money/format";
+import { koboText, longDay, shortDay, unitsOf, unitsPlain, unitsPlain2, unitsText } from "@/lib/money/format";
 import { EVERY_MONTHS, goalDates, goalMonth, monthlyOf, scaled, subMonthlyKobo, unitsToKobo, type Bill, type Every, type Goal, type Sub } from "@/lib/money/math";
 import { MAX_GOALS, PLANS_CHANGED, isDay, reshare, type Kind, type Plans, type SaveResult } from "@/lib/money/plans";
 import { MAX_TRIES, QLIST, answersMatch, keepsTries, makeQuestion, readQuestions, readTries, writeQuestions, writeTries } from "@/lib/money/questions";
@@ -502,7 +502,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
   const g = x.plans.goals[x.plans.gi] ?? x.plans.goals[0];
   // Once the goal's date has passed, a move is not "before" it; the questions are still asked (adversary d22).
   const passed = g !== undefined && g.by < x.today;
-  const [amt, setAmt] = useState(unitsPlain(pot));
+  const [amt, setAmt] = useState(unitsPlain2(pot));
   const [stage, setStage] = useState<"amount" | "questions" | "paused" | "unkept">(() => (readTries(browserStore, x.wallet).pausedUntil !== null ? "paused" : "amount"));
   // Wrong tries in this sheet, also when this browser stops keeping the stored count mid-way: the sheet still pauses after three.
   const [mine, setMine] = useState(0);
@@ -525,7 +525,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
   const next = (e: FormEvent) => {
     e.preventDefault();
     if (!v) return setErr("Enter an amount");
-    if (!ok) return setErr(`Your Goal pot has ${unitsPlain(pot)} USDC`);
+    if (!ok) return setErr(`Your Goal pot has ${unitsPlain2(pot)} USDC`);
     setErr(undefined);
     // Questions set are asked even when no goal is kept here (plans cleared, or another browser's): they guard the pot.
     if (!qs) return go();
@@ -581,7 +581,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
     return (
       <form noValidate onSubmit={check}>
         <p className="small">
-          You are taking {unitsPlain(v!)} USDC out of your Goal pot{g && !passed ? ` before ${longDay(g.by)}` : ""}. Answer these, then confirm the move with your passkey on your split page.
+          You are taking {unitsPlain2(v!)} USDC out of your Goal pot{g && !passed ? ` before ${longDay(g.by)}` : ""}. Answer these, then confirm the move with your passkey on your split page.
         </p>
         {qs.map((qq, i) => (
           <label key={i} className="field">
@@ -618,7 +618,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
       )}
       <AmountLine id="m-amt" after="USDC" value={amt} onChange={setAmt} label="Amount in USDC" describedBy="m-help e-mamt" >
       <span className="ah-sub num" id="m-help">
-        {vK !== null && <>About <N kobo={vK} />, </>}from your Goal pot of {unitsPlain(pot)} USDC
+        {vK !== null && <>About <N kobo={vK} />, </>}from your Goal pot of {unitsPlain2(pot)} USDC
       </span>
       <span className="fe" id="e-mamt" role="alert">
         {err}
@@ -632,7 +632,7 @@ function MoveForm(x: Common & { goalPotUnits: bigint; goalThisMonthUnits: bigint
             [100, "All"],
           ] as const
         ).map(([p, l]) => (
-          <button key={p} type="button" className="dchip sl" onClick={() => setAmt(unitsPlain((pot * BigInt(p)) / BigInt(100)))}>
+          <button key={p} type="button" className="dchip sl" onClick={() => setAmt(unitsPlain2((pot * BigInt(p)) / BigInt(100)))}>
             {l}
           </button>
         ))}
