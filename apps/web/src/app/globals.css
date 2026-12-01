@@ -288,7 +288,9 @@
   html:has(.setup-foot) .tabbar, html:has(.setup-foot) .fab, html:has(.setup-foot) .fab-menu, html:has(.setup-foot) .fab-scrim { display: none; }
   /* /wallet's Disconnect would out-weigh the dock's Next during setup: a small muted link there. */
   html:has(.setup-foot) .wallet-disconnect { min-height: 0; width: auto; align-self: flex-start; padding: 0; background: none; box-shadow: none; font-size: 0.875rem; font-weight: 500; color: var(--c-muted); text-decoration: underline; text-underline-offset: 3px; }
-  html:has(.setup-foot) body { padding-bottom: 7rem; }
+  /* Room for the dock inside the app frame (.shell paints the page and is at least the window's height): on body it
+     made the page taller than the window and left a bare band under the frame (Joshua, 1 Dec). */
+  html:has(.setup-foot) .shell { padding-bottom: 7rem; }
   /* /split during setup (Joshua, 30 Nov: the step "offers nothing" past the deploy): with nothing in the pots yet,
      Withdraw, Move and Change the split are left to the Money tab and /split, so the step ends at the pots and Next. */
   html:has(.setup-foot) .split-manage { display: none; }
@@ -301,7 +303,9 @@
   @media (min-width: 1024px) {
     html:has(.setup-foot) { --setup-panel: min(22rem, 28vw); }
     /* The design's rail is the shell's first 248px column; the step panel sits 16px past it and the page after the panel. */
-    html:has(.setup-foot) body { padding-bottom: 6rem; }
+    /* The rail is the window's height, so the dock's room goes under the page column, not under the frame. */
+    html:has(.setup-foot) .shell { padding-bottom: 0; }
+    html:has(.setup-foot) .shell > main.page { padding-bottom: 6rem; }
     html:has(.setup-foot) .shell > main.page { margin-left: calc(var(--setup-panel) + 2rem); }
     html:has(.setup-foot) main.page { max-width: 36rem; padding-top: 3.5rem; }
     html:has(.setup-foot) main.page > h1.h1 { display: block; }
