@@ -138,8 +138,10 @@ export default function TaxPage() {
     // Answers different from the ones kept make Money's kept estimate stale at once, whatever this request ends in: Safe to
     // spend never stands on tax worked out from answers the person has since changed (adversary zl1). Unchanged answers
     // keep it, so a service that could not answer changes nothing.
-    const before = readTaxAnswers(browserStore, wallet, TAX_YEAR);
-    if (before !== null && !sameAnswers(before, a) && !forgetMoneyEstimate(wallet)) return setRun({ kind: "failed", message: MONEY_KEPT });
+    // A record that cannot be read may be older answers, so it counts as different (adversary zp1).
+    const before = peekTaxAnswers(browserStore, wallet, TAX_YEAR);
+    const changed = before === "unreadable" || (before !== null && !sameAnswers(before, a));
+    if (changed && !forgetMoneyEstimate(wallet)) return setRun({ kind: "failed", message: MONEY_KEPT });
     if (!writeTaxAnswers(browserStore, wallet, TAX_YEAR, a)) {
       asked++;
       inFlight?.abort();
