@@ -11,12 +11,10 @@ import { xdr } from "@stellar/stellar-sdk";
 const failing = (e: unknown) => guardWebAuthn({ startRegistration: async (_o: never) => Promise.reject(e), startAuthentication: async (_o: never) => Promise.reject(e) });
 
 describe("what answered the passkey request", () => {
-  it("an extension's plain Error becomes a message that says what to do, and keeps what it said", async () => {
+  it("an extension's plain Error becomes a short message that says what to do", async () => {
     const err = await failing(new Error("Something went wrong.")).startAuthentication({} as never).catch((e) => e);
     expect(err).toBeInstanceOf(PasskeyBlockedError);
-    expect(err.message).toContain('it said: "Something went wrong"');
-    expect(err.message).toContain("Nothing was signed or sent.");
-    expect(err.message).toContain("private window");
+    expect(err.message).toBe("A browser extension blocked your passkey, so nothing was sent. Try again in a private window, or turn off wallet and password extensions for this site.");
   });
   it("creating a passkey is guarded the same way", async () => {
     await expect(failing(new Error("nope")).startRegistration({} as never)).rejects.toBeInstanceOf(PasskeyBlockedError);
@@ -39,7 +37,7 @@ describe("what answered the passkey request", () => {
   });
   it("the message is found through the kit's own wrapping (cash-out reads it there)", () => {
     const kitErr = wrapError(new PasskeyBlockedError("Something went wrong."), 5002);
-    expect(passkeyBlockedMessage(kitErr)).toContain("crypto-wallet or password-manager extension");
+    expect(passkeyBlockedMessage(kitErr)).toContain("A browser extension blocked your passkey");
     expect(passkeyBlockedMessage(new Error("other"))).toBeNull();
   });
 });
@@ -52,7 +50,7 @@ describe("the split page says it", () => {
     } as unknown as WriteKit;
     const out = await sendSplitCall(kit, xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({ contractAddress: xdr.ScAddress.scAddressTypeContract(Buffer.alloc(32) as never), functionName: "set_split", args: [] })), "set_split", "C".padEnd(56, "A"), async () => tx);
     expect(out.kind).toBe("stopped");
-    expect(out.kind === "stopped" && out.message).toContain("Nothing was signed or sent.");
+    expect(out.kind === "stopped" && out.message).toContain("nothing was sent");
   });
 });
 

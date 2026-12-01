@@ -12,13 +12,13 @@ export class PasskeyBlockedError extends Error {
   }
 }
 
+/** What the person is told (Joshua, 1 Dec: short). What the extension said goes to the console, not the screen. */
+export const PASSKEY_BLOCKED =
+  "A browser extension blocked your passkey, so nothing was sent. Try again in a private window, or turn off wallet and password extensions for this site.";
+
 export function passkeyBlockedText(said: string): string {
-  const quoted = said.trim() === "" ? "" : ` (it said: "${said.trim().replace(/[.\s]+$/, "")}")`;
-  return (
-    `Your passkey could not be used: something in this browser answered the passkey request instead of the browser itself, ` +
-    `most often a crypto-wallet or password-manager extension${quoted}. Nothing was signed or sent. ` +
-    `Open Caracal in a private window, or turn that extension off for this site, then try again.`
-  );
+  if (typeof console !== "undefined") console.error("passkey request answered by something other than the browser:", said);
+  return PASSKEY_BLOCKED;
 }
 
 const isDomException = (e: unknown) => typeof DOMException !== "undefined" && e instanceof DOMException;
@@ -30,6 +30,9 @@ export function notFromBrowser(e: unknown): boolean {
   if (e instanceof Error && isDomException(e.cause)) return false;
   // The browser's own argument checks, and @simplewebauthn's "this browser has no WebAuthn": not an extension.
   if (e instanceof TypeError) return false;
+  // @simplewebauthn cancels a prompt still open when a new passkey request starts, with its own AbortError
+  // (code ERROR_CEREMONY_ABORTED, the cause a plain Error): the prompt was closed, not answered by an extension (adversary k1).
+  if (e instanceof Error && (e.name === "AbortError" || (e as { code?: unknown }).code === "ERROR_CEREMONY_ABORTED")) return false;
   if (e instanceof Error && e.message === "WebAuthn is not supported in this browser") return false;
   return true;
 }
