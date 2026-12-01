@@ -292,6 +292,8 @@
   /* /split during setup (Joshua, 30 Nov: the step "offers nothing" past the deploy): with nothing in the pots yet,
      Withdraw, Move and Change the split are left to the Money tab and /split, so the step ends at the pots and Next. */
   html:has(.setup-foot) .split-manage { display: none; }
+  /* During setup the summary's ways off the page (to Money, to the pots) wait until setup is done. */
+  html:has(.setup-foot) .split-leave { display: none; }
   /* on a phone the list of steps and the word Back are for screen readers only */
   .setup-steps, .setup-sr, .setup-back-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Laptop: the hero is a full-height panel beside the menu that also lists the steps; the page sits to its right under
@@ -319,3 +321,11 @@
     .setup-back-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
   }
 
+
+/* /split shows one thing at a time (Joshua, 1 Dec: "split should only have split"; lib/split/prefill.ts splitViewOf).
+   The split alone by default; the Money slider's new split to confirm; a move with its pots; the pots, withdraw and move. */
+.split-v-split :is(.split-pots, .split-wd, .split-mv, .split-ch),
+.split-v-confirm :is(.split-summary, .split-pots, .split-wd, .split-mv),
+.split-v-move :is(.split-summary, .split-wd, .split-ch),
+.split-v-pots :is(.split-summary, .split-ch) { display: none; }
+main.page:has(.split-v-confirm) > .lead { display: none; }

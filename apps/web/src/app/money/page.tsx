@@ -31,7 +31,8 @@ const SECS: [Sec, string][] = [
   ["savings", "Savings"],
   ["spending", "Spending"],
 ];
-const secOf = (h: string): Sec => (h === "savings" || h === "spending" ? h : "earnings");
+// "#split" is Savings with the split slider open (lib/split/prefill.ts MONEY_SPLIT_HREF, the split page's Change your split).
+const secOf = (h: string): Sec => (h === "savings" || h === "split" ? "savings" : h === "spending" ? h : "earnings");
 
 export default function MoneyPage() {
   const { who, split, earnings, plans, taxSeen, savePlans, retry } = useMoney();

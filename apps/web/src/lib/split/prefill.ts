@@ -22,3 +22,22 @@ export function prefillOf(search: string): Prefill {
 /** The link to the split page for these values. */
 export const splitChangeHref = (tax: string, goal: string) => `/split?tax=${encodeURIComponent(tax)}&goal=${encodeURIComponent(goal)}#change`;
 export const splitMoveHref = (amount: string) => `/split?move=goal&amount=${encodeURIComponent(amount)}#move`;
+
+/**
+ * Which part of the split page a link opens (Joshua, 1 Dec: "split should only have split"):
+ * - "confirm": the Money slider's new split, to sign with the passkey, and nothing else;
+ * - "move": a move from the Money page, with the pots it moves between;
+ * - "pots": the pots, withdraw and move, from the split page's own link;
+ * - "split": the split alone (the default).
+ */
+export type SplitView = "split" | "confirm" | "move" | "pots";
+export function splitViewOf(search: string): SplitView {
+  const p = prefillOf(search);
+  if (p.newTax !== undefined) return "confirm";
+  if (p.moveAmount !== undefined) return "move";
+  return new URLSearchParams(search).get("view") === "pots" ? "pots" : "split";
+}
+/** The split page's pots, withdraw and move. */
+export const SPLIT_POTS_HREF = "/split?view=pots";
+/** Money's Savings tab with the split slider open. */
+export const MONEY_SPLIT_HREF = "/money#split";

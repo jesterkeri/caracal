@@ -322,7 +322,14 @@ export function SavingsTab(x: SavingsProps) {
 function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
   // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
   const saved = { tax: taxBps, goal: goalBps };
-  const [open, setOpen] = useState(false);
+  // Opened from the split page's Change your split (/money#split): the slider is shown open and scrolled to.
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.location.hash === "#split");
+  // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
+  const here = (el: HTMLElement | null) => {
+    if (!el || window.location.hash !== "#split") return;
+    history.replaceState(null, "", "#savings");
+    el.scrollIntoView({ block: "start" });
+  };
   const [cur, setCur] = useState(saved);
   const [drag, setDrag] = useState<"tax" | "goal" | null>(null);
   const sp = 10_000 - cur.tax - cur.goal;
@@ -351,7 +358,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
     else setGoal(Math.round(Math.max(0, Math.min(max.goal * 100, ((x - 21) / us) * 10_000 - cur.tax)) / 100) * 100);
   };
   return (
-    <section className={`mo-split li-acc ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
+    <section ref={here} className={`mo-split li-acc ${open ? "open" : ""}`} aria-labelledby="split-h" id="split">
       <button className="li sl" type="button" aria-expanded={open} aria-controls="split-body" id="split-btn" onClick={() => setOpen(!open)}>
         <span className="lic t-green">
           <Ic id="i-pie" />
