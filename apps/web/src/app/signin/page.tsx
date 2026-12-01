@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import CaracalMark from "@/components/caracal-mark";
 import { followAccount, followSignInOrOut, readSignInState, type SignInState } from "@/lib/auth/account";
 import { SIGNIN_ERRORS, authErrorLabel, signinErrorMessage, upstreamErrorCode, upstreamLogLabel, type SigninErrorCode } from "@/lib/auth/signin-errors";
-import { SIGN_OUT_FAILED, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
+import { SIGN_OUT_FAILED, WALLET_OWNER_KEY, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
 import { getKit } from "@/lib/stellar/kit";
@@ -17,6 +17,14 @@ let signingOutHere = false;
 // A sign-out that failed leaves the session as it was, so the check's result
 // still applies.
 let signOutsHere = 0;
+/** True when this browser keeps a wallet bound to this account (a read: it changes nothing). */
+function hasWalletHere(userId: string): boolean {
+  try {
+    return browserStore.getItem(WALLET_OWNER_KEY) === userId;
+  } catch {
+    return false;
+  }
+}
 /** Supabase's error from the address fragment, kept briefly for an effect run again at once (see the effect). */
 let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null = null;
 /**
@@ -95,6 +103,12 @@ export default function SignIn() {
     readSignInState(auth)
       .then((now) => {
         if (gone) return;
+        // Someone signed in whose wallet is saved in this browser for this account has nothing to do here: Home is next.
+        // Read only (nothing is disconnected or forgotten); Home restores the wallet itself.
+        if (now.kind === "verified" && hasWalletHere(now.id)) {
+          window.location.replace("/home");
+          return;
+        }
         // An error already shown (a sign-out that failed meanwhile) is kept. A failed sign-in from the address is told
         // only to someone signed out, who sees Continue with Google: a person signed in already (an old attempt came
         // back) is not told to press a button the page does not show (adversary s1).
