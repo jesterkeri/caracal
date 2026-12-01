@@ -78,6 +78,9 @@ type Call = { native: boolean; answered: boolean };
  */
 let starting: Call | null = null;
 
+/** Counts guarded requests as they start: a request a newer one has replaced is never retried, so its retry cannot close the newer one's prompt (adversary k4). */
+let started = 0;
+
 /**
  * While any guarded request is open, navigator.credentials is a router: each request's call goes to what the page had
  * (an extension's functions, if one replaced them) or, for a retry, to the browser's own, and the router notes whether
@@ -98,7 +101,8 @@ function openRouter(): (() => void) | null {
           const call = starting;
           starting = null;
           const n = call?.native ? router?.native : null;
-          const p = n ? n[method].call(n.container, o) : page[method](o);
+          // A manager may answer with the credential itself rather than a promise; the browser's functions always return one (adversary k4).
+          const p = Promise.resolve(n ? n[method].call(n.container, o) : page[method](o));
           if (call) p.then(() => void (call.answered = true), () => {});
           return p;
         };
@@ -193,6 +197,7 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
     <A extends unknown[], R>(f: (...a: A) => Promise<R>) =>
     async (...a: A): Promise<R> => {
       const close = openRouter();
+      const mine = ++started;
       try {
         const first: Call = { native: false, answered: false };
         try {
@@ -202,7 +207,7 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
           const said = typeof e === "object" && e !== null && typeof (e as Error).message === "string" ? (e as Error).message : String(e);
           // Only an extension's plain Error that failed the request itself is retried (Bitwarden's "Something went
           // wrong."): one that answered and then broke, or names itself otherwise, keeps the message, as before.
-          const retry = close !== null && !first.answered && nameOf(e) === "Error" && browserCredentials() !== null;
+          const retry = close !== null && mine === started && !first.answered && nameOf(e) === "Error" && browserCredentials() !== null;
           if (!retry) throw new PasskeyBlockedError(said, { cause: e });
           try {
             return await begin(f, a, { native: true, answered: false });
