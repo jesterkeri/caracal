@@ -579,7 +579,9 @@ export default function SplitPage() {
       )}
       {writingElsewhere && <p className="msg msg-unsure">{WRITING_ELSEWHERE}</p>}
       {!busy && stale && note.said?.text !== STALE && <p className="msg msg-unsure">{STALE}</p>}
-      {noteFor(undefined)}
+      {/* A withdraw's or move's note is drawn in its card; when the cards are not drawn (the pots could not be read after
+          the write), it is drawn here, so what was said is never lost (adversary u2). */}
+      {noteFor(view.kind === "ready" && view.loaded.kind === "present" ? undefined : note.of)}
       <p className="small muted">Network: Stellar {NETWORK.name}.</p>
     </main>
   );
