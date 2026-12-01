@@ -46,10 +46,10 @@
 .fchip:has(input:checked) { background: var(--color-ink); color: var(--color-on-ink); box-shadow: none; }
 :root[data-theme="dark"] .fchip:has(input:checked) { background: #fff; color: #000; }
 .fchip:has(input:focus-visible) { outline: 2px solid var(--c-focus); outline-offset: 2px; }
-.iv-col:has(#ivf-sent:checked) .grp:not([data-g="sent"]),
-.iv-col:has(#ivf-check:checked) .grp:not([data-g="check"]),
-.iv-col:has(#ivf-paid:checked) .grp:not([data-g="paid"]),
-.iv-col:has(#ivf-cancelled:checked) .grp:not([data-g="cancelled"]) { display: none; }
+/* "Needs a look" is never filtered away: its warnings stay on screen whichever chip is chosen (adversary za1). */
+.iv-col:has(#ivf-sent:checked) .grp:not([data-g="sent"]):not([data-g="check"]),
+.iv-col:has(#ivf-paid:checked) .grp:not([data-g="paid"]):not([data-g="check"]),
+.iv-col:has(#ivf-cancelled:checked) .grp:not([data-g="cancelled"]):not([data-g="check"]) { display: none; }
 .iv-list { display: grid; gap: 18px; }
 .iv-msg h2 { font-size: 1.125rem; margin: 6px 0 2px; }
 .iv-pane { display: block; }
@@ -104,3 +104,7 @@
 .iv-sheet .lk-url { min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .iv-sheet .nv-center :is(h2, p, b) { overflow-wrap: anywhere; }
 .iv-sheet .nv-center { min-width: 0; }
+
+/* The amount fits a 320 px sheet: it scales down with the screen and never grows wider than the sheet (adversary za2). */
+.iv-sheet .ah-line { font-size: clamp(2.25rem, 11vw, 3.25rem); max-width: 100%; min-width: 0; }
+.iv-sheet .amt-hero input { max-width: min(9ch, calc(100% - 1ch)); }
