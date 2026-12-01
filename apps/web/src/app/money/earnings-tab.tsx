@@ -195,8 +195,9 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           const h = unread ? 0 : none || max === ZERO ? ZERO_BAR : Math.max(18, Number((m.units * BigInt(100)) / max));
           const mo = monthName(Number(m.key.slice(5)) - 1).slice(0, 3);
           const prize = prizeMonth(m.key);
+          // No tab stop per month: the chart's own label names every month's amount, and an unnamed stop inside an image says nothing (adversary p20)
           return (
-            <div key={m.key} className={`bar-col ${last ? "" : "past-col"}`} style={{ "--h": `${h}%`, "--i": i } as React.CSSProperties} tabIndex={last ? undefined : 0} data-tip={last ? undefined : `${mo}: ${barWords(m, " USDC")}${prize ? ", with a prize or bounty" : ""}`}>
+            <div key={m.key} className={`bar-col ${last ? "" : "past-col"}`} style={{ "--h": `${h}%`, "--i": i } as React.CSSProperties} data-tip={last ? undefined : `${mo}: ${barWords(m, " USDC")}${prize ? ", with a prize or bounty" : ""}`}>
               <div className={`bar ${last ? "now" : "past"} ${prize ? "prize" : ""} ${none ? "zero" : ""} ${unread ? "off" : ""}`}>
                 {!unread && (
                   <span className="bar-lbl">
