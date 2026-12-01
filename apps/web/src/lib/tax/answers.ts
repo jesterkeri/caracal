@@ -13,8 +13,11 @@ export function readTaxAnswers(store: Store, wallet: string, taxYear: number): T
   try {
     const v = JSON.parse(store.getItem(key(wallet)) ?? "null") as Record<string, unknown> | null;
     if (!v || v.taxYear !== taxYear || (v.scope !== "all" && v.scope !== "elsewhere")) return null;
-    const text = (x: unknown) => (typeof x === "string" && x.length <= MAX ? x : "");
-    return { scope: v.scope, elsewhere: v.scope === "elsewhere" ? text(v.elsewhere) : "", rent: text(v.rent) };
+    // Any answer that is not text or too long makes the whole record unusable: a blanked one would estimate a different
+    // amount than the person gave (adversary w1).
+    const ok = (x: unknown): x is string => typeof x === "string" && x.length <= MAX;
+    if (!ok(v.elsewhere) || !ok(v.rent)) return null;
+    return { scope: v.scope, elsewhere: v.scope === "elsewhere" ? v.elsewhere : "", rent: v.rent };
   } catch {
     return null;
   }

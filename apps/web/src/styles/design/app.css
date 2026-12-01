@@ -1380,6 +1380,8 @@ body.intro .cat.t-evening .cat-head-g, body.intro .cat.t-morning .cat-head-g { a
 .cat.pet .kx-blush { fill: rgb(242 120 110 / 0.85); transition: fill 120ms; }
 @keyframes cat-pet { 0% { transform: rotate(0); } 20% { transform: rotate(-6deg) translateY(-4px); } 40% { transform: rotate(5deg) translateY(-6px); } 60% { transform: rotate(-3deg) translateY(-3px); } 100% { transform: rotate(0); } }
 .heart { position: absolute; z-index: 3; pointer-events: none; color: #e5736b; font-size: 18px; line-height: 1; animation: heart-up 1.2s var(--ease-emphasized-decelerate) both; }
+/* Under reduced motion a pet only blushes: the wiggle above outranks the reduced-motion rule earlier on (adversary w3). */
+@media (prefers-reduced-motion: reduce) { .cat.pet .cat-head-g { animation: none !important; } }
 @keyframes heart-up { 0% { opacity: 0; transform: translateY(6px) scale(0.4); } 25% { opacity: 1; transform: translateY(-6px) scale(1); } 100% { opacity: 0; transform: translateY(-46px) scale(0.8) rotate(12deg); } }
 
 /* rows cascade in */

@@ -31,3 +31,6 @@
 .rcv-copy { width: 100%; min-height: 52px; justify-content: center; gap: 8px; }
 .rcv-fine { margin: 0 2px; font-size: var(--text-micro); line-height: 1.55; color: var(--color-muted); text-align: center; }
 .rcv-said { color: var(--color-on-surface); }
+
+/* Home's header actions, Receive money and Cash out to naira, side by side with the design's button gap (Joshua, 1 Dec). */
+.page-head .head-actions { gap: 10px; }

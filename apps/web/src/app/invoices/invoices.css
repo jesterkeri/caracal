@@ -85,3 +85,17 @@
 .grp[data-g="check"] .iv-li .lt > span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.45; }
 .iv-li .lt { min-width: 0; }
 .iv-li .lt b { overflow-wrap: anywhere; }
+
+/* Due: the calendar beside 7, 14 and 30 days (Joshua, 1 Dec). The browser's date input it opens stays out of sight. */
+.iv-sheet .tf-due { position: relative; }
+.iv-sheet :is(.tf .due) .dchip.due-cal { flex: none; width: 44px; padding: 0; }
+.iv-sheet .due-cal svg { width: 18px; height: 18px; }
+.iv-sheet .due-pick { position: absolute; right: 16px; bottom: 14px; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.iv-sheet .dchip:disabled { cursor: default; opacity: 0.55; }
+/* The waiting stage: the mock's nv-center with the morphing loader. */
+.iv-wait { position: relative; padding-top: 8px; }
+.iv-wait .iv-x { position: absolute; top: 0; right: 0; }
+/* Four segments fit a 390 px sheet: the day chips give up side padding rather than push the row wider than its card. */
+.iv-sheet :is(.tf .due) .dchip { min-width: 0; padding: 0 6px; white-space: nowrap; }
+/* The fields may shrink to the card: a grid item's minimum is otherwise its input's default width, wider than a 390 px sheet. */
+.iv-sheet .tf-group > .tf, .iv-sheet .tf .input { min-width: 0; }

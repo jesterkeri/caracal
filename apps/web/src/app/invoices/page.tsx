@@ -782,6 +782,8 @@ export default function InvoicesPage() {
     if (stroops === null) return setNotice("Enter the amount in USDC as a number above 0, with at most 7 decimals, for example 150 or 150.50.");
     const details = checkDetails(client, description);
     if (!details.ok) return setNotice(details.why);
+    // The due date is fixed at the press: the one saved and the one shown on "Pay link ready" are the same (adversary v1).
+    const dueOn = chosenDueOn();
     const ref = newInvoiceRef();
     // Reserved at the press, under the Web Lock with the check above made again (Codex invoices R9), before the slow
     // steps (the sign-in check, the ledger read, the details save), and renewed while the opening is prepared and on
@@ -832,7 +834,7 @@ export default function InvoicesPage() {
         // account checked above is sent as the owner, so a session switched since then is refused by the database.
         // Bounded (adversary i15). A save that answers late may still add the entry: it then shows as never opened,
         // and can be removed once the network passes its last ledger, like any opening that did not finish.
-        await bounded(saveDetails(db(), { owner_id: ready.account, invoice_ref: ref, split: ready.split, client_name: details.name, description: details.description, opens_by_ledger: opensBy, due_on: chosenDueOn() }), "Saving the client's name");
+        await bounded(saveDetails(db(), { owner_id: ready.account, invoice_ref: ref, split: ready.split, client_name: details.name, description: details.description, opens_by_ledger: opensBy, due_on: dueOn }), "Saving the client's name");
       } catch (e) {
         setBusy(null);
         return setNotice(`Caracal could not save the client's name, so nothing was opened. If an entry for it appears in the list, it was never opened and can be removed. ${e instanceof Error ? e.message : String(e)}`);
@@ -873,7 +875,7 @@ export default function InvoicesPage() {
     if (outcome.kind !== "done") said = outcomeText(outcome, "Opening the invoice");
     else {
       // The sheet turns to "Pay link ready" with these (new-invoice.tsx), as the design's sheet does.
-      announceOpened({ link: `${window.location.origin}${payPath(ready.split, ref)}`, amount: formatUsdc(stroops), client: details.name, dueOn: chosenDueOn() });
+      announceOpened({ link: `${window.location.origin}${payPath(ready.split, ref)}`, amount: formatUsdc(stroops), client: details.name, dueOn });
       setAmount("");
       setClient("");
       setDescription("");
@@ -1082,7 +1084,7 @@ export default function InvoicesPage() {
                       <input id="f-client" className="input" autoComplete="off" placeholder=" " value={client} maxLength={120} onChange={(e) => setClient(e.target.value)} />
                       <label htmlFor="f-client">Client</label>
                     </div>
-                    <DueRow />
+                    <DueRow disabled={busy !== null} />
                     <div className="tf">
                       {/* A tall box as the mock draws it; one line of text all the same (a line break is taken as a space). */}
                       <textarea id="f-note" className="input" rows={2} autoComplete="off" placeholder=" " value={description} maxLength={500} onChange={(e) => setDescription(e.target.value.replace(/[\r\n]+/g, " "))} />
