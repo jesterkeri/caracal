@@ -36,7 +36,7 @@ import {
 import { useMoney } from "@/lib/money/use-money";
 import { browserStore } from "@/lib/auth/wallet-binding";
 import { EarningsTab } from "./earnings-tab";
-import { SavingsTab, SplitEditor } from "./savings-tab";
+import { SavingsTab, SplitEditor, forgetSplitDraft } from "./savings-tab";
 import { SpendingTab } from "./spending-tab";
 import { MoneySheets, type Open } from "./sheets";
 import { Msg, SkList } from "./parts";
@@ -84,6 +84,7 @@ export default function MoneyPage() {
   const today = useLagosToday() ?? "";
 
   const go = (s: Sec, focus = false) => {
+    if (s !== "savings") forgetSplitDraft();
     setSec(s);
     try {
       history.replaceState(null, "", `#${s}`);

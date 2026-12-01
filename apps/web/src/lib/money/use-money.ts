@@ -98,9 +98,10 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
         (e: unknown): Loaded => ({ kind: "error", split: "", message: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` }),
       );
       if (stale()) return;
-      // A Try again whose chain read fails keeps the split already read (as while it runs, adversary v8), so the slider and
-      // what the person set on it stay; only a first read that fails shows the failure (adversary v12).
-      setSplit((now) => (loaded.kind === "error" && now.kind === "read" && now.loaded.kind === "present" ? now : { kind: "read", loaded }));
+      // A Try again whose chain read fails, or answers "absent" for a split this page already read (a node behind the
+      // network), keeps the split already read (as while it runs, adversary v8), so the slider and what the person set on
+      // it stay; only a first read shows the failure (adversary v12, v13).
+      setSplit((now) => ((loaded.kind === "error" || loaded.kind === "absent") && now.kind === "read" && now.loaded.kind === "present" ? now : { kind: "read", loaded }));
       const earned = await earning;
       if (stale()) return;
       setEarnings(earned);

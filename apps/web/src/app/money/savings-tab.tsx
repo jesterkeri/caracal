@@ -322,22 +322,25 @@ export function SavingsTab(x: SavingsProps) {
 /** Set once the slider opened by /money#split has been scrolled to, so a later render (a drag) never scrolls again. */
 let scrolledToSplit = false;
 /**
- * While the payments are read, Money draws the slider under the loader (whileLoading); once they are, the Savings tab
- * draws its own, at a different place in the page, so React makes a new one. The loader's slider records its open
- * state and unsaved numbers here at every change and the Savings tab's slider starts from them, so the slider the
- * person is using stays open with their numbers (adversary v5, v6). Taken once; only for the split it was drawn for.
+ * The slider is drawn in several places as Money's state moves (under the loader, under a failure or damaged-plans message,
+ * in the Savings tab), and each is a new component to React. Every slider records its open state and unsaved numbers here
+ * after every change, and every new one starts from the record, so whichever slider is on screen keeps what the person set
+ * (adversary v5, v6, v10, v13). The record is cleared only when the person leaves the Savings tab (forgetSplitDraft, called
+ * by Money's tab switch), where the spec resets the slider (adversary v7); a page load starts without one.
  */
 let handover: { from: { tax: number; goal: number }; open: boolean; cur: { tax: number; goal: number } } | null = null;
 const handOver = (h: typeof handover) => {
   handover = h;
 };
+/** Money's tab switch calls this when the person leaves the Savings tab: the slider is then reset, as on main. */
+export const forgetSplitDraft = () => handOver(null);
 
 export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps: number; goalBps: number; whileLoading?: boolean }) {
   // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
   const saved = { tax: taxBps, goal: goalBps };
   // Taken whatever split it was made on: the chain's split and the payments can arrive in one render, so the loader's
   // slider never drew the new split (adversary v10); `base` below then moves an untouched slider to it.
-  const got = !whileLoading ? handover : null;
+  const got = handover;
   // Opened from the split page's Change your split (/money#split): the slider is shown open and scrolled to.
   // The link opens it once per page load: a browser that refuses replaceState keeps #split, and a later Savings slider
   // must not open again by itself (adversary v11).
@@ -345,14 +348,10 @@ export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps:
   const [cur, setCur] = useState(got?.cur ?? saved);
   // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
   const here = (el: HTMLElement | null) => {
-    // The loader's slider going away (to a tab, or redrawn) leaves no record behind: the Savings tab's slider that
-    // replaces it read the record while it was drawn, before this runs, and any later one starts afresh (adversary v7).
-    if (!el) {
-      if (whileLoading) handOver(null);
-      return;
-    }
-    // Run after every change is drawn: the loader's slider hands over where it is; the Savings tab's has taken it.
-    handOver(whileLoading ? { from: saved, open, cur } : null);
+    // A slider going away leaves its record for the one that replaces it (cleared only on leaving the tab, above).
+    if (!el) return;
+    // Run after every change is drawn: the record is where this slider is now.
+    handOver({ from: saved, open, cur });
     if (scrolledToSplit || window.location.hash !== "#split") return;
     scrolledToSplit = true;
     try {
