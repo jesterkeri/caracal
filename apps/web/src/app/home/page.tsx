@@ -229,7 +229,10 @@ export default function HomePage() {
                 <Amt ngn={<Big naira text={koboText(kobo(pots.spend, r))} />} usdc={<><Big text={unitsText(pots.spend)} /><span className="cur-u">USDC</span></>} />
               </span>
               <p className="hero-sub num">
-                In your Spend pot, at <R rate={r} />, CBN {shortDay(rate!.day)}
+                <b>
+                  <Amt swap ngn={<N kobo={kobo(pots.spend, r)} />} usdc={<>{unitsText(pots.spend)} USDC</>} />
+                </b>{" "}
+                at <R rate={r} />, CBN {shortDay(rate!.day)}
               </p>
             </>
           ) : safe && r ? (

@@ -130,7 +130,6 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     money({ taxSeen: null, payments: [pay("2026-11-20T10:00:00Z")] });
     const tree = home();
     expect(text(tree)).not.toContain("Needs a tax estimate");
-    expect(text(tree)).toContain("In your Spend pot");
     expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(true);
   });
 
@@ -138,7 +137,7 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     money({ taxSeen: SEEN("2026-11-21T08:00:00.000Z"), payments: [pay("2026-11-20T10:00:00Z"), pay("2026-11-28T10:00:00Z")] });
     const tree = home();
     expect(text(tree)).not.toContain("Needs a tax estimate");
-    expect(text(tree)).toContain("In your Spend pot");
+    expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(true);
   });
 
   it("no estimate: the Spending tab shows the wait, not a figure", () => {
