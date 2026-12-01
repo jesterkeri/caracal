@@ -45,7 +45,7 @@ type Form = {
 const EMPTY_FORM: Form = { deployTax: "", deployGoal: "", wdPot: "Spend", wdAmount: "", moveFrom: "Spend", moveTo: "Goal", moveAmount: "", newTax: "", newGoal: "" };
 
 /** `hold` marks the note a held-back write leaves, the only one a lifted hold may clear. */
-type Note = { busy?: string; said?: Said; hold?: true };
+type Note = { busy?: string; said?: Said; hold?: true; of?: "withdraw" | "move" };
 
 // Reads and writes are ordered by these, not by render state (which a click can
 // outrun). Each read takes a number; a write takes one when it starts. A read
@@ -167,11 +167,11 @@ export default function SplitPage() {
   }, [shownSplit, guardBy, shownAt]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
-  const refused = (text: string) => setNote({ said: { tone: "bad", text } });
+  const refused = (text: string, of?: Note["of"]) => setNote({ said: { tone: "bad", text }, of });
 
   /** Re-reads the contract from the network, keeping what was last said. */
   /** `keepNote`: keep what is said on screen unless it is a held-back write's note (a hold lifting, adversary s12). */
-  async function reread(wallet: string, said?: Said, keepNote = false) {
+  async function reread(wallet: string, said?: Said, keepNote = false, of?: Note["of"]) {
     // A Refresh while a write runs would race it; the write reads afterwards itself.
     if (writing && said === undefined) return;
     const mine = ++readSeq;
@@ -181,7 +181,7 @@ export default function SplitPage() {
       if (mine !== readSeq) return;
       setView({ kind: "ready", wallet, loaded });
       if (keepNote) setNote((n) => (n.hold ? {} : n));
-      else setNote({ said });
+      else setNote({ said, of });
     } catch (e) {
       if (mine !== readSeq) return;
       setNote({ said: { tone: "bad", text: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` } });
@@ -189,7 +189,7 @@ export default function SplitPage() {
   }
 
   /** One write: passkey, fee relay, then the chain read again (unless the outcome proves nothing changed). */
-  async function run(what: string, send: (kit: WriteKit) => Promise<SendOutcome>) {
+  async function run(what: string, send: (kit: WriteKit) => Promise<SendOutcome>, of?: Note["of"]) {
     if (view.kind !== "ready" || note.busy || writing) return;
     const wallet = view.wallet;
     writing = true;
@@ -199,14 +199,14 @@ export default function SplitPage() {
       // this split (write-guard.ts).
       // The write's last ledger is fixed from the ledger read now, before anything is signed (write-guard.ts).
       // Shown as busy meanwhile: the read can take up to 15 s, and a click then should not look ignored.
-      setNote({ busy: "Checking the network" });
+      setNote({ busy: "Checking the network", of });
       let kit: WriteKit;
       let ledger: number;
       try {
         kit = (await getKit()) as unknown as WriteKit;
         ledger = await readLedger(kit.rpc);
       } catch (e) {
-        return setNote({ said: { tone: "bad", text: `Caracal could not read the Stellar network, so nothing was signed or sent. Check your connection and try again. (${e instanceof Error ? e.message : String(e)})` } });
+        return setNote({ said: { tone: "bad", text: `Caracal could not read the Stellar network, so nothing was signed or sent. Check your connection and try again. (${e instanceof Error ? e.message : String(e)})` }, of });
       }
       setSeenLedger(ledger);
       // The pots shown must be read past every earlier write's closeBy this tab knows of (Codex split R4 #2).
@@ -220,7 +220,7 @@ export default function SplitPage() {
       const guard = begun.guard;
       // Any read already under way began before this write: it is dropped.
       readSeq++;
-      setNote({ busy: "Waiting for your passkey" });
+      setNote({ busy: "Waiting for your passkey", of });
       let outcome: SendOutcome;
       try {
         outcome = await send(guard.kit(kit));
@@ -244,9 +244,9 @@ export default function SplitPage() {
       }
       ended = { from: me, closeBy: guard.closeBy, unknown: outcome.kind === "unknown" };
       const said = say(outcome, what);
-      if (outcome.kind === "refused" || outcome.kind === "stopped") return setNote({ said });
-      setNote({ busy: "Reading the result from the network", said });
-      await reread(wallet, said);
+      if (outcome.kind === "refused" || outcome.kind === "stopped") return setNote({ said, of });
+      setNote({ busy: "Reading the result from the network", said, of });
+      await reread(wallet, said, false, of);
     } finally {
       writing = false;
       const e = ended;
@@ -267,17 +267,17 @@ export default function SplitPage() {
   function withdraw() {
     if (view.kind !== "ready" || view.loaded.kind !== "present") return;
     const amount = parseUsdc(form.wdAmount);
-    if (!amount.ok) return refused(amount.message);
+    if (!amount.ok) return refused(amount.message, "withdraw");
     const { wallet, loaded } = view;
-    return run("Your withdrawal", (kit) => withdrawToWallet(kit, wallet, loaded.pots, form.wdPot, amount.value));
+    return run("Your withdrawal", (kit) => withdrawToWallet(kit, wallet, loaded.pots, form.wdPot, amount.value), "withdraw");
   }
 
   function move() {
     if (view.kind !== "ready" || view.loaded.kind !== "present") return;
     const amount = parseUsdc(form.moveAmount);
-    if (!amount.ok) return refused(amount.message);
+    if (!amount.ok) return refused(amount.message, "move");
     const { wallet, loaded } = view;
-    return run("Your move between pots", (kit) => moveBetweenPots(kit, wallet, loaded.pots, form.moveFrom, form.moveTo, amount.value));
+    return run("Your move between pots", (kit) => moveBetweenPots(kit, wallet, loaded.pots, form.moveFrom, form.moveTo, amount.value), "move");
   }
 
   function newSplit() {
@@ -379,6 +379,24 @@ export default function SplitPage() {
     const t = setTimeout(() => setNote((n) => (n.hold ? {} : n)), 0);
     return () => clearTimeout(t);
   }, [lifted]);
+
+  // The busy line and the outcome, shown beside the form whose button caused them (`of`), or at the foot of the page.
+  const noteFor = (where: Note["of"]) =>
+    note.of === where && (
+      <>
+        {note.busy && <p className="small muted">{note.busy}...</p>}
+        {note.said && (
+          <div className={`msg flex flex-col gap-1 ${note.said.tone === "good" ? "msg-good" : note.said.tone === "bad" ? "msg-bad" : "msg-unsure"}`}>
+            <p>{note.said.text}</p>
+            {note.said.hash && (
+              <a className="link self-start link-current" href={explorerLink("tx", note.said.hash)}>
+                Transaction on Stellar testnet (fee paid by the sponsor)
+              </a>
+            )}
+          </div>
+        )}
+      </>
+    );
 
   return (
     <main className="page" id="main" tabIndex={-1}>
@@ -504,6 +522,7 @@ export default function SplitPage() {
             <button className="btn btn-primary btn-block" disabled={blocked} onClick={withdraw}>
               Withdraw with my passkey
             </button>
+            {noteFor("withdraw")}
           </section>
 
           <section className="card scroll-mt-20 split-manage split-mv" id="move">
@@ -535,6 +554,7 @@ export default function SplitPage() {
             <button className="btn btn-primary btn-block" disabled={blocked} onClick={move}>
               Move with my passkey
             </button>
+            {noteFor("move")}
           </section>
 
           <section className="card scroll-mt-20 split-manage split-ch" id="change">
@@ -559,17 +579,7 @@ export default function SplitPage() {
       )}
       {writingElsewhere && <p className="msg msg-unsure">{WRITING_ELSEWHERE}</p>}
       {!busy && stale && note.said?.text !== STALE && <p className="msg msg-unsure">{STALE}</p>}
-      {note.busy && <p className="small muted">{note.busy}...</p>}
-      {note.said && (
-        <div className={`msg flex flex-col gap-1 ${note.said.tone === "good" ? "msg-good" : note.said.tone === "bad" ? "msg-bad" : "msg-unsure"}`}>
-          <p>{note.said.text}</p>
-          {note.said.hash && (
-            <a className="link self-start link-current" href={explorerLink("tx", note.said.hash)}>
-              Transaction on Stellar testnet (fee paid by the sponsor)
-            </a>
-          )}
-        </div>
-      )}
+      {noteFor(undefined)}
       <p className="small muted">Network: Stellar {NETWORK.name}.</p>
     </main>
   );
