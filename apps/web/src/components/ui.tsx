@@ -51,7 +51,9 @@ export function Sheet({ open, onClose, title, children, labelledBy }: { open: bo
     const y = e.clientY;
     if (x < r.left || x > r.right || y < r.top || y > r.bottom) return true;
     const cs = getComputedStyle(d);
-    const px = (v: string) => parseFloat(v) || 0;
+    // The computed radius is unscaled, the box is not: while the sheet pops in (scale 0.92) the drawn radius is smaller too (zg1).
+    const scale = d.offsetWidth > 0 ? r.width / d.offsetWidth : 1;
+    const px = (v: string) => (parseFloat(v) || 0) * scale;
     const tl = px(cs.borderTopLeftRadius), tr = px(cs.borderTopRightRadius), br = px(cs.borderBottomRightRadius), bl = px(cs.borderBottomLeftRadius);
     /** In the square of a rounded corner of radius k centred at (cx, cy), but beyond the curve. */
     const off = (k: number, cx: number, cy: number, inSquare: boolean) => k > 0 && inSquare && (x - cx) ** 2 + (y - cy) ** 2 > k * k;
