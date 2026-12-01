@@ -39,3 +39,10 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
 /* The split's sliders are visually hidden behind the drawn bar, so a keyboard focus on one rings its drawn handle (adversary p16) */
 .acc-in:has(.sl-tax:focus-visible) .hd-tax, .acc-in:has(.sl-goal:focus-visible) .hd-goal { outline: 2px solid var(--color-on-surface); outline-offset: 3px; }
 
+
+/* On a 320 px phone the tab strip's three chips (flex: 1 1 0, min-width auto) could not go below their text plus 28 px of
+   padding, about 313 px against the 288 px there is; the .mo grid's auto column took that width and every card on every tab
+   ran past the screen's right edge (adversary p26, measured in Chromium). The column is the space there is, and the chips may
+   shrink to it, with less side padding so "Spending" still fits whole (it was also 2 px cut at 360 px). */
+.mo { grid-template-columns: minmax(0, 1fr); }
+.mo-tabs .fchip { min-width: 0; padding-inline: 4px; }
