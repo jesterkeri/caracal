@@ -339,7 +339,9 @@ export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps:
   // slider never drew the new split (adversary v10); `base` below then moves an untouched slider to it.
   const got = !whileLoading ? handover : null;
   // Opened from the split page's Change your split (/money#split): the slider is shown open and scrolled to.
-  const [open, setOpen] = useState(() => (typeof window !== "undefined" && window.location.hash === "#split") || (got?.open ?? false));
+  // The link opens it once per page load: a browser that refuses replaceState keeps #split, and a later Savings slider
+  // must not open again by itself (adversary v11).
+  const [open, setOpen] = useState(() => (typeof window !== "undefined" && !scrolledToSplit && window.location.hash === "#split") || (got?.open ?? false));
   const [cur, setCur] = useState(got?.cur ?? saved);
   // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
   const here = (el: HTMLElement | null) => {
