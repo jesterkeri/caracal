@@ -149,7 +149,9 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
   );
 
   const retry = useCallback(() => {
-    setSplit({ kind: "loading" });
+    // A split already read stays while it is read again, so Money's split slider (and what the person set on it)
+    // is not taken away by Try again; a failed or missing read goes back to loading (adversary v8).
+    setSplit((now) => (now.kind === "read" && now.loaded.kind === "present" ? now : { kind: "loading" }));
     setEarnings({ kind: "loading" });
     setRound((n) => n + 1);
   }, []);
