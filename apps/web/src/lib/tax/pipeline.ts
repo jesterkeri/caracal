@@ -11,7 +11,8 @@ import { RateSourceError, quoteFor, type RateTable } from "./cbn-rates";
 import { DISCLAIMER, estimate, getRules, type Account, type Estimate, type FxQuote, type LedgerEntry } from "@caracal/tax";
 
 /** The tax year this page estimates: the only one the engine has rules for. */
-export const TAX_YEAR = 2026;
+export { TAX_YEAR } from "./year";
+import { TAX_YEAR } from "./year";
 
 export type TaxRequest = {
   /** The person's passkey wallet (C address). Its split contract is derived from it. */

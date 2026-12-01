@@ -16,6 +16,7 @@ import { ResultView, group } from "./result-view";
 import { scaled } from "@/lib/money/math";
 import { clearTaxSeen, writeTaxSeen } from "@/lib/money/plans";
 import { lagosToday } from "@/lib/money/derive";
+import { TAX_YEAR } from "@/lib/tax/year";
 import { readTaxAnswers, writeTaxAnswers, type TaxAnswers } from "@/lib/tax/answers";
 import { AnswersFold } from "./answers-fold";
 
@@ -67,7 +68,7 @@ export default function TaxPage() {
       const wallet = rememberedWallet(browserStore, now.id);
       // This year's answers, if this browser kept them for this wallet, are filled in again and the estimate runs from them
       // at once, so the page does not ask again on every visit (Joshua, 1 Dec). Changing an answer clears the result as before.
-      const kept = wallet ? readTaxAnswers(browserStore, wallet, Number(lagosToday().slice(0, 4))) : null;
+      const kept = wallet ? readTaxAnswers(browserStore, wallet, TAX_YEAR) : null;
       if (kept) {
         setScope(kept.scope);
         setElsewhere(kept.elsewhere);
@@ -99,7 +100,7 @@ export default function TaxPage() {
     const wallet = given?.wallet ?? (who.kind === "ready" ? who.wallet : null);
     const a = given?.a ?? (scope === null ? null : { scope, elsewhere, rent });
     if (wallet === null || a === null) return;
-    writeTaxAnswers(browserStore, wallet, Number(lagosToday().slice(0, 4)), a);
+    writeTaxAnswers(browserStore, wallet, TAX_YEAR, a);
     const mine = ++asked;
     const current = () => mine === asked;
     setRun({ kind: "running" });

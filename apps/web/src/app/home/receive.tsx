@@ -24,7 +24,12 @@ export function ReceiveMoney({
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
-    const onHash = () => window.location.hash === RECEIVE_HASH && setOpen(true);
+    const onHash = () => {
+      if (window.location.hash !== RECEIVE_HASH) return;
+      // A copy answered after the sheet was closed never shows as this opening's result.
+      setSaid(null);
+      setOpen(true);
+    };
     queueMicrotask(onHash);
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -57,7 +62,10 @@ export function ReceiveMoney({
       <button
         className="btn btn-primary sl"
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setSaid(null);
+          setOpen(true);
+        }}
       >
         <Ic id="i-invoice" />
         Receive money
