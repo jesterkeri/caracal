@@ -34,6 +34,27 @@ export function koboToUnits(kobo: bigint, rate: string): bigint | null {
   return divRound(kobo * UNITS_PER_USDC * RATE_SCALE, r * BigInt(100));
 }
 
+/**
+ * Naira rows of one receipt in USDC, each shown to the cent, so that the rows add up to their total shown to the cent:
+ * each row is the step between running totals rounded to the cent (rounded alone, three N5,000 rows read 3.33 each and
+ * add to 9.99 under a 10.00 total; adversary p10). Null when the rate cannot convert.
+ */
+export function footedUnits(rows: bigint[], rate: string): bigint[] | null {
+  const CENT = UNITS_PER_USDC / BigInt(100);
+  const out: bigint[] = [];
+  let sum = ZERO;
+  let before = ZERO;
+  for (const k of rows) {
+    sum += k;
+    const u = koboToUnits(sum, rate);
+    if (u === null) return null;
+    const cents = divRound(u, CENT);
+    out.push((cents - before) * CENT);
+    before = cents;
+  }
+  return out;
+}
+
 export type Every = "month" | "quarter" | "year";
 export const EVERY_MONTHS: Record<Every, number> = { month: 1, quarter: 3, year: 12 };
 

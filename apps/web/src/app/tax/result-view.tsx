@@ -111,8 +111,11 @@ function Hero({ e }: { e: Estimate }) {
       <div className="iv-hero mo-hero tax">
         <h2 className="iv-k">Your {e.taxYear} estimate</h2>
         <p className="iv-big num tx-big">
-          <span className="tx-n">{`N${whole}`}</span>
-          {dec !== undefined && <span className="dec">.{dec}</span>}
+          {/* One inline run, decimals inside it: copy and a reading cursor get "N1,392,248.10" without a break (adversary p10) */}
+          <span className="tx-n">
+            {`N${whole}`}
+            {dec !== undefined && <span className="dec">.{dec}</span>}
+          </span>
         </p>
         <p className="iv-sub">
           Estimated tax on <Ngn s={e.taxableIncomeNgn} /> taxable income (<Ngn s={e.grossIncomeNgn} /> income). Effective rate {pct(e.effectiveRate)}. {NOT_ADVICE}

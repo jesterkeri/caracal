@@ -93,7 +93,7 @@
 /* a naira amount kept as one text run ("N1,234.50"): its first letter gets the design's two bars (.ngn draws the same with pseudo-elements) */
 .tx-n { display: inline-block; white-space: nowrap; }
 .tx-n::first-letter { background: linear-gradient(currentColor, currentColor) 0 calc(50% - 0.12em) / 100% 0.07em no-repeat, linear-gradient(currentColor, currentColor) 0 calc(50% + 0.08em) / 100% 0.07em no-repeat; }
-.tx .tx-big { display: flex; align-items: flex-start; }
-.tx .tx-big .dec { font-size: 0.42em; margin-top: 0.2em; letter-spacing: 0; }
+/* the decimals sit raised beside the whole part, inline in the same run (a flex row made them two items; adversary p10) */
+.tx .tx-big .dec { font-size: 0.42em; vertical-align: 0.95em; letter-spacing: 0; }
 /* an amount inside a receipt label takes the label's size, not the receipt's small detail size meant for .lt span */
 .mo-rcpt .lt b .tx-n { font-size: inherit; color: inherit; }
