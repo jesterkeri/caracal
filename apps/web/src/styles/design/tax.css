@@ -1,0 +1,75 @@
+/* Tax page (brief screen 8). Builds on tokens + app + profile + invoices + money (hero type, receipt, fold, stack, sheets) and adds:
+   the brown estimate hero with the "not tax advice" line, the next-band hint, the refusal "What to sort" cards, sources and limits,
+   the records sheet, and the calculator caracal. Numbers come from the same rules as packages/tax (NTA 2025 bands, rent relief). */
+
+/* ---------- hero: brown, like the Tax pot ---------- */
+.mo-hero.tax { color: #fff;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--color-brown) 78%, #fff) 0%, var(--color-brown) 48%, color-mix(in srgb, var(--color-brown) 78%, #000) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 18px 30px -16px rgb(110 68 38 / 0.55); }
+.mo-hero.tax::before { background: repeating-radial-gradient(circle at 85% 100%, transparent 0 46px, rgb(255 255 255 / 0.06) 46px 62px); }
+.mo-hero.tax :is(.iv-k, .iv-sub, .iv-big small, .iv-stat) { color: rgb(255 255 255 / 0.74); }
+.mo-hero.tax .iv-stat { background: rgb(255 255 255 / 0.1); }
+.mo-hero.tax .iv-stat b { color: #fff; }
+.mo-hero.tax .btn-on { background: #fff; color: #3a2617; }
+.mo-hero.tax .sk { background: rgb(255 255 255 / 0.16); }
+:root[data-theme="dark"] .mo-hero.tax { background: linear-gradient(155deg, #8a5a36 0%, #6e4426 50%, #4a2c17 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); }
+.tx-disc { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; font-size: var(--text-micro); color: rgb(255 255 255 / 0.8); }
+.tx-disc svg { width: 14px; height: 14px; flex: none; }
+
+/* receipt: the next band as a quiet hint */
+.mo-rcpt .tx-next .lt span { font-size: var(--text-micro); color: var(--color-muted); }
+.mo-rcpt .tx-next { padding: 6px 0 10px; box-shadow: none !important; }
+
+/* ---------- refusal: what to sort, each with its fix ---------- */
+.fx-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fx-card { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 24px; background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .fx-card { background: #141414; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.fx-tx { min-width: 0; display: grid; gap: 4px; }
+.fx-tx b { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.fx-tx p { margin: 0; font-size: var(--text-small); line-height: 1.5; color: var(--color-muted); }
+.fx-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fx-acts .btn { min-height: 40px; padding: 0 14px; }
+
+/* ---------- stack content that needs to wrap ---------- */
+.ms-outs .ms-body .lt > span, .tx-wrap > span { white-space: normal !important; }
+.tx-h { margin: 6px 8px 0; font-size: 0.8125rem; font-weight: 600; opacity: 0.8; }
+.tx-src { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; background: rgb(255 255 255 / 0.12); }
+.ms-outs .ms-body a.li { color: inherit; text-decoration: none; }
+
+/* ---------- sheets ---------- */
+.rec-list { display: grid; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
+.rec-list li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--text-small); line-height: 1.5; }
+.rec-list svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-green-text); }
+.lnkx { display: inline-flex; align-items: center; gap: 4px; color: var(--color-green-text); font-weight: 500; text-decoration: none; }
+.lnkx svg { width: 14px; height: 14px; }
+.tf-row .due .dchip { white-space: nowrap; }
+
+/* ---------- the Tax caracal: works a small calculator over the estimate ----------
+   Approved peek head, eyes down at the keys; the right paw taps a key every 1.2s and the screen digits flick.
+   Evening: asleep, calculator resting, no tapping. */
+.tx .iv-hero-wrap { margin-top: 34px; }
+.iv-hero-wrap .cat.calc { top: -104px; }
+.iv-hero-wrap .cat-paws.calc { top: -6px; }
+.cat-paws .kx-calc { fill: #2b2b2b; }
+.cat-paws .kx-calc-o { fill: none; stroke: var(--kx-line); stroke-width: 2.2; }
+.cat-paws .kx-screen { fill: #cdeed9; }
+.cat-paws .kx-dg { fill: #17613f; }
+.cat-paws .kx-key { fill: #efe7dc; }
+.cat-paws .kx-key.op { fill: #d4a57d; }
+.cat.calc .kx-eye, .cat.calc .glint { transform: translateY(4px); }
+.cat-paws.calc .calc { transform-box: view-box; transform-origin: 76px 19px; transform: rotate(-3deg); }
+.cat-paws.calc .paw-r { transform-box: fill-box; transform-origin: 30% 70%; }
+.cat.calc:not(.t-evening) ~ .cat-paws .paw-r { animation: calc-tap 1.2s var(--ease-standard) infinite; }
+.cat.calc:not(.t-evening) ~ .cat-paws .digits rect { animation: calc-dg 1.2s steps(1) infinite; }
+.cat.calc:not(.t-evening) ~ .cat-paws .digits rect:nth-child(2) { animation-delay: 0.4s; }
+.cat.calc:not(.t-evening) ~ .cat-paws .digits rect:nth-child(3) { animation-delay: 0.8s; }
+@keyframes calc-tap { 0%, 55% { transform: none; } 65% { transform: translate(-3px, -5px) rotate(-10deg); } 75% { transform: translate(-2px, -2px); } 100% { transform: none; } }
+@keyframes calc-dg { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0.25; } }
+.cat.calc.t-evening ~ .cat-paws .calc { transform: rotate(-9deg) translateY(4px); }
+@media (prefers-reduced-motion: reduce) { .cat-paws.calc .paw-r, .cat-paws.calc .digits rect { animation: none !important; } }
+
+/* stack order on this page: each later card sits on top of the one before (Spending's z-index follows its own card order) */
+.tx .ms-card:nth-child(1) { z-index: 1; } .tx .ms-card:nth-child(2) { z-index: 2; } .tx .ms-card:nth-child(3) { z-index: 3; }
+
+/* Rule names and your answers wrap instead of being cut off on a phone (full check, 26 Nov) */
+#main .ms-body .lt b, #main .ms-body .lt > span { white-space: normal !important; overflow: visible; text-overflow: clip; }

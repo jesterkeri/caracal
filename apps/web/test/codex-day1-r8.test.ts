@@ -229,7 +229,7 @@ describe("Codex R8 #4: the header links only to pages this branch has", () => {
       walk(el.props?.children);
     };
     walk(AppNav());
-    expect(hrefs).toContain("/wallet");
+    expect(hrefs).toContain("/home"); // the design's nav (28 Nov): Home, Money, Tax, Profile; /wallet is reached from Profile
     const { existsSync } = await import("node:fs");
     const { join } = await import("node:path");
     for (const h of hrefs) expect(existsSync(join(__dirname, "../src/app", h, "page.tsx")), h).toBe(true);

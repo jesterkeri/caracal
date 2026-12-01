@@ -2,6 +2,7 @@
 // rely on. Pure apart from the injected Supabase auth client, so it can be
 // tested with a fake.
 
+import { authErrorLabel } from "./signin-errors";
 import { bindWallet, disconnectQuietly, type Disconnectable, type KeyValue } from "./wallet-binding";
 
 type User = { id: string; email?: string | null };
@@ -10,7 +11,7 @@ type User = { id: string; email?: string | null };
 export type AccountAuth = {
   getUser(): Promise<{ data: { user: User | null }; error: unknown }>;
   getSession(): Promise<{ data: { session: unknown }; error?: unknown }>;
-  onAuthStateChange(cb: (event: string, session: { user: User } | null) => void): { data: { subscription: { unsubscribe(): void } } };
+  onAuthStateChange(cb: (event: string, session: { user: User; access_token?: string } | null) => void): { data: { subscription: { unsubscribe(): void } } };
 };
 
 /**
@@ -27,9 +28,9 @@ export async function readSignInState(auth: AccountAuth): Promise<SignInState> {
     const { data, error } = await auth.getUser();
     if (data.user) return { kind: "verified", id: data.user.id, email: data.user.email ?? null };
     if (!error) return { kind: "signed-out" };
-    console.error("could not verify the session:", errorText(error));
+    console.error("could not verify the session:", authErrorLabel(error));
   } catch (e) {
-    console.error("could not verify the session:", errorText(e));
+    console.error("could not verify the session:", authErrorLabel(e));
   }
   // Not verified. A session still stored here keeps its sign-out control.
   try {
@@ -38,10 +39,10 @@ export async function readSignInState(auth: AccountAuth): Promise<SignInState> {
     // stay stored. That is not "signed out": it cannot be told apart from a
     // live session, so it keeps its Sign out control.
     const { data, error } = await auth.getSession();
-    if (error) console.error("could not read the stored session:", errorText(error));
+    if (error) console.error("could not read the stored session:", authErrorLabel(error));
     return data.session || error ? { kind: "unverified" } : { kind: "signed-out" };
   } catch (e) {
-    console.error("could not read the stored session:", errorText(e));
+    console.error("could not read the stored session:", authErrorLabel(e));
     return { kind: "unverified" };
   }
 }
@@ -114,4 +115,33 @@ export async function bindIfStillSignedIn(store: KeyValue, auth: AccountAuth, ki
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * For a page that could not verify its session (no account to compare): call
+ * onChange once when supabase-js reports a sign-in or a sign-out, from this tab
+ * or another. Token refreshes and the first session read are not changes, and
+ * neither is supabase-js announcing the session already stored here again as
+ * SIGNED_IN, which it does each time the tab comes back into view (adversary
+ * s4): the stored session is taken from the first event (INITIAL_SESSION) and
+ * each refresh, and a SIGNED_IN carrying that same session is not a sign-in.
+ * The session is held in memory only, never logged. Returns the unsubscribe.
+ */
+export function followSignInOrOut(auth: AccountAuth, onChange: () => void, ownChange: () => boolean = () => false): () => void {
+  let fired = false;
+  let stored: string | undefined;
+  const { data } = auth.onAuthStateChange((event, session) => {
+    if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
+      stored = session?.access_token;
+      return;
+    }
+    if (fired || ownChange() || (event !== "SIGNED_IN" && event !== "SIGNED_OUT")) return;
+    if (event === "SIGNED_IN" && stored !== undefined && session?.access_token === stored) return;
+    fired = true;
+    onChange();
+  });
+  return () => {
+    fired = true;
+    data.subscription.unsubscribe();
+  };
 }

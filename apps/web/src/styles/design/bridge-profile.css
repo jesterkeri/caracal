@@ -1,0 +1,22 @@
+/* Profile: what Next.js needs beyond the design's own profile.css (copied verbatim from design/site/assets). */
+
+/* The design's .nv-btns (invoices.css) is used by the sign-out confirm. */
+.nv-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.nv-btns.two { display: grid; grid-template-columns: 1fr 1fr; }
+.nv-btns .btn { min-height: 48px; }
+
+/* The mockup shows the person's name over their email; Caracal knows only the email, so it takes the name's place and wraps. */
+.me-name { max-width: 100%; overflow-wrap: anywhere; font-size: 1.25rem; }
+/* The longer wallet-address line wraps under the address. */
+.lt small { white-space: normal; }
+/* the name above the email, as the design draws it; the email under a name is the small line */
+.me-full { margin: 12px 0 0; }
+.me-full + .me-name { margin-top: 2px; font-size: 0.875rem; font-weight: 400; letter-spacing: 0.01em; opacity: 0.85; }
+/* The lists' grid had no column template, so its one column took its widest content's width: 335 px on a 320 px phone, and
+   every group ran past the screen's right edge, cutting the Explorer button and the ends of lines (adversary p25, measured in
+   Chromium). The column is the space there is, and the wallet address (now drawn whole, in groups of four) wraps inside it. */
+.pf-lists, .pf-lists .grp, .pf-lists .list, .pf-lists .acc-body { grid-template-columns: minmax(0, 1fr); }
+.lt .wa .wa-g { display: inline-block; margin-right: 0.35em; }
+/* Under 360 px a row's title and its Light/Dark/Auto or Naira/USDC toggle do not fit side by side, so "Appearance" ran under
+   the toggle (adversary p29, 320 and 340 px); there the row takes the design's stacked form: the title, then the toggle. */
+@media (max-width: 359px) { .li-col { flex-direction: column; align-items: stretch; } }

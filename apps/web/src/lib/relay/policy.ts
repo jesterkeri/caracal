@@ -18,6 +18,7 @@
 //      `execute`.
 
 import { Address, xdr } from "@stellar/stellar-sdk";
+import { cancelQuietly } from "../cancel-quietly";
 
 export const MAX_BODY_BYTES = 64 * 1024;
 const MAX_AUTH_ENTRIES = 8;
@@ -29,7 +30,9 @@ export type Ctx = {
   isWallet(address: string): Promise<boolean>;
 };
 /** Returns a refusal reason, or null when the arguments are acceptable. */
-export type ArgsRule = (args: xdr.ScVal[], ctx: Ctx) => Promise<string | null>;
+/** For a deployment's constructor rule: who deploys it, and with which salt (together they fix its address). */
+export type Deployment = { deployer: string; salt: Buffer };
+export type ArgsRule = (args: xdr.ScVal[], ctx: Ctx, deployment?: Deployment) => Promise<string | null>;
 /** Checks a deployed contract's instance storage. Returns a refusal reason or null. */
 export type StorageRule = (storage: xdr.ScMapEntry[], ctx: Ctx) => Promise<string | null>;
 
@@ -154,7 +157,7 @@ async function checkDeploy(c: xdr.CreateContractArgsV2, policy: Policy, ctx: Ctx
   }
   const rule = policy.deployable.get(exe.wasmHash().toString("hex"));
   if (!rule) throw new Denied("This contract code is not on the sponsorship allowlist");
-  const bad = await rule(c.constructorArgs(), ctx);
+  const bad = await rule(c.constructorArgs(), ctx, { deployer: from, salt: c.contractIdPreimage().fromAddress().salt() });
   if (bad) throw new Denied(bad);
 }
 
@@ -355,22 +358,39 @@ export async function checkPayload(
  * Reads a request body as text, stopping once it passes `max` bytes, so a huge
  * body is never buffered whole. Returns null when the limit is exceeded.
  */
-export async function readBounded(request: Request, max = MAX_BODY_BYTES): Promise<string | null> {
+export async function readBounded(request: Request, max = MAX_BODY_BYTES, signal?: AbortSignal): Promise<string | null> {
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > max) return null;
   if (!request.body) return "";
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => {});
-      return null;
+  // With `signal`, a body that stalls is given up when it aborts (a deadline, the caller going away), and the stream
+  // is cancelled (Codex tax R5): the byte limit alone never ends a wait for the next chunk.
+  let onAbort = () => {};
+  const aborted = new Promise<never>((_, reject) => {
+    if (!signal) return;
+    onAbort = () => reject(signal.reason ?? new Error("The request body was not read in time."));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  });
+  aborted.catch(() => {});
+  try {
+    for (;;) {
+      const { done, value } = await (signal ? Promise.race([reader.read(), aborted]) : reader.read());
+      if (done) break;
+      total += value.byteLength;
+      if (total > max) {
+        cancelQuietly(() => reader.cancel());
+        return null;
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch (e) {
+    cancelQuietly(() => reader.cancel());
+    throw e;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
   }
   const buf = new Uint8Array(total);
   let off = 0;
@@ -394,6 +414,29 @@ export class WindowLimiter {
     private readonly maxKeys = 10_000,
   ) {}
 
+  /**
+   * Records a hit for every key in `keys`, only if none of them is over its limit; returns false (recording nothing)
+   * otherwise, so a refused request does not use up the counts of the keys that had room.
+   */
+  takeAll(keys: string[], now = Date.now()): boolean {
+    const unique = [...new Set(keys)];
+    const fresh = unique.filter((k) => {
+      const h = this.hits.get(k);
+      return !h || now - h.start >= this.windowMs || now < h.start;
+    });
+    if (unique.some((k) => !fresh.includes(k) && this.hits.get(k)!.n >= this.limit)) return false;
+    const newKeys = fresh.filter((k) => !this.hits.has(k)).length;
+    if (newKeys > 0 && this.hits.size + newKeys > this.maxKeys) this.sweep(now);
+    if (newKeys > 0 && this.hits.size + newKeys > this.maxKeys) return false;
+    // Recorded here, not through take(), so every key is counted once the check above has passed.
+    for (const k of unique) {
+      const h = this.hits.get(k);
+      if (fresh.includes(k)) this.hits.set(k, { start: now, n: 1 });
+      else h!.n += 1;
+    }
+    return true;
+  }
+
   /** Records a hit for `key`; returns false when the key is over its limit. */
   take(key: string, now = Date.now()): boolean {
     const h = this.hits.get(key);
@@ -413,6 +456,39 @@ export class WindowLimiter {
   private sweep(now: number) {
     for (const [k, h] of this.hits) if (now - h.start >= this.windowMs) this.hits.delete(k);
   }
+}
+
+/**
+ * Who a request that passed checkPayload acts for, so the relay can count requests per wallet as well as per
+ * address (guests on one Wi-Fi share one address). It is every passkey wallet that signs it, each counted, so an
+ * extra entry from another wallet cannot move the count off the wallet the call is for (adversary d36); for a wallet
+ * creation signed only by the kit's shared deployer, it is that deployer and the creation's salt, which name the new
+ * wallet. Only keys for counting: nothing is allowed or refused by them beyond the count.
+ */
+export function actorsOf(body: { func: string; auth: string[] }): string[] {
+  const wallets = new Set<string>();
+  for (const a of body.auth) {
+    const cr = xdr.SorobanAuthorizationEntry.fromXDR(a, "base64").credentials();
+    const name = cr.switch().name;
+    if (name !== "sorobanCredentialsAddressV2" && name !== "sorobanCredentialsAddress") continue;
+    const signer = Address.fromScAddress((name === "sorobanCredentialsAddressV2" ? cr.addressV2() : cr.address()).address()).toString();
+    if (signer.startsWith("C")) wallets.add(signer);
+  }
+  return wallets.size > 0 ? [...wallets] : [actorOfCall(body.func)];
+}
+
+function actorOfCall(func: string): string {
+  const fn = xdr.HostFunction.fromXDR(func, "base64");
+  const kind = fn.switch().name;
+  if (kind === "hostFunctionTypeCreateContract" || kind === "hostFunctionTypeCreateContractV2") {
+    const pre = (kind === "hostFunctionTypeCreateContractV2" ? fn.createContractV2() : fn.createContract()).contractIdPreimage();
+    if (pre.switch().name === "contractIdPreimageFromAddress") {
+      const from = pre.fromAddress();
+      return `${Address.fromScAddress(from.address()).toString()}/${from.salt().toString("hex")}`;
+    }
+  }
+  if (kind === "hostFunctionTypeInvokeContract") return Address.fromScAddress(fn.invokeContract().contractAddress()).toString();
+  return kind;
 }
 
 /**

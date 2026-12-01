@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import CaracalMark from "@/components/caracal-mark";
-import { followAccount, readSignInState, type SignInState } from "@/lib/auth/account";
-import { SIGNIN_ERRORS, signinErrorMessage } from "@/lib/auth/signin-errors";
+import { followAccount, followSignInOrOut, readSignInState, type SignInState } from "@/lib/auth/account";
+import { SIGNIN_ERRORS, authErrorLabel, signinErrorMessage, upstreamErrorCode, upstreamLogLabel, type SigninErrorCode } from "@/lib/auth/signin-errors";
 import { SIGN_OUT_FAILED, browserStore, endSupabaseSession, signOutEverywhere } from "@/lib/auth/wallet-binding";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
@@ -17,6 +17,53 @@ let signingOutHere = false;
 // A sign-out that failed leaves the session as it was, so the check's result
 // still applies.
 let signOutsHere = 0;
+/** Supabase's error from the address fragment, kept briefly for an effect run again at once (see the effect). */
+let fragmentCause: { code: SigninErrorCode; search: string; at: number } | null = null;
+/**
+ * The address this page keeps: its path, and the query's `error` only as one of the fixed codes (any other value becomes
+ * "failed", the message signinErrorMessage shows for it). Every other query key and value, and the fragment, are
+ * dropped, since any of them may carry a token (Codex sign-in R6). /signin never exchanges a sign-in code: the callback
+ * does, and the site root forwards a code there, so a `code` here is dropped too. This runs before the Supabase client is
+ * made; only when history.replaceState is refused is the client made while the page is already loading again at the
+ * kept address (adversary s11).
+ */
+function keptSignInAddress(): string {
+  const error = new URLSearchParams(window.location.search).get("error");
+  const kept = !error ? null : Object.hasOwn(SIGNIN_ERRORS, error) ? error : "failed";
+  return window.location.pathname + (kept ? `?error=${kept}` : "");
+}
+
+/**
+ * Reads the error fields of the address fragment, logs the error's name if it is a known one, and replaces the address
+ * with keptSignInAddress() (no fragment, only a fixed error code in the query). Returns undefined when there is no
+ * fragment, else the cause it names (null for none). If the browser refuses history.replaceState (a sandboxed frame, a
+ * rate limit), the page is loaded again at that address, so a token is never left in the address, whichever field of
+ * the query or fragment carries it (adversary s3, Codex sign-in R1, R2 and R6).
+ */
+function takeFragmentCause(): SigninErrorCode | null | undefined {
+  const rawHash = window.location.hash ?? "";
+  let cause: SigninErrorCode | null | undefined = undefined;
+  if (rawHash.length > 1) {
+    const hash = new URLSearchParams(rawHash.slice(1));
+    cause = upstreamErrorCode(hash);
+    if (cause) console.error("sign-in error from Supabase (in the address fragment):", upstreamLogLabel(hash.get("error_code") ?? hash.get("error")));
+  }
+  const kept = keptSignInAddress();
+  if (rawHash.length === 0 && window.location.pathname + window.location.search === kept) return cause;
+  try {
+    history.replaceState(null, "", kept);
+  } catch (e) {
+    // Any field's value may carry a token (a crafted #error_description=... or ?state=..., say), so the page is loaded
+    // again at the kept address whatever the fields are (Codex sign-in R2, R6).
+    console.error("could not clear the address:", e instanceof Error ? e.name : "unknown");
+    try {
+      window.location.replace(kept);
+    } catch (e2) {
+      console.error("could not clear the address by loading the page again either, so it may still hold it:", e2 instanceof Error ? e2.name : "unknown");
+    }
+  }
+  return cause;
+}
 
 export default function SignIn() {
   const configured = supabaseEnvOrNull() !== null;
@@ -25,9 +72,20 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // Supabase can put a session's tokens, or its error, after "#" in this address. Whatever the query says and whether
+    // or not sign-in is set up here, the fragment is read for its error fields only and then cleared (Codex sign-in R1).
+    const fromFragment = takeFragmentCause();
     if (!configured) return;
     // Only fixed messages are shown; the URL carries a code, never wording.
-    const code = new URLSearchParams(window.location.search).get("error");
+    let code = new URLSearchParams(window.location.search).get("error");
+    // When Supabase cannot match a sign-in to this browser (a retried or reused tab), it puts its error after "#",
+    // which the server never sees: the callback can then only say "not started", and the site root sends no code at all.
+    // The fragment's error code then names the real cause. What it said is kept for a few seconds, so an effect run again
+    // at once (React StrictMode in development) still shows it after the address was cleared (adversary s1).
+    if (code === null || code === "not_started") {
+      if (fromFragment !== undefined) fragmentCause = fromFragment ? { code: fromFragment, search: window.location.search, at: Date.now() } : null;
+      if (fragmentCause && fragmentCause.search === window.location.search && Date.now() - fragmentCause.at < 5_000) code = fragmentCause.code;
+    }
     const auth = supabaseBrowser().auth;
     let unfollow: (() => void) | undefined;
     let gone = false;
@@ -37,14 +95,19 @@ export default function SignIn() {
     readSignInState(auth)
       .then((now) => {
         if (gone) return;
-        // An error already shown (a sign-out that failed meanwhile) is kept.
-        setError((shown) => shown ?? signinErrorMessage(code));
+        // An error already shown (a sign-out that failed meanwhile) is kept. A failed sign-in from the address is told
+        // only to someone signed out, who sees Continue with Google: a person signed in already (an old attempt came
+        // back) is not told to press a button the page does not show (adversary s1).
+        if (now.kind === "signed-out") setError((shown) => shown ?? signinErrorMessage(code));
         if (signOutsHere !== signOutsAtStart) return;
         setSignIn(now);
         // A sign-in or sign-out in another tab: show the page for the new state.
-        if (now.kind !== "unverified") {
-          unfollow = followAccount(auth, now.kind === "verified" ? now.id : null, () => window.location.reload(), () => signingOutHere);
-        }
+        // A page that could not verify has no account to compare, so it reloads on a sign-in or sign-out another tab
+        // reports, which shows the page for the new state (adversary s3).
+        unfollow =
+          now.kind === "unverified"
+            ? followSignInOrOut(auth, () => window.location.reload(), () => signingOutHere)
+            : followAccount(auth, now.kind === "verified" ? now.id : null, () => window.location.reload(), () => signingOutHere);
       });
     return () => {
       gone = true;
@@ -61,11 +124,11 @@ export default function SignIn() {
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
-      if (error) failure = error.message;
+      if (error) failure = authErrorLabel(error);
     } catch (e) {
       // A throw (storage blocked for the sign-in verifier, say) must not leave
       // the button on "Opening Google..." with nothing shown.
-      failure = e instanceof Error ? e.message : String(e);
+      failure = authErrorLabel(e);
     }
     if (failure !== null) {
       console.error("sign-in could not start:", failure);
@@ -92,7 +155,7 @@ export default function SignIn() {
   }
 
   return (
-    <main className="signin">
+    <main className="signin" id="main" tabIndex={-1}>
       <section className="card-hero signin-hero">
         <div className="signin-brand">
           <CaracalMark className="signin-logo" />

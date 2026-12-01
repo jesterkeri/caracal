@@ -8,7 +8,7 @@ Status: Stellar TESTNET only. Built with soroban-sdk 30.0.0.
 
 | Function | Who can call | What it does |
 |---|---|---|
-| `__constructor(owner, token, tax_bps, goal_bps)` | runs once at deploy | Sets the owner, the USDC token and the split. Rejects `tax_bps + goal_bps > 10000`. Being a constructor, it cannot be front-run. |
+| `__constructor(owner, token, tax_bps, goal_bps)` | runs once at deploy | Sets the owner, the USDC token and the split. Rejects `tax_bps + goal_bps > 10000`. Being a constructor, it cannot be front-run. Emits `created`. |
 | `create_invoice(invoice_ref, amount)` | owner only | Opens an invoice for an exact `amount` (above 0). `invoice_ref` must be 1 to 64 bytes. Fails with `InvoiceExists` if that ref was ever created, even if it was paid or cancelled. Emits `invoice_opened`. |
 | `cancel_invoice(invoice_ref)` | owner only | Cancels an invoice that is still Open. Paid or already cancelled invoices cannot be cancelled. Emits `invoice_cancelled`. |
 | `invoice(invoice_ref)` | anyone (read only) | `(amount, status)` or nothing if unknown. Status is 0 open, 1 paid, 2 cancelled. |
@@ -24,7 +24,7 @@ Status: Stellar TESTNET only. Built with soroban-sdk 30.0.0.
 
 Errors: `BpsTooHigh` (1), `InvalidAmount` (2), `InvalidInvoiceRef` (3), `InsufficientBalance` (4), `SamePot` (5), `InvoiceAlreadyPaid` (6), `Overflow` (7), `InvalidPayer` (8), `InvoiceExists` (9), `UnknownInvoice` (10), `WrongAmount` (11), `InvoiceCancelled` (12), `InvalidRecipient` (13, `withdraw` to the contract's own address).
 
-Events carry a version in their topics, for example `("split", "v1")`. The `split` event data holds the opaque `invoice_ref`, payer, token, owner and the amounts. No client names or tax details are ever put on chain: `invoice_ref` is just an opaque id chosen by the app. `withdraw` lowers the pot balance before it calls the token (checks, effects, then interaction), and a failed transfer reverts the whole call.
+Events carry a version in their topics, for example `("split", "v1")`. The constructor emits exactly one `created` event (topics `("created", "v1")`, data `owner`, `token`, `tax_bps`, `goal_bps`) when the contract is deployed. The ledger that closed that transaction is the contract's creation time, so a reader that finds it in the RPC's history window knows it has seen every event the contract ever emitted. The `split` event data holds the opaque `invoice_ref`, payer, token, owner and the amounts. No client names or tax details are ever put on chain: `invoice_ref` is just an opaque id chosen by the app. `withdraw` lowers the pot balance before it calls the token (checks, effects, then interaction), and a failed transfer reverts the whole call.
 
 Every call extends the instance storage lifetime, so the contract is not archived while it is in use.
 
@@ -91,6 +91,15 @@ stellar contract id asset --asset USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4
 ```
 
 ## Testnet deployment
+
+Current wasm (uploaded 2026-11-28; the constructor emits a `created` v1 event, which the tax page needs):
+
+- WASM hash (sha256): `ca6befd2b75c60ef2b3019667c11e26e675364aa4b0380783d8589b62d07f56c`
+- Upload tx: https://stellar.expert/explorer/testnet/tx/b6585d3a968922cd6a51e0c6b437895ba20975f3f3c364968625b844e2969578
+- Test instance (owner the CLI deployer `GDO5SPZ7UYT3M6S4WQ4SM5UQ7XGKIKTXWMPG2SONWFD2LULZXBEULKGX`, 1000 / 1500 bps): `CAI7VA2CZLCFNJ23BSYSU3PNCGF2VMWVH64TD4XTQPYTR6PKPZI5YJXB`, deploy tx https://stellar.expert/explorer/testnet/tx/5e002c238cb1fe577a8f3c941f82f10e2a2f6447fe817fc429b6837c818c83e9
+- A passkey wallet's own split on it, deployed through the relay: wallet `CANB3DLHZQJJ3P65XZ7H2E3R5B5AT4NEORZ7T7DOSPO4NV3S5OE2553M`, split `CDKI3ZD4DK5EGXK523CR73NV75TBT5RPUB3J52X4I4GK3YE36NSNAWHA`, tx https://stellar.expert/explorer/testnet/tx/33a83d1fdad53ffe176e0d8233eb5531b2af9fd6e52eebe4fb646a6ff846e7f8
+
+The instance below runs the earlier wasm. The relay still sponsors calls on splits from it, but no longer deploys it.
 
 Current instance (2026-11-25, `withdraw` refuses the contract's own address as recipient):
 

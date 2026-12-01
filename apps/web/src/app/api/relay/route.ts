@@ -40,9 +40,9 @@
 
 import { refusalText } from "@/lib/relay/refusal";
 import { Keypair, rpc, xdr } from "@stellar/stellar-sdk";
-import { NETWORK, SMART_ACCOUNT, SPLIT } from "@/lib/stellar/config";
+import { NETWORK, SMART_ACCOUNT, SPLIT_CALLABLE_WASM } from "@/lib/stellar/config";
 import { CARACAL_POLICY } from "@/lib/relay/caracal-policy";
-import { checkPayload, clientKey, readBounded, WindowLimiter } from "@/lib/relay/policy";
+import { actorsOf, checkPayload, clientKey, readBounded, WindowLimiter } from "@/lib/relay/policy";
 import { REFUSED_BEFORE_SUBMIT, channelsClient, codeOf, isTxHash, safeTransactionId, submitToChannels, type Submitter } from "@/lib/relay/channels";
 import { buildSponsoredTx, serial, type SponsorDeps } from "@/lib/relay/sponsor";
 import { isLoopback, rpcContractLookup } from "@/lib/relay/wasm-lookup";
@@ -52,7 +52,7 @@ import { SEND_DEADLINE_MS } from "@/lib/relay/limits";
 const DEFAULT_UPSTREAM = "https://smart-account-relayer-proxy.sdf-ecosystem.workers.dev";
 
 /** The only wasm a sponsored transaction may run. USDC is a built-in asset contract with no wasm. */
-const ALLOWED_CODE = new Set([SMART_ACCOUNT.accountWasmHash, SPLIT.wasmHash, SMART_ACCOUNT.webauthnVerifierWasmHash]);
+const ALLOWED_CODE = new Set([SMART_ACCOUNT.accountWasmHash, ...SPLIT_CALLABLE_WASM, SMART_ACCOUNT.webauthnVerifierWasmHash]);
 /** 0.5 XLM. A passkey wallet deploy needs well under this. */
 const MAX_RESOURCE_FEE = BigInt(5_000_000);
 
@@ -118,7 +118,12 @@ function sponsor(): SponsorDeps | null {
     maxResourceFee: MAX_RESOURCE_FEE,
   });
 }
-const perIp = new WindowLimiter(10, 60_000);
+// Guests on one Wi-Fi share one address, so the count that matters is per address and wallet (10 a minute). It is
+// taken once the request passes the policy and its simulation with every signature enforced, just before it is
+// sent (Codex design R3). The per-address count only stops one address flooding the policy's lookups and the
+// simulation, and the per-process count bounds everything.
+const perIp = new WindowLimiter(60, 60_000);
+const perWallet = new WindowLimiter(10, 60_000);
 const perInstance = new WindowLimiter(120, 60_000);
 
 const fail = (error: string, status: number) =>
@@ -136,7 +141,8 @@ export async function POST(request: Request) {
       : performance.now() - arrived > SEND_DEADLINE_MS
         ? refuse("The fee sponsor is busy. Try again in a minute.", 503)
         : null;
-  if (!perIp.take(clientKey(request, process.env))) return refuse("Too many requests. Wait a minute.", 429);
+  const client = clientKey(request, process.env);
+  if (!perIp.take(client)) return refuse("Too many requests. Wait a minute.", 429);
   const closeBy = closeByOf(request.url);
   if (closeBy === "invalid") return refuse("The wallet creation's last ledger is not a valid ledger number", 400);
   if (!perInstance.take("all")) return refuse("The fee sponsor is busy. Try again shortly.", 429);
@@ -226,10 +232,19 @@ export async function POST(request: Request) {
     }
     // Simulated with every signature enforced and every wasm checked; see sponsor.ts.
     if (!built.ok) return refuse(built.error, built.status);
-    const late = tooLate();
-    if (late) return late;
+    // Counted per wallet only at the send itself, after every check that can still refuse: once the simulation has
+    // enforced every signature (Codex design R3), and after the last "too late" check, so a request Caracal itself
+    // refuses uses up no wallet's count (adversary d39). Upstream is called after the count, so a refusal by Channels
+    // or the proxy, even one known to come before anything was submitted, still uses it up (Codex design R4: no
+    // refund). The per-address and per-process counts above still bound everything before the policy and the
+    // simulation run.
+    const counted = () => (perWallet.takeAll(actorsOf(verdict.body).map((a) => `${client} ${a}`)) ? null : refuse("Too many requests for this wallet. Wait a minute.", 429));
 
     if (!toProxy) {
+      const late = tooLate();
+      if (late) return late;
+      const over = counted();
+      if (over) return over;
       const sent = await submitToChannels(channels(channelsKey!, channelsUrl), built.xdr, channelsTimeout());
       return sent.ok ? Response.json({ success: true, data: sent.data }) : fail(sent.error, sent.status);
     }
@@ -247,6 +262,8 @@ export async function POST(request: Request) {
     // Checked again just before sending: re-signing above is asynchronous.
     const atSend = tooLate();
     if (atSend) return atSend;
+    const over = counted();
+    if (over) return over;
     try {
       // The timeout covers both the request and reading the answer.
       const res = await fetch(proxyUrl ?? DEFAULT_UPSTREAM, {

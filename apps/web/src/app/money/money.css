@@ -1,0 +1,26 @@
+/* What Profile still uses of the old Money kit (its other classes went with the Money and Cash out port to the design's money.css). Unlayered, as the design's own rules are. */
+.mo-page { max-width: 28rem; }
+.mo-panel { display: grid; gap: 18px; min-width: 0; }
+.mo-col { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.mo-li { display: flex; width: 100%; align-items: center; gap: 0.75rem; border-radius: 18px; background: var(--c-card); padding: 0.75rem 0.875rem; text-align: left; box-shadow: 0 0 0 1px var(--c-line); }
+button.mo-li { cursor: pointer; }
+.mo-lic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 14px; font-size: 0.75rem; font-weight: 600; background: var(--c-sunken); color: var(--c-text); }
+.mo-lic.green { background: var(--c-green-soft); color: var(--c-on-green-soft); }
+.mo-lic.brown { background: var(--c-brown-soft); color: var(--c-on-brown-soft); }
+.mo-lt { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.mo-lt b { font-size: 0.9375rem; font-weight: 500; }
+.mo-lt > span { font-size: 0.8125rem; color: var(--c-muted); }
+.mo-end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+.mo-end b { font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+.mo-end small { font-size: 0.75rem; color: var(--c-muted); white-space: nowrap; }
+.mo-note { font-size: 0.8125rem; line-height: 1.5; color: var(--c-muted); }
+.mo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mo-chip { min-height: 36px; border-radius: 999px; padding: 0 0.875rem; font-size: 0.8125rem; font-weight: 600; background: var(--c-sunken); color: var(--c-text); cursor: pointer; }
+.mo-chip[aria-checked="true"] { background: var(--c-ink); color: var(--c-on-ink); }
+.mo-x { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--c-sunken); cursor: pointer; }
+.mo-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.mo-btns.split { justify-content: space-between; }
+.sk { display: inline-block; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); color: transparent; animation: mo-pulse 1.4s ease-in-out infinite; }
+@keyframes mo-pulse { 50% { opacity: 0.5; } }
+@media (min-width: 1024px) { .mo-page { max-width: 64rem; } .mo-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }

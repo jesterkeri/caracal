@@ -3,6 +3,8 @@
 // that was and never restores the wallet for a different account. Signing out
 // disconnects the wallet too.
 
+import { authErrorLabel } from "./signin-errors";
+
 export const WALLET_OWNER_KEY = "caracal.walletOwner";
 
 /** The parts of window.localStorage used here, so tests can pass a fake. */
@@ -119,30 +121,33 @@ export type Ended = { error: unknown } | void;
 /** The part of the Supabase auth client used to end a session. */
 export type SessionAuth = {
   signOut(options?: { scope?: "global" | "local" | "others" }): Promise<{ error: unknown }>;
-  getSession(): Promise<{ data: { session: unknown } }>;
+  getSession(): Promise<{ data: { session: unknown }; error?: unknown }>;
 };
 
 /**
  * End the Supabase session in this browser. Tries to revoke it everywhere
  * first; if that fails (offline, server error), supabase-js keeps the session,
  * so this falls back to signing out this browser only, which removes the
- * session from storage before any network call. Reports an error only if the
- * session is still there afterwards.
+ * session from storage before any network call. Reports an error if the
+ * session is still there afterwards, or if that cannot be told: the lookup
+ * failed, did not answer in time, or answered with an error (supabase-js can
+ * answer { session: null, error } after a failed refresh while the session
+ * stays stored; readSignInState counts that as unverified too) (Codex sign-in R5).
  */
 export async function endSupabaseSession(auth: SessionAuth): Promise<Ended> {
   // A revoke that never answers counts as failed, so the fallback still runs.
   const global = await settleWithin(auth.signOut(), SESSION_STEP_TIMEOUT_MS, "revoking the session");
-  if (!global.error) return;
-  console.error("could not revoke the session everywhere:", errorText(global.error));
+  if (global.error == null) return;
+  console.error("could not revoke the session everywhere:", authErrorLabel(global.error));
   // Each step is bounded, so the caller always hears back instead of waiting forever.
   const local = await settleWithin(auth.signOut({ scope: "local" }), SESSION_STEP_TIMEOUT_MS, "signing out this browser");
-  if (local.error) console.error("could not sign out this browser:", errorText(local.error));
+  if (local.error != null) console.error("could not sign out this browser:", authErrorLabel(local.error));
   const stored = await settleWithin(
-    auth.getSession().then(({ data }) => ({ error: data.session ? new Error("the session is still stored in this browser") : null })),
+    auth.getSession().then(({ data, error }) => ({ error: error != null ? error : data.session ? new Error("the session is still stored in this browser") : null })),
     SESSION_STEP_TIMEOUT_MS,
     "checking the session",
   );
-  if (stored.error) return { error: stored.error };
+  if (stored.error != null) return { error: stored.error };
 }
 
 /** Longest wait for each step of ending a session. */
@@ -155,7 +160,9 @@ async function settleWithin(p: Promise<{ error: unknown }>, ms: number, what: st
     timer = setTimeout(() => resolve({ error: new Error(`${what} did not finish within ${ms} ms`) }), ms);
   });
   try {
-    return await Promise.race([p.catch((e: unknown) => ({ error: e })), late]);
+    // A step that rejects has failed, whatever it rejected with: a falsy reason (undefined, null, false, 0, "") is never
+    // read as success (Codex sign-in R4).
+    return await Promise.race([p.catch((e: unknown) => ({ error: e || new Error(`${what} failed`) })), late]);
   } finally {
     clearTimeout(timer);
   }
@@ -184,10 +191,13 @@ export async function signOutEverywhere(
   // The session ends at once, alongside the (time-bounded) wallet disconnect,
   // so a wallet kit that is slow or stuck never delays or blocks it.
   const [, session] = await Promise.allSettled([disconnectQuietly(kit), endSession()]);
-  if (session.status === "rejected") throw session.reason;
-  const ended = session.value;
-  if (ended && ended.error) {
-    throw new Error(`Sign-out did not finish: ${errorText(ended.error)}`);
+  // The cause is logged by name, code and status only, and the error carries fixed words (Codex sign-in R3): what
+  // Supabase answered is never logged or shown.
+  // A rejection is a failure whatever its reason, falsy ones included (Codex sign-in R4); so is any error reported.
+  const failed = session.status === "rejected" ? { cause: session.reason } : session.value?.error != null ? { cause: session.value.error } : null;
+  if (failed) {
+    console.error("sign-out did not finish:", authErrorLabel(failed.cause));
+    throw new Error(SIGN_OUT_FAILED);
   }
 }
 

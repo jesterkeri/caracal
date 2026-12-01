@@ -1,0 +1,599 @@
+/* Money page (Joshua 26 Nov: "is there a savings page?", "like a page to manage spending", "and salaries/earnings", "build a proper money page").
+   Uses tokens.css + app.css + profile.css (segmented lists, shapes) + invoices.css (hero type, sliding filter pill, sheets, fields) and adds:
+   three sections (Earnings / Savings / Spending) behind one sliding tab pill, one hero per section in its own colour
+   (green = money in, mint tonal = your goal, ink = spending), the year chart, the safe-to-spend working, bills, the jar caracal. */
+
+/* ---------- tabs: the approved sliding ink pill, stretched into three equal segments ---------- */
+.mo-tabs { margin: 0; padding: 2px 0; }
+.mo-tabs .fchip { flex: 1 1 0; justify-content: center; height: 40px; border-radius: 20px; font-size: 0.9375rem; }
+.mo-tabs .fc-ind { height: 40px; border-radius: 20px; }
+.mo-tabs .fchip[aria-selected="true"] { background: transparent; box-shadow: none; color: var(--color-on-ink); }
+:root[data-theme="dark"] .mo-tabs .fchip[aria-selected="true"] { color: #000; }
+.mo-tabs .fchip:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: 2px; }
+
+/* the rail's New invoice is a link here (it opens Invoices), so it must not look like one */
+a.rail-fab { text-decoration: none; }
+
+/* ---------- layout ---------- */
+.mo { display: grid; gap: 18px; min-width: 0; }
+.mo-panel { display: grid; gap: 18px; min-width: 0; }
+.mo-col { display: grid; gap: 18px; min-width: 0; align-content: start; }
+#panel.swap .mo-col > * { animation: row-in 380ms var(--ease-emphasized-decelerate) both; animation-delay: calc(var(--i, 0) * 60ms); }
+
+/* ---------- heroes: same type as Invoices, a different colour per section ---------- */
+.mo .iv-hero-wrap { margin-top: 0; }
+.mo-hero.goal { color: var(--color-on-green-soft);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--color-green-soft) 55%, #fff) 0%, var(--color-green-soft) 55%, color-mix(in srgb, var(--color-green-soft) 88%, var(--color-green)) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 18px 30px -18px rgb(23 97 63 / 0.35); }
+.mo-hero.goal::before { background: repeating-radial-gradient(circle at 85% 100%, transparent 0 46px, rgb(23 97 63 / 0.06) 46px 62px); }
+.mo-hero.goal .iv-k, .mo-hero.goal .iv-sub, .mo-hero.goal .iv-big small, .mo-hero.goal .iv-stat { color: color-mix(in srgb, var(--color-on-green-soft) 74%, transparent); }
+.mo-hero.goal .iv-stat { background: rgb(255 255 255 / 0.5); }
+.mo-hero.goal .iv-stat b { color: var(--color-on-green-soft); }
+.mo-hero.goal .wavy { color: var(--color-green); margin: 12px 0 2px; }
+.mo-hero.goal .sk { background: rgb(23 97 63 / 0.1); }
+:root[data-theme="dark"] .mo-hero.goal { color: #cdeed9; background: linear-gradient(155deg, #1f4a33 0%, #173827 55%, #10291c 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08); }
+:root[data-theme="dark"] .mo-hero.goal :is(.iv-k, .iv-sub, .iv-big small, .iv-stat) { color: rgb(205 238 217 / 0.74); }
+:root[data-theme="dark"] .mo-hero.goal .iv-stat { background: rgb(255 255 255 / 0.06); }
+:root[data-theme="dark"] .mo-hero.goal .iv-stat b { color: #fff; }
+:root[data-theme="dark"] .mo-hero.goal .wavy { color: #74cf9c; }
+
+.mo-hero.spend { color: var(--color-on-panel);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--color-panel) 82%, #fff) 0%, var(--color-panel) 50%, color-mix(in srgb, var(--color-panel) 85%, #000) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 18px 30px -16px rgb(0 0 0 / 0.5); }
+.mo-hero.spend::before { background: repeating-radial-gradient(circle at 85% 100%, transparent 0 46px, rgb(255 255 255 / 0.05) 46px 62px); }
+.mo-hero.spend :is(.iv-k, .iv-sub, .iv-big small, .iv-stat) { color: var(--color-panel-muted, rgb(255 255 255 / 0.66)); }
+.mo-hero.spend .iv-stat { background: rgb(255 255 255 / 0.07); }
+:root[data-theme="dark"] .mo-hero.spend { background: linear-gradient(155deg, #262626 0%, #161616 55%, #0d0d0d 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.mo-hero .ngn-big { display: inline; white-space: nowrap; }
+.mo-hero .dec { font-size: 0.45em; letter-spacing: -0.02em; vertical-align: 0.95em; }
+.mo-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.mo-acts .btn { min-height: 44px; }
+.mo-hero .btn-ghost { background: rgb(255 255 255 / 0.14); color: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); }
+.mo-hero.goal .btn-ghost { background: rgb(255 255 255 / 0.6); box-shadow: inset 0 0 0 1px rgb(23 97 63 / 0.14); }
+:root[data-theme="dark"] .mo-hero.goal .btn-ghost { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.mo-hero .btn-on { background: #fff; color: #0a0a0a; }
+.mo-hero.goal .btn-on { background: var(--color-green); color: #fff; }
+.mo-goal-name { display: flex; align-items: center; gap: 8px; font-size: 1.0625rem; font-weight: 500; }
+.mo-goal-name .lic { width: 32px; height: 32px; }
+
+/* ---------- cards (frosted glass, like Home's Money in) ---------- */
+.mo-card { padding: 18px 16px 16px; border-radius: 28px; background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+.mo-card-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px 4px; }
+.mo-card-h h2 { font-size: 1.125rem; font-weight: 500; letter-spacing: -0.01em; }
+.mo-card .bars { height: 200px; gap: 6px; padding: 46px 4px 0; }
+.mo-card .bar-col { border-radius: 14px; }
+.mo-card .bar-lbl { font-size: 0.6875rem; }
+.mo-card .bar-lbl .l3 { display: none; }
+@media (min-width: 480px) { .mo-card .bar-lbl .l1 { display: none; } .mo-card .bar-lbl .l3 { display: inline; } .mo-card .bars { gap: 8px; } }
+.mo-card .bar.zero { min-height: 0; }
+.mo-card .chart-stats { padding: 16px 4px 0; }
+
+/* section heading row: big light title with a count chip, plus an action */
+.mo-sec { display: grid; gap: 10px; }
+.mo-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px; }
+.mo-sec-h h2 { font-size: 1.5rem; font-weight: 300; letter-spacing: -0.035em; display: inline-flex; align-items: center; gap: 10px; }
+.mo-sec-h .count { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 8px; font-size: var(--text-micro); font-weight: 600; letter-spacing: 0; box-shadow: inset 0 0 0 1px var(--color-border-strong); color: var(--color-muted); }
+.mo-sec-h .btn { min-height: 40px; padding: 0 14px; }
+.mo-sec .list { --tile: var(--glass-fill); }
+.mo-sec .list > li { -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+:root[data-theme="dark"] .mo-sec .list { --tile: #141414; }
+
+/* rows */
+.mo-li { min-height: 68px; }
+.mo-end { display: grid; justify-items: end; gap: 2px; flex: none; text-align: right; }
+.mo-end b { font-size: 1rem; font-weight: 600; }
+.mo-end small { font-size: var(--text-micro); color: var(--color-muted); }
+.mo-end .pos { color: var(--color-green-text); }
+.mo-share { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 7px; font-size: 0.6875rem; font-weight: 600; background: var(--color-green-soft); color: var(--color-on-green-soft); }
+:root[data-theme="dark"] .mo-share { background: #173827; color: #cdeed9; }
+.mo-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; margin-left: 6px; border-radius: 7px; font-size: 0.6875rem; font-weight: 600; vertical-align: 1px; background: var(--color-brown-soft); color: var(--color-on-brown-soft); }
+:root[data-theme="dark"] .mo-tag { background: #3a2617; color: #f2dcc8; }
+
+/* safe to spend working: a segmented list where the last row is the answer */
+.mo-calc { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.mo-calc li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 4px; background: var(--glass-fill); font-size: var(--text-small); }
+:root[data-theme="dark"] .mo-calc li { background: #141414; }
+.mo-calc li:first-child { border-radius: 22px 22px 4px 4px; } .mo-calc li:last-child { border-radius: 4px 4px 22px 22px; }
+.mo-calc .op { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; font-weight: 600; background: color-mix(in srgb, var(--color-on-surface) 7%, transparent); color: var(--color-muted); }
+.mo-calc .lt b { font-size: 0.9375rem; }
+.mo-calc .v { margin-left: auto; font-weight: 600; white-space: nowrap; text-align: right; }
+.mo-calc li.res { background: var(--color-green); color: #fff; }
+.mo-calc li.res .op { background: rgb(255 255 255 / 0.18); color: #fff; }
+.mo-calc li.res .lt span { color: rgb(255 255 255 / 0.76); }
+.mo-calc li.res .v { font-size: 1.125rem; }
+:root[data-theme="dark"] .mo-calc li.res { background: #1a6b46; }
+.mo-calc a { color: var(--color-green-text); font-weight: 500; }
+.mo-note { margin: 0 6px; font-size: var(--text-micro); line-height: 1.55; color: var(--color-muted); }
+
+/* how you save: one tonal row */
+.mo-rule { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 24px; background: var(--glass-fill); box-shadow: var(--glass-edge); text-decoration: none; color: inherit; }
+.mo-rule b { display: block; font-weight: 500; }
+.mo-rule span { font-size: var(--text-small); color: var(--color-muted); }
+.mo-rule .ch { margin-left: auto; color: var(--color-muted); }
+
+/* sheet bits */
+.mo-out { margin: 4px 0 0; padding: 12px 14px; border-radius: 18px; background: var(--color-green-soft); color: var(--color-on-green-soft); font-size: var(--text-small); line-height: 1.5; }
+:root[data-theme="dark"] .mo-out { background: #10261a; color: #cdeed9; }
+.mo-out b { font-weight: 600; }
+.qchips { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
+.qchips .dchip { height: 34px; }
+.tf-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 8px; padding: 12px 16px 14px; }
+.tf-row .due { grid-column: 1 / -1; }
+.sheet-body .nv-btns.split { justify-content: space-between; }
+.btn-text.danger { color: var(--color-error); }
+
+/* ---------- wide windows: two columns per section ---------- */
+@media (min-width: 1024px) {
+  .mo { max-width: 1120px; }
+  .mo-tabwrap { max-width: 460px; }
+  .mo-panel { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .mo .fab { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { #panel.swap .mo-col > * { animation: none; } }
+
+/* ---------- the Money caracal: holds a savings jar and flicks a coin into it ----------
+   The approved peek head (eyes down at the jar), the same paws, a glass jar with coins between them. Every 4s the right paw
+   flicks a green coin up in an arc, it drops through the slot in the lid, the jar gives a little bounce and the head nods.
+   Evening: asleep, no tossing. */
+/* it sits on the tab bar (a solid track) so its head is beside the title, like Invoices */
+.mo-tabwrap { position: relative; margin-top: 28px; }
+.mo-tabwrap .cat { position: absolute; z-index: 0; left: auto; right: 22px; top: -100px; width: 112px; height: 94px; }
+.mo-tabwrap .cat-paws { position: absolute; z-index: 2; left: auto; right: 22px; top: -6px; width: 112px; height: 20px; pointer-events: none; }
+.mo-tabs { position: relative; z-index: 1; padding: 4px; border-radius: 24px; background: var(--color-card); box-shadow: inset 0 0 0 1px var(--color-border), 0 10px 24px -18px rgb(0 0 0 / 0.25); }
+:root[data-theme="dark"] .mo-tabs { background: #121212; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+.mo-tabs .fchip { box-shadow: none; }
+.mo-tabs .fc-ind { top: 4px; }
+.cat-paws .kx-jar { fill: rgb(255 255 255 / 0.55); }
+:root[data-theme="dark"] .cat-paws .kx-jar { fill: rgb(255 255 255 / 0.16); }
+.cat-paws .kx-jar-o { fill: none; stroke: var(--kx-line); stroke-width: 2.2; }
+.cat-paws .kx-shine { stroke: #fff; stroke-opacity: 0.85; stroke-width: 2.2; stroke-linecap: round; }
+.cat-paws .kx-lid { fill: #6e4426; }
+.cat-paws .kx-slot { stroke: #2a1a0e; stroke-width: 2; stroke-linecap: round; }
+.cat-paws .kx-c1 { fill: #17613f; stroke: #0f4a2f; stroke-width: 1; }
+.cat-paws .kx-c2 { fill: #2f8a5c; stroke: #17613f; stroke-width: 1; }
+.cat-paws .kx-coin { fill: #2f8a5c; stroke: #0f4a2f; stroke-width: 1.4; }
+.cat-paws .kx-coin-in { fill: none; stroke: #bde8cf; stroke-width: 1.2; }
+.cat.jar .kx-eye, .cat.jar .glint { transform: translateY(4px); }
+.cat-paws.jar .jar { transform-box: view-box; transform-origin: 76px 19px; }
+.cat-paws.jar .toss-x { transform: translate(103px, 2px); opacity: 0; }
+.cat-paws.jar .coin { transform-box: fill-box; transform-origin: 50% 50%; }
+.cat-paws.jar .paw-r { transform-box: fill-box; transform-origin: 30% 80%; }
+.cat.jar:not(.t-evening) ~ .cat-paws .toss-x { animation: toss-x 4s linear infinite; }
+.cat.jar:not(.t-evening) ~ .cat-paws .toss-y { animation: toss-y 4s infinite; }
+.cat.jar:not(.t-evening) ~ .cat-paws .coin { animation: coin-spin 4s linear infinite; }
+.cat.jar:not(.t-evening) ~ .cat-paws .paw-r { animation: flick 4s var(--ease-standard) infinite; }
+.cat.jar:not(.t-evening) ~ .cat-paws .jar { animation: jar-bump 4s infinite; }
+.cat.jar:not(.t-evening) .cat-head-g { transform-box: view-box; transform-origin: 75px 150px; animation: jar-nod 4s ease-in-out infinite; }
+@keyframes toss-x { 0%, 6% { transform: translate(103px, 2px); opacity: 0; } 8% { opacity: 1; } 34% { transform: translate(76px, 2px); opacity: 1; } 35%, 100% { transform: translate(76px, 2px); opacity: 0; } }
+@keyframes toss-y { 0%, 8% { transform: translateY(0); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); } 20% { transform: translateY(-46px); animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.4); } 34%, 100% { transform: translateY(-21px); } }
+@keyframes coin-spin { 0%, 8% { transform: scaleX(1); } 13% { transform: scaleX(0.15); } 18% { transform: scaleX(1); } 23% { transform: scaleX(0.15); } 28% { transform: scaleX(1); } 34%, 100% { transform: scaleX(0.35); } }
+@keyframes flick { 0%, 3% { transform: rotate(0); } 7% { transform: rotate(-14deg) translateY(-2px); } 12%, 100% { transform: rotate(0); } }
+@keyframes jar-bump { 0%, 34% { transform: none; } 38% { transform: translateY(1.5px) scaleY(0.97); } 44% { transform: translateY(-1px); } 50%, 100% { transform: none; } }
+@keyframes jar-nod { 0%, 30% { transform: none; } 38% { transform: translateY(2px) rotate(-1deg); } 50%, 100% { transform: none; } }
+.cat.jar.t-evening ~ .cat-paws .jar { transform: rotate(-6deg) translateY(3px); }
+@media (prefers-reduced-motion: reduce) { .cat-paws.jar :is(.toss-x, .toss-y, .coin, .paw-r, .jar), .cat.jar .cat-head-g { animation: none !important; } }
+
+
+/* =================== subscriptions + "What was it for?" (Joshua 26 Nov: "does the money page calculate subscriptions and ask things like what are payments for?", then "add both") ===================
+   Subscriptions sit under Bills: dollar or naira, held back from Safe to spend (dollar ones in USDC); a renewal within a week gets a chip.
+   Cash-outs: Caracal cannot see the bank, so each cash-out can say what it was for (optional, only Ada sees it); "Where it went" groups them. */
+.mo-soon { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 7px; font-size: 0.6875rem; font-weight: 600; background: var(--color-brown-soft); color: var(--color-on-brown-soft); }
+:root[data-theme="dark"] .mo-soon { background: #3a2617; color: #f2dcc8; }
+.mo-ask { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; background: var(--color-green-soft); color: var(--color-on-green-soft); white-space: nowrap; }
+.mo-ask svg { width: 13px; height: 13px; }
+:root[data-theme="dark"] .mo-ask { background: #173827; color: #cdeed9; }
+.for-sum { margin: -4px 2px 16px; color: var(--color-muted); font-size: var(--text-small); }
+.for-sum b { display: block; margin-bottom: 2px; font-size: 2rem; font-weight: 500; letter-spacing: -0.035em; color: var(--color-on-surface); }
+.for-chips { gap: 8px; }
+.for-chips .dchip { gap: 6px; height: 40px; }
+.for-chips .dchip svg { width: 16px; height: 16px; }
+.for-other { margin-top: 10px; border-radius: 20px !important; }
+.for-other[hidden] { display: none; }
+
+
+/* =================== subtle iOS balance (Joshua 26 Nov: "leaning heavily towards android", "u decide but subtle") ===================
+   Tabs = an iOS segmented control (soft grey track, white raised thumb that slides; ink text on both). Utility rows use plain round
+   tinted icons (M3 shapes stay only on client initials and hero moments) and tappable rows get the iOS disclosure chevron. */
+.mo-tabs { padding: 3px; border-radius: 22px; background: #ecece9; box-shadow: none; }
+:root[data-theme="dark"] .mo-tabs { background: #1c1c1e; box-shadow: none; }
+.mo-tabs .fchip { height: 38px; border-radius: 19px; font-weight: 500; color: var(--color-muted); }
+.mo-tabs .fchip[aria-selected="true"], :root[data-theme="dark"] .mo-tabs .fchip[aria-selected="true"] { color: var(--color-on-surface); font-weight: 600; }
+.mo-tabs .fc-ind { top: 3px; height: 38px; border-radius: 19px; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04); }
+:root[data-theme="dark"] .mo-tabs .fc-ind { background: #3a3a3c; box-shadow: 0 3px 8px rgb(0 0 0 / 0.35); }
+.lic.t-green { background: var(--color-green-soft); color: var(--color-green-text); }
+.lic.t-brown { background: var(--color-brown-soft); color: var(--color-brown-text); }
+.lic.t-ink { background: color-mix(in srgb, var(--color-on-surface) 8%, transparent); color: var(--color-on-surface); }
+.lic.t-mute { background: color-mix(in srgb, var(--color-on-surface) 6%, transparent); color: var(--color-muted); }
+:root[data-theme="dark"] .lic.t-green { background: #173827; color: #74cf9c; }
+:root[data-theme="dark"] .lic.t-brown { background: #3a2617; color: #d4a57d; }
+.mo-chev { display: grid; place-items: center; flex: none; margin-left: -6px; margin-right: -4px; color: color-mix(in srgb, var(--color-on-surface) 32%, transparent); }
+.mo-chev svg { width: 16px; height: 16px; }
+
+
+/* "How it's worked out" as a calm iOS-style breakdown (Joshua 26 Nov, pointing at the tile list: "places like these"): one surface,
+   hairline dividers, short lines, one "Held back" label, the answer in bold under a divider (no filled block, no minus discs). */
+.mo-rcpt { padding: 4px 18px; border-radius: 24px; background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .mo-rcpt { background: #141414; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.mo-rcpt .rr { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.mo-rcpt .rr + .rr { box-shadow: inset 0 0.5px 0 var(--color-border); }
+.mo-rcpt .lt b { font-size: 0.9375rem; font-weight: 500; }
+.mo-rcpt .lt span { font-size: var(--text-micro); }
+.mo-rcpt .v { margin-left: auto; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
+.mo-rcpt .rh { padding: 14px 0 2px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; color: var(--color-muted); box-shadow: inset 0 0.5px 0 var(--color-border); }
+.mo-rcpt .rt { padding: 14px 0 12px; box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--color-on-surface) 22%, transparent) !important; }
+.mo-rcpt .rt b { font-size: 1rem; font-weight: 600; }
+.mo-rcpt .rt .v { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; color: var(--color-green-text); }
+
+
+/* =================== compact Spending on phones (Joshua 26 Nov: "way too much scrolling in mobile... difficult to keep track of") ===================
+   "How it's worked out" = one tap-to-open row (open on wide windows); Bills and Subscriptions = two tiles that open their lists in a sheet;
+   "Where it went" folded into the Cashed out card as chips; one-line rows. */
+.mo-fold { gap: 0; }
+.mo-fold-h { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 18px; border: 0; border-radius: 24px; cursor: pointer; font: inherit; color: inherit; text-align: left;
+  background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .mo-fold-h { background: #141414; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.mo-fold-h .lt b { font-size: 1rem; font-weight: 500; }
+.mo-fold-h .lt span { font-size: var(--text-micro); }
+.fold-chev svg { transform: rotate(90deg); transition: transform var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.mo-fold[data-open="true"] .fold-chev svg { transform: rotate(-90deg); }
+.mo-fold-b { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.mo-fold-b > div { min-height: 0; overflow: hidden; display: grid; gap: 10px; opacity: 0; transition: opacity 120ms var(--ease-emphasized-accelerate); }
+.mo-fold[data-open="true"] .mo-fold-b { grid-template-rows: 1fr; }
+.mo-fold[data-open="true"] .mo-fold-b > div { opacity: 1; padding-top: 10px; transition: opacity var(--duration-medium) var(--ease-emphasized-decelerate) 60ms; }
+
+.mo-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mo-tile { position: relative; display: grid; gap: 2px; align-content: start; min-height: 136px; padding: 14px 14px 16px; border: 0; border-radius: 24px; cursor: pointer; overflow: hidden; font: inherit; color: inherit; text-align: left;
+  background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+:root[data-theme="dark"] .mo-tile { background: #141414; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.mt-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.mt-top .lic { width: 36px; height: 36px; }
+.mt-top .count { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 8px; font-size: var(--text-micro); font-weight: 600; box-shadow: inset 0 0 0 1px var(--color-border-strong); color: var(--color-muted); }
+.mt-k { font-size: var(--text-small); color: var(--color-muted); }
+.mo-tile b { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
+.mo-tile small { font-size: var(--text-micro); line-height: 1.4; color: var(--color-muted); }
+
+.mo-outs-top { display: grid; gap: 10px; padding: 16px 16px 14px; }
+.mo-outs-h { display: grid; gap: 0; }
+.mo-outs-h b { font-size: 1.375rem; font-weight: 500; letter-spacing: -0.03em; }
+.mo-outs-h span { font-size: var(--text-micro); color: var(--color-muted); }
+.mo-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.mo-cat { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; font-size: var(--text-small); background: color-mix(in srgb, var(--color-on-surface) 6%, transparent); }
+.mo-cat b { font-weight: 600; }
+.mo-cat.none { background: var(--color-brown-soft); color: var(--color-on-brown-soft); }
+:root[data-theme="dark"] .mo-cat.none { background: #3a2617; color: #f2dcc8; }
+.mo-li .lt > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mo-sheet-list { margin-bottom: 4px; }
+.mo-sheet-list .list { max-height: 46vh; overflow-y: auto; }
+
+@media (min-width: 1024px) {
+  .mo-fold-h { min-height: 0; padding: 0 4px; pointer-events: none; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .mo-fold-h .lt b { font-size: 1.5rem; font-weight: 300; letter-spacing: -0.035em; }
+  .mo-fold-h .lt span, .fold-chev { display: none; }
+  .mo-fold .mo-fold-b { grid-template-rows: 1fr; }
+  .mo-fold .mo-fold-b > div { opacity: 1; padding-top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .mo-fold-b, .mo-fold-b > div, .fold-chev svg { transition: none; } }
+
+
+/* =================== Spending stack (Joshua 26 Nov: "something similar to this" (Home's pots), "not the same but similar") ===================
+   Bills (brown tint), Subscriptions (mint), Cashed out (ink) overlap like cards in a wallet; each closes to one line, one opens at a time
+   on the M3 spring and shows its list. Its own take on Home's pots: tonal tints instead of solid fills, a square-ish icon well, the total right. */
+.mo-stack { display: grid; }
+.ms-card { position: relative; border-radius: 28px; overflow: hidden; }
+.ms-card + .ms-card { margin-top: -26px; padding-top: 26px; box-shadow: 0 -10px 22px -16px rgb(0 0 0 / 0.28); }
+.ms-bills { z-index: 1; background: var(--color-brown-soft); color: var(--color-on-brown-soft); }
+.ms-subs { z-index: 2; background: var(--color-green-soft); color: var(--color-on-green-soft); }
+.ms-outs { z-index: 3; background: linear-gradient(160deg, color-mix(in srgb, var(--color-panel) 86%, #fff), var(--color-panel) 55%); color: var(--color-on-panel); }
+:root[data-theme="dark"] .ms-bills { background: #2a1c11; color: #f2dcc8; }
+:root[data-theme="dark"] .ms-subs { background: #10261a; color: #cdeed9; }
+:root[data-theme="dark"] .ms-outs { background: #1a1a1a; color: #fff; box-shadow: 0 -10px 22px -16px rgb(0 0 0 / 0.6), inset 0 0.5px 0 rgb(255 255 255 / 0.08); }
+.ms-head { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 14px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ms-ic { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 14px; background: rgb(255 255 255 / 0.55); transition: border-radius var(--spring-fast-spatial-duration) var(--spring-fast-spatial); }
+.ms-outs .ms-ic, :root[data-theme="dark"] .ms-ic { background: rgb(255 255 255 / 0.1); }
+.ms-card[data-open="true"] .ms-ic { border-radius: 50%; }
+.ms-head .lt b { font-size: 1rem; font-weight: 600; }
+.ms-head .lt span { font-size: var(--text-small); color: inherit; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-amt { display: grid; justify-items: end; flex: none; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.01em; }
+.ms-amt small { font-size: var(--text-micro); font-weight: 400; opacity: 0.7; }
+.ms-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.ms-body > div { min-height: 0; overflow: hidden; display: grid; gap: 10px; padding: 0 10px; opacity: 0; transition: opacity 120ms var(--ease-emphasized-accelerate); }
+.ms-card[data-open="true"] .ms-body { grid-template-rows: 1fr; }
+.ms-card[data-open="true"] .ms-body > div { opacity: 1; padding-bottom: 12px; transition: opacity var(--duration-medium) var(--ease-emphasized-decelerate) 60ms; }
+/* lists inside a card: one lighter surface, hairline dividers, same rows as elsewhere */
+.ms-body .list { gap: 0; margin: 0; border-radius: 20px; overflow: hidden; background: rgb(255 255 255 / 0.62); }
+.ms-outs .ms-body .list, :root[data-theme="dark"] .ms-body .list { background: rgb(255 255 255 / 0.06); }
+.ms-body .list > li { position: relative; border-radius: 0 !important; background: transparent !important; }
+.ms-body .list > li + li::before { content: ""; position: absolute; left: 72px; right: 0; top: 0; height: 0.5px; background: currentColor; opacity: 0.14; }
+.ms-body .li { border-radius: 0; color: inherit; }
+.ms-body .lt > span, .ms-body .mo-end small { color: inherit; opacity: 0.7; }
+.ms-outs .lic.t-ink, .ms-outs .lic.t-mute { background: rgb(255 255 255 / 0.1); color: #fff; }
+.ms-body .mo-chev { color: currentColor; opacity: 0.4; }
+.ms-body .mo-note { color: inherit; opacity: 0.7; margin: 0 8px; }
+.ms-outs .mo-cat { background: rgb(255 255 255 / 0.1); color: #fff; }
+.ms-outs .mo-cat.none { background: rgb(212 165 125 / 0.25); color: #f2dcc8; }
+.ms-body .mo-cats { padding: 0 6px; }
+.ms-acts { display: flex; justify-content: flex-start; padding: 0 4px; }
+.ms-add { background: rgb(255 255 255 / 0.7); color: inherit; box-shadow: none; }
+:root[data-theme="dark"] .ms-add { background: rgb(255 255 255 / 0.1); }
+@media (prefers-reduced-motion: reduce) { .ms-body, .ms-body > div, .ms-ic { transition: none; } }
+
+/* the next card overlaps 26px of this one: give every card but the last that much room underneath so nothing is hidden */
+.ms-card:not(:last-child) { padding-bottom: 26px; }
+
+
+/* =================== Spending stack, more character (Joshua 26 Nov: "it needs more character.") ===================
+   Solid M3 Expressive shapes for the icons (they turn when the card opens, like Home's pots), hero-style totals with a small raised .00,
+   a little calendar chip on Bills and overlapping app initials on Subscriptions, a faint pencil-squiggle wave (the caracal's line)
+   across each card's corner, and tonal gradients lit from the top left. */
+.ms-card::after { content: ""; position: absolute; z-index: 0; top: 10px; right: -14px; width: 150px; height: 38px; pointer-events: none; background: currentColor; opacity: 0.09;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40'%3E%3Cpath d='M2 22 C 12 8, 22 8, 32 22 S 52 36, 62 22 S 82 8, 92 22 S 112 36, 122 22 S 142 8, 158 20' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M8 30 C 18 18, 28 18, 38 30 S 58 42, 68 30 S 88 18, 98 30 S 118 42, 128 30' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40'%3E%3Cpath d='M2 22 C 12 8, 22 8, 32 22 S 52 36, 62 22 S 82 8, 92 22 S 112 36, 122 22 S 142 8, 158 20' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M8 30 C 18 18, 28 18, 38 30 S 58 42, 68 30 S 88 18, 98 30 S 118 42, 128 30' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(-8deg); }
+.ms-card + .ms-card::after { top: 36px; }
+.ms-outs::after { opacity: 0.12; }
+.ms-head, .ms-body { position: relative; z-index: 1; }
+.ms-bills { background: linear-gradient(155deg, color-mix(in srgb, var(--color-brown-soft) 55%, #fff) 0%, var(--color-brown-soft) 55%, color-mix(in srgb, var(--color-brown-soft) 85%, var(--color-brown)) 100%); }
+.ms-subs { background: linear-gradient(155deg, color-mix(in srgb, var(--color-green-soft) 50%, #fff) 0%, var(--color-green-soft) 55%, color-mix(in srgb, var(--color-green-soft) 86%, var(--color-green)) 100%); }
+:root[data-theme="dark"] .ms-bills { background: linear-gradient(155deg, #3a2819 0%, #2a1c11 60%, #20150c 100%); }
+:root[data-theme="dark"] .ms-subs { background: linear-gradient(155deg, #173827 0%, #10261a 60%, #0b1c13 100%); }
+.ms-ic[class*="shp-"] { border-radius: 0; color: #fff; transition: transform var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.ms-ic.shp-cookie { background: var(--color-brown); }
+.ms-ic.shp-clover { background: var(--color-green); }
+.ms-ic.shp-sunny { background: var(--color-green); }
+:root[data-theme="dark"] .ms-ic.shp-cookie { background: #7a4b2a; }
+:root[data-theme="dark"] .ms-ic.shp-clover, :root[data-theme="dark"] .ms-ic.shp-sunny { background: #1a6b46; }
+.ms-card[data-open="true"] .ms-ic { border-radius: 0; transform: rotate(45deg) scale(1.04); }
+.ms-card[data-open="true"] .ms-ic svg { transform: rotate(-45deg); }
+.ms-ic svg { transition: transform var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.ms-big { font-size: 1.25rem; font-weight: 500; letter-spacing: -0.035em; line-height: 1.1; }
+.ms-big .dec { font-size: 0.55em; vertical-align: 0.7em; letter-spacing: 0; margin-left: 1px; opacity: 0.8; }
+.ms-sub { display: flex !important; align-items: center; gap: 6px; }
+.ms-due { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; background: rgb(255 255 255 / 0.65); flex: none; }
+.ms-due svg { width: 12px; height: 12px; }
+:root[data-theme="dark"] .ms-due { background: rgb(255 255 255 / 0.1); }
+.ms-faces { display: inline-flex; flex: none; }
+.ms-faces i { display: grid; place-items: center; width: 22px; height: 22px; margin-right: -6px; border-radius: 50%; font-style: normal; font-size: 0.6875rem; font-weight: 700;
+  color: #fff; background: var(--color-green); box-shadow: 0 0 0 2px var(--color-green-soft); }
+.ms-faces i.face-ngn { background: var(--color-brown); }
+.ms-faces i:last-child { margin-right: 4px; }
+:root[data-theme="dark"] .ms-faces i { box-shadow: 0 0 0 2px #10261a; background: #1a6b46; }
+:root[data-theme="dark"] .ms-faces i.face-ngn { background: #7a4b2a; }
+.ms-head .lt span.ms-sub { opacity: 1; }
+.ms-sub { color: inherit; }
+.ms-head .lt .ms-sub { font-size: var(--text-small); }
+.ms-head .lt .ms-sub { color: color-mix(in srgb, currentColor 72%, transparent); }
+@media (prefers-reduced-motion: reduce) { .ms-ic, .ms-ic svg { transition: none; } }
+
+/* refinements: the squiggle lives in the strip above each card's content (never behind a number); totals a touch smaller so detail lines fit */
+.ms-card::after { top: 3px; right: 12px; width: 108px; height: 18px; transform: none; opacity: 0.12; }
+.ms-card + .ms-card::after { top: 4px; }
+.ms-big { font-size: 1.125rem; }
+.ms-faces i { width: 20px; height: 20px; margin-right: -7px; font-size: 0.625rem; }
+.ms-head { gap: 12px; }
+.ms-due.tag { background: rgb(212 165 125 / 0.28); color: #f2dcc8; }
+.ms-card:first-child::after { top: -1px; height: 14px; }
+
+/* squiggle waves removed (Joshua 26 Nov: "remove the squigly lines") */
+.ms-card::after { content: none; display: none; }
+
+/* app initials: no ring (it read as a stray line on the tint), small gap instead of overlap */
+.ms-faces { gap: 3px; }
+.ms-faces i, :root[data-theme="dark"] .ms-faces i { margin-right: 0; box-shadow: none; }
+.ms-faces i:last-child { margin-right: 3px; }
+
+
+/* =================== Your split, moved here from Profile (Joshua 26 Nov: "this should be in money page") ===================
+   Same editor as Profile (profile.css .sp-*), in one tonal card under the goal; and a clean round goal icon ("this logo here is bad"). */
+.mo-split { position: relative; border-radius: 24px; overflow: hidden; background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); --tile: var(--color-card); }
+:root[data-theme="dark"] .mo-split { background: #141414; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); --tile: #141414; }
+.mo-split > .li { border-radius: 0; background: transparent; min-height: 68px; }
+.mo-split .chev-down { transform: rotate(90deg); transition: transform var(--spring-default-spatial-duration) var(--spring-default-spatial); color: var(--color-muted); }
+.mo-split.open .chev-down { transform: rotate(-90deg); }
+.goal-ic { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--color-green); color: #fff; }
+.goal-ic svg { width: 18px; height: 18px; }
+:root[data-theme="dark"] .goal-ic { background: #1a6b46; }
+
+/* row names stay on one line inside stack cards */
+.ms-body .lt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-body .mo-li { gap: 12px; }
+.ms-body .mo-end b { font-size: 0.9375rem; }
+
+
+/* =================== Earnings: income tracking (Joshua 26 Nov: "tracking monthly losses from less jobs / more jobs or more hackathon wins / bounties or getting fired") ===================
+   What changed this month (source by source), where income comes from (Regular / Project / Prize or bounty, late and stopped alerts),
+   and if income stopped (how long the Spend pot covers bills and subscriptions, what if a regular client stops). */
+.ms-big.neg, .ms-body .neg { color: var(--color-brown-text); }
+.ms-body .pos { color: var(--color-green-text); }
+:root[data-theme="dark"] .ms-big.neg, :root[data-theme="dark"] .ms-body .neg { color: #d4a57d; }
+.ms-subs .ms-big.neg { color: #8a4f22; }
+.mo-grp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 6px 8px 0; font-size: 0.8125rem; font-weight: 600; opacity: 0.85; }
+.mo-grp-h span { font-weight: 500; opacity: 0.8; }
+.ms-due.tag2 { background: #d94a3d1f; color: #8a3a12; }
+:root[data-theme="dark"] .ms-due.tag2 { background: rgb(212 165 125 / 0.22); color: #f2dcc8; }
+.mo-alert { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 20px; background: rgb(255 255 255 / 0.75); }
+:root[data-theme="dark"] .mo-alert { background: rgb(255 255 255 / 0.07); }
+.mo-alert .fx-tx { min-width: 0; display: grid; gap: 4px; }
+.mo-alert .fx-tx b { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+.mo-alert .fx-tx p { margin: 0; font-size: var(--text-small); line-height: 1.5; opacity: 0.8; }
+.mo-alert .fx-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.mo-alert .fx-acts .btn { min-height: 38px; padding: 0 14px; }
+/* runway inside the dark card */
+.ms-rcpt { padding: 2px 14px; border-radius: 20px; background: rgb(255 255 255 / 0.06) !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ms-outs .mo-rcpt .rr + .rr { box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.14); }
+.ms-outs .mo-rcpt .rt { box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.3) !important; }
+.ms-outs .mo-rcpt .rt .v { color: #74cf9c; }
+.ms-outs .mo-rcpt .lt span { color: rgb(255 255 255 / 0.66); }
+.ms-q { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px; font-size: var(--text-small); }
+.ms-q .qchips { margin: 0; }
+.ms-outs .qchips { background: rgb(255 255 255 / 0.1); }
+.ms-outs .qchips .dchip { color: #fff; }
+.ms-outs .qchips .dchip[aria-checked="true"] { background: #fff; color: #0a0a0a; }
+.ms-whatif { margin: 0 6px; width: auto; }
+.ms-answer { margin: 2px 8px 0; font-size: var(--text-small); line-height: 1.55; }
+.ms-answer b { font-weight: 600; }
+/* chart: months with a prize or bounty get a brown cap; tiny legend */
+.bar.past.prize { background: linear-gradient(to top, var(--color-green-soft) 70%, var(--color-brown-soft) 70%); }
+:root[data-theme="dark"] .bar.past.prize { background: linear-gradient(to top, rgb(255 255 255 / 0.07) 70%, rgb(212 165 125 / 0.35) 70%); }
+.mo-legend { display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; }
+.lg-prize { width: 10px; height: 10px; border-radius: 3px; background: var(--color-brown-soft); box-shadow: inset 0 0 0 1px rgb(110 68 38 / 0.25); }
+
+/* losses are red (Joshua 26 Nov: "use red to depict losses"); gains stay green */
+.ms-big.neg, .ms-body .neg, .ms-subs .ms-big.neg, :root[data-theme="dark"] .ms-big.neg, :root[data-theme="dark"] .ms-body .neg { color: var(--color-error); }
+.ms-due.tag2, .mo-soon.loss { background: var(--color-error-soft); color: var(--color-on-error-soft); }
+:root[data-theme="dark"] .ms-due.tag2, :root[data-theme="dark"] .mo-soon.loss { background: #3a1412; color: #f2b8b5; }
+.lic.t-red { background: var(--color-error-soft); color: var(--color-error); }
+:root[data-theme="dark"] .lic.t-red { background: #3a1412; color: #f2b8b5; }
+
+
+/* =================== Lend your Goal pot (Blend, opt-in), Joshua 26 Nov ===================
+   One quiet glass card under the goal hero. Off: a plain offer with the live rate, never pushed. Lent: the amount in Blend, interest so far,
+   the rate and what is free to move, one Move back button, and a fold with the pool facts. Mint only on the sprout and the Earning chip. */
+.yl { display: grid; gap: 12px; padding: 16px; border-radius: 24px; background: var(--glass-fill); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--glass-edge); }
+.yl-top { display: flex; align-items: center; gap: 12px; }
+.yl-top .lt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.yl-top .lt b { font-size: 1rem; font-weight: 500; }
+.yl-top .lt span { font-size: var(--text-micro); color: var(--color-muted); line-height: 1.45; }
+.yl-ic { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 14px; background: var(--color-green-soft); color: var(--color-green-text); }
+.yl-ic svg { width: 20px; height: 20px; }
+.yl-err .yl-ic { background: var(--color-brown-soft); color: var(--color-brown-text); }
+:root[data-theme="dark"] .yl-ic { background: #173827; color: #74cf9c; }
+.yl-rate { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--color-on-surface) 4%, transparent); }
+.yl-rate b { font-size: 1.375rem; font-weight: 500; letter-spacing: -0.02em; }
+.yl-rate span { font-size: var(--text-micro); color: var(--color-muted); }
+.yl-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.yl-hint { font-size: var(--text-micro); color: var(--color-muted); }
+.yl-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--color-green-soft); color: var(--color-green-text); font-size: 0.75rem; font-weight: 600; }
+.yl-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.yl-chip.off { background: color-mix(in srgb, var(--color-on-surface) 8%, transparent); color: var(--color-muted); }
+:root[data-theme="dark"] .yl-chip:not(.off) { background: #173827; color: #74cf9c; }
+.yl-amt { display: flex; align-items: baseline; gap: 8px; margin: 4px 2px 0; font-size: 2.25rem; font-weight: 500; letter-spacing: -0.04em; line-height: 1.1; }
+.yl-amt sup { font-size: 0.5em; letter-spacing: 0; }
+.yl-amt small { font-size: 0.875rem; font-weight: 500; letter-spacing: 0; color: var(--color-muted); }
+.yl-gain { margin: -6px 2px 0; font-size: var(--text-small); font-weight: 500; color: var(--color-green-text); }
+.yl-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.yl-stats .iv-stat { display: grid; gap: 2px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--color-on-surface) 4%, transparent); font-size: var(--text-micro); color: var(--color-muted); line-height: 1.35; }
+.yl-stats .iv-stat b { font-size: 1.0625rem; font-weight: 500; color: var(--color-on-surface); }
+.yl-note { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--color-brown-soft); color: var(--color-on-brown-soft); font-size: var(--text-micro); line-height: 1.5; }
+.yl-note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+:root[data-theme="dark"] .yl-note { background: #3a2617; color: #ecd3bd; }
+.yl-fold { margin: 0 -4px -6px; border-top: 0.5px solid var(--color-border-strong); }
+.yl-fold-h { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px 4px 2px; border: 0; background: transparent; color: var(--color-muted); font: inherit; font-size: var(--text-small); font-weight: 500; cursor: pointer; }
+.yl-chev { transform: rotate(90deg); transition: transform var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.yl-fold[data-open="true"] .yl-chev { transform: rotate(-90deg); }
+.yl-fold-b { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--spring-default-spatial-duration) var(--spring-default-spatial); }
+.yl-fold-b > div { min-height: 0; overflow: hidden; display: grid; gap: 10px; padding: 0 4px; opacity: 0; transition: opacity 120ms var(--ease-emphasized-accelerate); }
+.yl-fold[data-open="true"] .yl-fold-b { grid-template-rows: 1fr; }
+.yl-fold[data-open="true"] .yl-fold-b > div { opacity: 1; padding-top: 6px; padding-bottom: 8px; transition: opacity var(--duration-medium) var(--ease-emphasized-decelerate) 60ms; }
+.yl-facts { display: grid; margin: 0; }
+.yl-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 8px 0; font-size: var(--text-small); }
+.yl-facts > div + div { border-top: 0.5px solid var(--color-border-strong); }
+.yl-facts dt { color: var(--color-muted); flex: none; }
+.yl-facts dd { margin: 0; text-align: right; display: flex; align-items: center; gap: 8px; }
+.yl-bar { display: block; width: 64px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--color-on-surface) 10%, transparent); overflow: hidden; }
+.yl-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-on-surface); }
+.yl[data-state="busy"] .yl-bar i { background: var(--color-brown-text); }
+/* the opt-in sheet */
+.yl-sheet { display: grid; gap: 14px; }
+.yl-sr { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 14px 16px; border-radius: 18px; background: var(--color-green-soft); color: var(--color-on-green-soft); }
+.yl-sr b { font-size: 1.75rem; font-weight: 500; letter-spacing: -0.03em; }
+.yl-sr span { font-size: var(--text-micro); opacity: 0.8; }
+:root[data-theme="dark"] .yl-sr { background: #173827; color: #cdeed9; }
+.yl-how, .yl-risk { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.yl-how li { display: flex; gap: 12px; font-size: var(--text-small); color: var(--color-muted); line-height: 1.5; }
+.yl-how li > span:last-child { display: grid; gap: 1px; }
+.yl-how b { color: var(--color-on-surface); font-weight: 600; }
+.yl-how .lic { width: 34px; height: 34px; flex: none; }
+.yl-h3 { margin: 4px 0 -2px; font-size: 0.9375rem; font-weight: 600; }
+.yl-risk { gap: 8px; }
+.yl-risk li { position: relative; padding-left: 18px; font-size: var(--text-small); line-height: 1.5; }
+.yl-risk li::before { content: ""; position: absolute; left: 4px; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--color-brown-text); }
+.yl-ok { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--color-on-surface) 5%, transparent); font-size: var(--text-small); font-weight: 500; cursor: pointer; }
+.yl-ok input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-green); }
+@media (prefers-reduced-motion: reduce) { .yl-chev, .yl-fold-b, .yl-fold-b > div { transition: none; } }
+
+/* (i) on the lending card opens the details (Joshua 26 Nov: "put the too much info in the info icon") */
+.yl-top .yl-i { flex: none; width: 40px; height: 40px; margin: -6px -8px -6px -4px; color: var(--color-muted); }
+.yl-sheet .yl-facts { padding: 2px 14px; border-radius: 18px; background: color-mix(in srgb, var(--color-on-surface) 4%, transparent); }
+.yl-bar.hi i { background: var(--color-brown-text); }
+.yl-top .lt span.yl-live { color: var(--color-green-text); font-weight: 500; }
+:root[data-theme="dark"] .yl-top .lt span.yl-live { color: #74cf9c; }
+
+/* Savings hero is solid deep forest green in light mode too (Joshua 26 Nov: "this page colors are similar").
+   It was pale mint glass on a pale mint page, so the hero, the lending card and Your split ran together. Now it is a solid fill like
+   Earnings (brand green) and Spending (ink), a cool deep teal-green so it differs from Earnings' brand green and Spending's ink; the white cards below separate from it. */
+.mo-hero.goal { color: #fff; background: linear-gradient(155deg, #237a6c 0%, #134f47 52%, #0a302c 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 18px 30px -16px rgb(10 48 44 / 0.6); }
+.mo-hero.goal::before { background: repeating-radial-gradient(circle at 85% 100%, transparent 0 46px, rgb(255 255 255 / 0.05) 46px 62px); }
+.mo-hero.goal .iv-k, .mo-hero.goal .iv-sub, .mo-hero.goal .iv-big small, .mo-hero.goal .iv-stat { color: rgb(255 255 255 / 0.74); }
+.mo-hero.goal .iv-stat { background: rgb(255 255 255 / 0.1); }
+.mo-hero.goal .iv-stat b { color: #fff; }
+.mo-hero.goal .wavy { color: #9fe3d4; }
+.mo-hero.goal .sk { background: rgb(255 255 255 / 0.14); }
+.mo-hero.goal .mo-goal-name { color: #fff; }
+.mo-hero.goal .goal-ic { background: #fff; color: #134f47; }
+.mo-hero.goal .btn-on { background: #fff; color: #0f423b; }
+.mo-hero.goal .btn-ghost { background: rgb(255 255 255 / 0.12); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24); }
+
+/* Stack layering follows position, not colour (Joshua 27 Nov: "these arent stacked properly"). The colour classes carried z-index 1/2/3,
+   which only fit Spending's order; Earnings uses them as subs, bills, outs, so its second card slid under the first. Each card now sits on the one above it. */
+.mo-stack > .ms-card:nth-child(1) { z-index: 1; } .mo-stack > .ms-card:nth-child(2) { z-index: 2; } .mo-stack > .ms-card:nth-child(3) { z-index: 3; }
+.mo-stack > .ms-card:nth-child(4) { z-index: 4; } .mo-stack > .ms-card:nth-child(5) { z-index: 5; }
+
+
+/* =================== Lock or Flexible savings (Joshua 27 Nov) =================== */
+.mo-goal-name { flex-wrap: wrap; row-gap: 6px; }
+.gm-chip { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; height: 28px; padding: 0 10px 0 8px; border-radius: 14px; background: rgb(255 255 255 / 0.14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.gm-chip svg { width: 14px; height: 14px; }
+.gm-lockpill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); font-size: var(--text-small); font-weight: 500; opacity: 0.85; }
+.gm-lockpill svg { width: 16px; height: 16px; }
+.gm { display: grid; gap: 10px; margin: 6px 0 14px; }
+.gm-h { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.gm-opts { display: grid; gap: 8px; }
+.gm-opt { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--color-on-surface) 5%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; box-shadow: inset 0 0 0 1.5px transparent; }
+.gm-opt[aria-checked="true"] { background: var(--color-green-soft); box-shadow: inset 0 0 0 1.5px var(--color-green); }
+:root[data-theme="dark"] .gm-opt[aria-checked="true"] { background: #173827; box-shadow: inset 0 0 0 1.5px #74cf9c; }
+.gm-opt[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.gm-oi { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--color-card); }
+.gm-ot { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.gm-ot b { font-size: 0.9375rem; font-weight: 500; }
+.gm-ot small { font-size: var(--text-micro); color: var(--color-muted); line-height: 1.4; }
+.gm-dot { width: 20px; height: 20px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--color-border-strong); }
+.gm-opt[aria-checked="true"] .gm-dot { box-shadow: inset 0 0 0 6px var(--color-green); }
+:root[data-theme="dark"] .gm-opt[aria-checked="true"] .gm-dot { box-shadow: inset 0 0 0 6px #74cf9c; }
+.gm-qs { display: grid; gap: 8px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--color-on-surface) 4%, transparent); }
+.gm-f { display: grid; gap: 6px; font-size: var(--text-small); font-weight: 500; }
+.gm-f select, .gm-f input { height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--color-card); color: inherit; box-shadow: inset 0 0 0 1px var(--color-border-strong); font: inherit; font-size: 0.9375rem; }
+.gm-fine { margin: 0; font-size: var(--text-micro); color: var(--color-muted); line-height: 1.5; }
+.gm-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 16px; background: color-mix(in srgb, var(--color-on-surface) 4%, transparent); font-size: var(--text-small); }
+.gm-set span { display: inline-flex; align-items: center; gap: 6px; }
+.gm-set svg { width: 16px; height: 16px; color: var(--color-green-text); }
+.gm-link { min-height: 40px; padding: 0; border: 0; background: none; color: var(--color-green-text); font: inherit; font-size: var(--text-small); font-weight: 600; cursor: pointer; }
+:root[data-theme="dark"] .gm-link, :root[data-theme="dark"] .gm-set svg { color: #74cf9c; }
+.gm-ok { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--color-brown-soft); color: var(--color-on-brown-soft); font-size: var(--text-small); font-weight: 500; cursor: pointer; }
+:root[data-theme="dark"] .gm-ok { background: #3a2617; color: #ecd3bd; }
+.gm-ok input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-brown); }
+.gm-note { display: flex; gap: 8px; margin: -4px 0 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--color-on-surface) 5%, transparent); font-size: var(--text-micro); line-height: 1.45; }
+.gm-note svg { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+.gm-lead { margin: -4px 0 6px; font-size: var(--text-small); color: var(--color-muted); }
+#f-q { display: grid; gap: 12px; }
+.proto-note { font-size: var(--text-micro); color: var(--color-muted); }
+
+
+/* =================== Up to 3 goals (Joshua 27 Nov) =================== */
+.gl-bar { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
+.gl-bar::-webkit-scrollbar { display: none; }
+.gl-tab { position: relative; flex: none; display: grid; gap: 6px; min-width: 136px; max-width: 180px; padding: 10px 14px 12px; border: 0; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.gl-tab[aria-selected="true"] { background: linear-gradient(155deg, #237a6c 0%, #134f47 100%); color: #fff; box-shadow: 0 10px 20px -12px rgb(10 48 44 / 0.6); }
+:root[data-theme="dark"] .gl-tab[aria-selected="true"] { background: linear-gradient(155deg, #1f4a33 0%, #10291c 100%); }
+.gl-n { display: flex; align-items: center; gap: 5px; font-size: var(--text-small); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-n svg { flex: none; width: 13px; height: 13px; }
+.gl-p { position: relative; display: block; height: 18px; padding-top: 0; font-size: var(--text-micro); opacity: 0.8; }
+.gl-p i { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.7; }
+.gl-p::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.15; }
+.gl-add { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 56px; padding: 0 16px; border: 0; border-radius: 18px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border-strong); color: inherit; font: inherit; font-size: var(--text-small); font-weight: 500; cursor: pointer; }
+.gl-add svg { width: 16px; height: 16px; }
+#gshare:empty { display: none; }
+.gs-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 12px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--color-on-surface) 4%, transparent); }
+.gs-l { display: grid; gap: 2px; font-size: var(--text-small); font-weight: 600; }
+.gs-l small { font-weight: 400; font-size: var(--text-micro); color: var(--color-muted); line-height: 1.4; }
+.gs-step { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.gs-step button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--color-card); color: inherit; box-shadow: inset 0 0 0 1px var(--color-border-strong); font: inherit; font-size: 1.125rem; cursor: pointer; }
+.gs-step button:disabled { opacity: 0.35; cursor: not-allowed; }
+.gs-step b { min-width: 42px; text-align: center; font-weight: 600; }

@@ -945,7 +945,7 @@ export default function InvoicesPage() {
   }
 
   return (
-    <main className="page page-wide">
+    <main className="page page-wide" id="main" tabIndex={-1}>
       <h1 className="h1">Invoices</h1>
       {load.kind === "loading" && <p className="small muted">Loading your invoices.</p>}
       {load.kind === "error" && (
