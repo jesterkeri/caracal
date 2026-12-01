@@ -38,6 +38,15 @@ const NO_CREDENTIAL = new Set(["Authentication was not completed", "Registration
 
 const REFUSALS = new Set(["NotAllowedError", "InvalidStateError", "SecurityError", "NotSupportedError", "ConstraintError", "UnknownError", "TimeoutError", "AbortError"]);
 
+/** Text of whatever an extension rejected with, never throwing (a null-prototype object, a toString that throws; adversary k11). */
+function textOf(v: unknown): string {
+  try {
+    return String(v);
+  } catch {
+    return "The passkey request failed.";
+  }
+}
+
 /** The one extension failure Caracal retries: Bitwarden's, seen with Caracal's passkeys in Edge (1 Dec). */
 export const EXTENSION_FAILURE = "Something went wrong.";
 
@@ -251,7 +260,7 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
           return await begin(f, a, first);
         } catch (e) {
           if (!notFromBrowser(e)) throw e;
-          const said = typeof e === "object" && e !== null && typeof (e as Error).message === "string" ? (e as Error).message : String(e);
+          const said = typeof e === "object" && e !== null && typeof (e as Error).message === "string" ? (e as Error).message : textOf(e);
           // Only the identified extension failure is retried: Bitwarden's plain Error "Something went wrong.", for a
           // request it did not answer. Any other failure, in whatever words (a person's refusal reworded by a manager,
           // adversary k10), keeps its message and opens no second prompt.
@@ -265,7 +274,7 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
           try {
             return await begin(f, a, { native: true, answered: false });
           } catch (again) {
-            if (notFromBrowser(again)) throw new PasskeyBlockedError(String(messageOfErr(again) ?? again), { cause: again });
+            if (notFromBrowser(again)) throw new PasskeyBlockedError(textOf(messageOfErr(again) ?? again), { cause: again });
             throw again;
           }
         }

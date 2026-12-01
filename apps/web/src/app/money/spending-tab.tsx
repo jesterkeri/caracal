@@ -77,7 +77,13 @@ export function SpendingTab(x: SpendingProps) {
   const used = s
     ? [s.billsKobo > ZERO && "bills", s.subsKobo > ZERO && "subscriptions", s.goalGapKobo > ZERO && "your goal's monthly saving", s.taxGapKobo > ZERO && "tax not yet in the Tax pot"].filter((v): v is string => !!v)
     : [];
-  const whyZero = s && s.safeKobo === ZERO && !empty ? `Nothing is safe to spend because ${used.length > 0 ? used.join(", ").replace(/, ([^,]*)$/, " and $1") : "what is held back"} use up your Spend pot.` : null;
+  // Named only from what is held back; with nothing held back, the pot itself is under a kobo (adversary u3).
+  const whyZero =
+    s && s.safeKobo === ZERO && !empty
+      ? used.length > 0
+        ? `Nothing is safe to spend because ${used.join(", ").replace(/, ([^,]*)$/, " and $1")} use up your Spend pot.`
+        : "Nothing is safe to spend: your Spend pot holds less than one kobo."
+      : null;
 
   const hero =
     x.spendUnits === null || !r || !s ? (

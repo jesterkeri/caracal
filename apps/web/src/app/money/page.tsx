@@ -112,10 +112,12 @@ export default function MoneyPage() {
   const config = loaded?.kind === "present" ? loaded.config : null;
   // The split slider needs only the chain's read of the split: while the payments are still read, or when they could
   // not be, Savings still offers it, so the split page's Change your split always leads to a slider (adversary v2).
+  // After a failed read, the split this wallet last read keeps the slider (only the slider) on screen (use-money `kept`).
+  const sliderSplit = config ?? (split.kind === "read" ? (split.kept ?? null) : null);
   const splitAlone =
-    sec === "savings" && config ? (
+    sec === "savings" && sliderSplit ? (
       <div className="mo-col">
-        <SplitEditor taxBps={config.taxBps} goalBps={config.goalBps} whileLoading />
+        <SplitEditor taxBps={sliderSplit.taxBps} goalBps={sliderSplit.goalBps} whileLoading />
       </div>
     ) : null;
   const goalMonth = goalThisMonth(pays, today);

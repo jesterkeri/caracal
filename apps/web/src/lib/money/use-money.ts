@@ -23,7 +23,11 @@ export const SIGN_IN_UNCHECKED = "Caracal could not verify your sign-in. Check y
 
 export type Who = { kind: "checking" } | { kind: "problem"; message: string } | { kind: "no-wallet"; account: Account } | { kind: "ready"; account: Account; wallet: string };
 export type Earnings = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "read"; outcome: EarningsOutcome };
-export type SplitRead = { kind: "loading" } | { kind: "read"; loaded: Loaded };
+/**
+ * `kept`: the split this same wallet last read, kept only for Money's slider while a later read of it failed or answered
+ * "absent" (the read itself is shown as failed, and no pots or tabs are drawn from `kept`; adversary v12, v13, v14).
+ */
+export type SplitRead = { kind: "loading" } | { kind: "read"; loaded: Loaded; wallet?: string; kept?: { taxBps: number; goalBps: number } };
 
 const EARNINGS_TIMEOUT_MS = 120_000;
 
@@ -98,10 +102,12 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
         (e: unknown): Loaded => ({ kind: "error", split: "", message: `Caracal could not read the network: ${e instanceof Error ? e.message : String(e)}` }),
       );
       if (stale()) return;
-      // A Try again whose chain read fails, or answers "absent" for a split this page already read (a node behind the
-      // network), keeps the split already read (as while it runs, adversary v8), so the slider and what the person set on
-      // it stay; only a first read shows the failure (adversary v12, v13).
-      setSplit((now) => ((loaded.kind === "error" || loaded.kind === "absent") && now.kind === "read" && now.loaded.kind === "present" ? now : { kind: "read", loaded }));
+      // The read is shown as it is. A failed or "absent" read of a split this wallet already read keeps that split for the
+      // slider only (`kept`), never for the pots or tabs, and never for another wallet (adversary v12, v13, v14).
+      setSplit((now) => {
+        const before = now.kind === "read" && now.wallet === wallet ? (now.loaded.kind === "present" ? { taxBps: now.loaded.config.taxBps, goalBps: now.loaded.config.goalBps } : now.kept) : undefined;
+        return { kind: "read", loaded, wallet, kept: loaded.kind === "error" || loaded.kind === "absent" ? before : undefined };
+      });
       const earned = await earning;
       if (stale()) return;
       setEarnings(earned);
@@ -154,7 +160,8 @@ export function useMoney(opts: { earnings?: boolean } = {}) {
   const retry = useCallback(() => {
     // A split already read stays while it is read again, so Money's split slider (and what the person set on it)
     // is not taken away by Try again; a failed or missing read goes back to loading (adversary v8).
-    setSplit((now) => (now.kind === "read" && now.loaded.kind === "present" ? now : { kind: "loading" }));
+    // A failed read that kept a split for the slider stays too, so the slider is not taken away while it is read again.
+    setSplit((now) => (now.kind === "read" && (now.loaded.kind === "present" || now.kept) ? now : { kind: "loading" }));
     setEarnings({ kind: "loading" });
     setRound((n) => n + 1);
   }, []);
