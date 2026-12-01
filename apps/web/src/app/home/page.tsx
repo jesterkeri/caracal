@@ -343,9 +343,6 @@ export default function HomePage() {
             null,
             <>
               <span>An estimate, not tax advice</span>
-              <a className="pc-open" href="/tax">
-                See tax estimate <Ic id="i-chev" />
-              </a>
             </>,
           )}
           {pot(
@@ -375,11 +372,17 @@ export default function HomePage() {
             null,
             <>
               <span>{pots.spend === ZERO ? "Nothing here yet" : ""}</span>
-              <a className="pc-open" href="/money#spending">
-                See Safe to spend <Ic id="i-chev" />
-              </a>
             </>,
           )}
+        </div>
+        {/* Outside the stacked cards, so the next card, the tab bar and the + button never sit over them */}
+        <div className="pot-links">
+          <a className="pc-open" href="/tax">
+            See tax estimate <Ic id="i-chev" />
+          </a>
+          <a className="pc-open" href="/money#spending">
+            See Safe to spend <Ic id="i-chev" />
+          </a>
         </div>
       </section>
     );

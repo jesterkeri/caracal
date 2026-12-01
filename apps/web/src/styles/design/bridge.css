@@ -130,3 +130,7 @@ main.page .link.link-current { color: currentColor; }
 .dt-head .lt b, .dt-head .lt span, .dt-facts dd { overflow-wrap: anywhere; min-width: 0; }
 /* The + button and its menu share one focus group (app-nav Fab); the wrapper draws nothing */
 .fab-wrap { display: contents; }
+
+/* Home: the Tax and Spend actions sit under the pot stack, clear of the cards, the tab bar and the + button */
+.pot-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 4px 0; }
+.pot-links .pc-open { margin-right: 0; min-height: 44px; }
