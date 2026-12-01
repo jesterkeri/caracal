@@ -98,7 +98,7 @@ export default function MoneyPage() {
   const splitAlone =
     sec === "savings" && config ? (
       <div className="mo-col">
-        <SplitEditor taxBps={config.taxBps} goalBps={config.goalBps} />
+        <SplitEditor taxBps={config.taxBps} goalBps={config.goalBps} whileLoading />
       </div>
     ) : null;
   const goalMonth = goalThisMonth(pays, today);

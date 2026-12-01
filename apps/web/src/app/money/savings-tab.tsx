@@ -322,38 +322,29 @@ export function SavingsTab(x: SavingsProps) {
 /** Set once the slider opened by /money#split has been scrolled to, so a later render (a drag) never scrolls again. */
 let scrolledToSplit = false;
 /**
- * A slider opened by /money#split is drawn under the loader while the payments are read, then by the Savings tab once
- * they are: a different place in the page, so React makes a new one. Its open state and unsaved numbers are carried
- * here so the slider the person is using stays open with their numbers (adversary v5). Only for the split it was
- * opened on: a different split from the chain starts afresh.
+ * While the payments are read, Money draws the slider under the loader (whileLoading); once they are, the Savings tab
+ * draws its own, at a different place in the page, so React makes a new one. The loader's slider records its open
+ * state and unsaved numbers here at every change and the Savings tab's slider starts from them, so the slider the
+ * person is using stays open with their numbers (adversary v5, v6). Taken once; only for the split it was drawn for.
  */
-let carried: { from: { tax: number; goal: number }; open: boolean; cur: { tax: number; goal: number } } | null = null;
-/** Records a change to the link-opened slider of this split, if that is the one carried. */
-function carry(from: { tax: number; goal: number }, change: { open?: boolean; cur?: { tax: number; goal: number } }) {
-  if (carried && carried.from.tax === from.tax && carried.from.goal === from.goal) carried = { ...carried, ...change };
-}
+let handover: { from: { tax: number; goal: number }; open: boolean; cur: { tax: number; goal: number } } | null = null;
+const handOver = (h: typeof handover) => {
+  handover = h;
+};
 
-export function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
+export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps: number; goalBps: number; whileLoading?: boolean }) {
   // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
   const saved = { tax: taxBps, goal: goalBps };
-  const ours = () => (carried && carried.from.tax === taxBps && carried.from.goal === goalBps ? carried : null);
+  const got = !whileLoading && handover && handover.from.tax === taxBps && handover.from.goal === goalBps ? handover : null;
   // Opened from the split page's Change your split (/money#split): the slider is shown open and scrolled to.
-  const [open, setOpenNow] = useState(() => {
-    if (typeof window !== "undefined" && window.location.hash === "#split") {
-      carried = { from: { tax: taxBps, goal: goalBps }, open: true, cur: { tax: taxBps, goal: goalBps } };
-      return true;
-    }
-    return ours()?.open ?? false;
-  });
-  // Read after the first render's own record is made, so the person's first press is carried too.
-  const mine = ours();
-  const setOpen = (v: boolean) => {
-    carry(saved, { open: v });
-    setOpenNow(v);
-  };
+  const [open, setOpen] = useState(() => (typeof window !== "undefined" && window.location.hash === "#split") || (got?.open ?? false));
+  const [cur, setCur] = useState(got?.cur ?? saved);
   // Scrolled to once: the link's #split then becomes the tab's own #savings, so later renders (a drag) never scroll.
   const here = (el: HTMLElement | null) => {
-    if (!el || scrolledToSplit || window.location.hash !== "#split") return;
+    if (!el) return;
+    // Run after every change is drawn: the loader's slider hands over where it is; the Savings tab's has taken it.
+    handOver(whileLoading ? { from: saved, open, cur } : null);
+    if (scrolledToSplit || window.location.hash !== "#split") return;
     scrolledToSplit = true;
     try {
       history.replaceState(null, "", "#savings");
@@ -361,11 +352,6 @@ export function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: numb
       // A browser that refuses (a sandboxed frame, a rate limit) keeps #split; the flag above still scrolls only once.
     }
     el.scrollIntoView({ block: "start" });
-  };
-  const [cur, setCurNow] = useState(mine?.cur ?? saved);
-  const setCur = (v: { tax: number; goal: number }) => {
-    carry(saved, { cur: v });
-    setCurNow(v);
   };
   const [drag, setDrag] = useState<"tax" | "goal" | null>(null);
   const sp = 10_000 - cur.tax - cur.goal;
