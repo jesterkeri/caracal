@@ -93,8 +93,12 @@ function openRouter(): (() => void) | null {
   if (typeof window === "undefined" || typeof navigator === "undefined" || typeof CredentialsContainer === "undefined") return null;
   if (!router) {
     try {
+      // navigator.credentials stays the page's own object (the real container, unless an extension swapped it), so a
+      // manager that hands a request on to the browser with it still works; only its get and create are routed, and
+      // what they were before is kept to call and to put back (adversary k5).
       const page = navigator.credentials as unknown as Record<"get" | "create", Fn> & CredentialsContainer;
-      const before = Object.getOwnPropertyDescriptor(navigator, "credentials");
+      const orig = { get: page.get as Fn, create: page.create as Fn };
+      const before = { get: Object.getOwnPropertyDescriptor(page, "get"), create: Object.getOwnPropertyDescriptor(page, "create") };
       const route =
         (method: "get" | "create") =>
         (o?: unknown): Promise<Credential | null> => {
@@ -102,20 +106,29 @@ function openRouter(): (() => void) | null {
           starting = null;
           const n = call?.native ? router?.native : null;
           // A manager may answer with the credential itself rather than a promise; the browser's functions always return one (adversary k4).
-          const p = Promise.resolve(n ? n[method].call(n.container, o) : page[method](o));
+          const p = Promise.resolve(n ? n[method].call(n.container, o) : orig[method].call(page, o));
           if (call) p.then(() => void (call.answered = true), () => {});
           return p;
         };
-      const shim = { get: route("get"), create: route("create"), store: (c: Credential) => page.store(c), preventSilentAccess: () => page.preventSilentAccess() };
-      Object.defineProperty(navigator, "credentials", { configurable: true, get: () => shim });
+      const put = (k: "get" | "create", d: PropertyDescriptor | undefined) => {
+        if (d) Object.defineProperty(page, k, d);
+        else delete (page as unknown as Record<string, unknown>)[k];
+      };
+      Object.defineProperty(page, "get", { configurable: true, writable: true, value: route("get") });
+      try {
+        Object.defineProperty(page, "create", { configurable: true, writable: true, value: route("create") });
+      } catch (e) {
+        put("get", before.get);
+        throw e;
+      }
       const r: Router = {
         users: 0,
         native: undefined,
         frame: null,
         undo: () => {
           try {
-            if (before) Object.defineProperty(navigator, "credentials", before);
-            else delete (navigator as unknown as { credentials?: unknown }).credentials;
+            put("get", before.get);
+            put("create", before.create);
           } finally {
             r.frame?.remove();
           }
