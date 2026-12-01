@@ -335,7 +335,9 @@ const handOver = (h: typeof handover) => {
 export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps: number; goalBps: number; whileLoading?: boolean }) {
   // Kept in basis points, as the contract keeps it, so a split like 12.5% is shown and handed over as it is (adversary d1).
   const saved = { tax: taxBps, goal: goalBps };
-  const got = !whileLoading && handover && handover.from.tax === taxBps && handover.from.goal === goalBps ? handover : null;
+  // Taken whatever split it was made on: the chain's split and the payments can arrive in one render, so the loader's
+  // slider never drew the new split (adversary v10); `base` below then moves an untouched slider to it.
+  const got = !whileLoading ? handover : null;
   // Opened from the split page's Change your split (/money#split): the slider is shown open and scrolled to.
   const [open, setOpen] = useState(() => (typeof window !== "undefined" && window.location.hash === "#split") || (got?.open ?? false));
   const [cur, setCur] = useState(got?.cur ?? saved);
@@ -361,7 +363,7 @@ export function SplitEditor({ taxBps, goalBps, whileLoading = false }: { taxBps:
   const [drag, setDrag] = useState<"tax" | "goal" | null>(null);
   // The saved split the slider's numbers were set from. When the chain's split changes under a slider that stays on the
   // page (Try again keeps it), an untouched slider follows the new split; numbers the person set stay theirs (adversary v9).
-  const [base, setBase] = useState(saved);
+  const [base, setBase] = useState(got?.from ?? saved);
   if (base.tax !== saved.tax || base.goal !== saved.goal) {
     setBase(saved);
     if (cur.tax === base.tax && cur.goal === base.goal) setCur(saved);
