@@ -96,4 +96,7 @@ The 2026 rules live in `packages/tax/rules/NG/2026.json`, and every rule carries
 - Proof of income statement, Tax ID registration help, filing reminders and full runway forecasting are roadmap items.
 - Money arrived: today only a payment through an invoice's pay link is split into Tax, Goal and Spend. USDC sent straight to the wallet address stays in the wallet, and Receive money says so. Next, Caracal will notice such a payment and ask what it was for and whether it goes through the split, then sort it into the pots and count it in the tax estimate.
 - Split per invoice: on testnet the split can be changed at any time. On mainnet, free accounts will have one split for all their invoices.
+- Expected yearly income: set at sign-up or on the Tax page, so the Tax pot share follows the tax band the person is likely to end the year in. Caracal will compare it with the income it actually sees and suggest corrections through the year, so the estimate stays close to the real tax.
+- Pro tax assistant: an agent that reads the person's payments and invoices and points out lawful ways to lower their tax (reliefs not claimed, records to keep), with sources, and always as an estimate, not tax advice.
+- Business accounts: sign-up for small businesses to manage revenue, invoices and business taxes alongside personal ones.
 - Bank linking, cards and mainnet are out of scope for the Buildathon.
