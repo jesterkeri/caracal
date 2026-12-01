@@ -121,8 +121,14 @@ export default function ProfilePage() {
                   </span>
                   <span className="lt">
                     <b>Wallet address</b>
-                    <span className="num wa" title={who.wallet}>
-                      {who.wallet.slice(0, 4)} {who.wallet.slice(4, 8)} … {who.wallet.slice(-4)}
+                    {/* The whole address, in groups of four that wrap: a shortened one with the rest in a hover title is unreadable on a phone or by keyboard (adversary p25) */}
+                    <span className="num wa">
+                      {/* Spaced by CSS, not by space characters, so the text (and a selected copy) is the address itself */}
+                      {who.wallet.match(/.{1,4}/g)!.map((g, i) => (
+                        <span key={i} className="wa-g">
+                          {g}
+                        </span>
+                      ))}
                     </span>
                     {/* Only a deposit into the split contract is split and shown in Money, so this address is not where
                         to be paid (adversary d26). */}

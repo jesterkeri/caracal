@@ -94,3 +94,22 @@ main.page .link.link-current { color: currentColor; }
 .months-list .lt b { font-size: 0.9375rem; font-weight: 500; }
 .months-list .lt span { font-size: var(--text-micro); color: var(--color-muted); }
 .months-list .v { margin-left: auto; font-size: 0.9375rem; font-weight: 500; text-align: right; }
+
+/* A fact is never cut to an ellipsis (adversary p14, p25): Home's Paid rows (the payer, and "<invoice>, <date>" on a phone),
+   How it adds up's sub-lines and the side rail's email wrap instead. On a laptop the Paid row's fixed columns (110, 80 and
+   170 px in app.css) left the payer 0 px at 1024 and 26 px at 1280, and at 1024 the row ran past its card over the chart;
+   the payer keeps 96 px and the other columns give way, wrapping their own text, with the header on the same columns.
+   Where the card is too narrow for that table (under 480 px, as at 1024 to about 1250 px wide) it keeps the phone's
+   stacked row: payer, then "<invoice>, <date>", then the amount. */
+.pay-main b, .pay-main span, .pay-main small, .sts-lt small, .acct small { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+@media (min-width: 1024px) {
+  .pay-row { grid-template-columns: auto minmax(96px, 1fr) minmax(56px, 110px) minmax(52px, 80px) minmax(112px, 170px); }
+  .pay-head { grid-template-columns: minmax(96px, 1fr) minmax(56px, 110px) minmax(52px, 80px) minmax(112px, 170px); }
+  .pay-col { min-width: 0; overflow-wrap: anywhere; }
+}
+.a-pay { container: paid / inline-size; }
+@container paid (max-width: 479px) {
+  .pay-head, .pay-col, .pay-main small { display: none; }
+  .pay-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .pay-main span { display: block; }
+}

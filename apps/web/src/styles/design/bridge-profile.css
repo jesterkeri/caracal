@@ -12,3 +12,8 @@
 /* the name above the email, as the design draws it; the email under a name is the small line */
 .me-full { margin: 12px 0 0; }
 .me-full + .me-name { margin-top: 2px; font-size: 0.875rem; font-weight: 400; letter-spacing: 0.01em; opacity: 0.85; }
+/* The lists' grid had no column template, so its one column took its widest content's width: 335 px on a 320 px phone, and
+   every group ran past the screen's right edge, cutting the Explorer button and the ends of lines (adversary p25, measured in
+   Chromium). The column is the space there is, and the wallet address (now drawn whole, in groups of four) wraps inside it. */
+.pf-lists, .pf-lists .grp, .pf-lists .list, .pf-lists .acc-body { grid-template-columns: minmax(0, 1fr); }
+.lt .wa .wa-g { display: inline-block; margin-right: 0.35em; }
