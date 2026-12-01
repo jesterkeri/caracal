@@ -469,8 +469,9 @@ export default function HomePage() {
                     <small>{monthWhole ? "This month" : `Since ${shortDay(readFrom)}`}</small>
                     <b>{unitsText(nowM.units)} USDC</b>
                     {change && (
-                      <span className={`trend ${change.startsWith("down") ? "down" : "up"}`}>
-                        <Ic id={change.startsWith("down") ? "i-down" : "i-ne"} />
+                      // "same as" draws no arrow: neither up nor down (adversary p15)
+                      <span className={`trend ${change.startsWith("down") ? "down" : change.startsWith("up") ? "up" : "flat"}`}>
+                        {change.startsWith("down") ? <Ic id="i-down" /> : change.startsWith("up") ? <Ic id="i-ne" /> : null}
                         {change} {monthName(Number(prevM.key.slice(5)) - 1)}
                       </span>
                     )}

@@ -67,3 +67,8 @@ main.page .link.link-current { color: currentColor; }
 .sheet[open] { animation: sheet-up var(--duration-long) var(--ease-emphasized-decelerate) both; }
 @media (min-width: 1024px) { .sheet[open] { animation: sheet-pop 400ms var(--ease-emphasized-decelerate) both; } }
 @media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
+/* Home's hero says "Needs a tax estimate", "On hold" or "Not loaded" in words, not a figure: 651a990's 1.75rem, wrapping, not the
+   design's one-line 13vw figure type, which ran past the card on a phone (adversary p15) */
+.money-hero.hero-na { font-size: 1.75rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; white-space: normal; }
+/* "same as" last month: neither up nor down */
+.trend.flat { background: color-mix(in srgb, var(--color-on-surface) 8%, transparent); color: var(--color-muted); padding-left: 8px; }
