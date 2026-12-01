@@ -35,6 +35,21 @@ export function koboToUnits(kobo: bigint, rate: string): bigint | null {
 }
 
 /**
+ * The held-back rows of a Safe to spend receipt (Bills, Subscriptions, Your goals, Tax) in exact USDC, and which keep their own
+ * cents. One definition for Home's How it adds up and Money's Spending receipt, so the two never put a cent on different rows
+ * (adversary p19). Subscriptions are exact for dollar ones (adversary d17), naira ones converted at the rate; goals are kept in
+ * USDC already. Subscriptions and goals keep their cents: their own lines show them in USDC.
+ */
+export function heldRowsUnits(s: { billsKobo: bigint; goalGapUnits: bigint; taxGapKobo: bigint }, subs: Sub[], rate: string): (bigint | null)[] {
+  const per = (x: Sub) => monthlyOf(x.amount, x.every === "year" ? 12 : 1);
+  const usd = subs.filter((x) => x.cur === "usd").reduce((a, x) => a + per(x), ZERO);
+  const ngn = subs.filter((x) => x.cur === "ngn").reduce((a, x) => a + per(x), ZERO);
+  const ngnUnits = ngn === ZERO ? ZERO : koboToUnits(ngn, rate);
+  return [koboToUnits(s.billsKobo, rate), ngnUnits === null ? null : usd + ngnUnits, s.goalGapUnits, koboToUnits(s.taxGapKobo, rate)];
+}
+export const HELD_KEEP = [false, true, true, false];
+
+/**
  * A Safe to spend receipt in USDC, every figure to the cent, adding up: Spend pot less the held-back rows is Safe to spend
  * (adversary p10, p11). `rows` are each row's exact USDC (smallest units), in the order shown, zero for a row not shown.
  * Each row starts at its own value rounded half up (as unitsText shows it); when those do not add up, the cent goes to

@@ -11,7 +11,7 @@ import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, monthRead, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
-import { koboToUnits, receiptUnits, safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
+import { HELD_KEEP, heldRowsUnits, receiptUnits, safeToSpend, safeUnitsOf, shareOf, type Sub } from "@/lib/money/math";
 import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
@@ -200,7 +200,7 @@ export default function HomePage() {
     // What is held back that the Spend pot actually has: never more than the pot (as "How it adds up" works it out).
     const kept = safe ? safe.spendKobo - safe.safeKobo : null;
     // In USDC, the same figure as the sheet's receipt: Spend pot less Safe to spend, each to the cent (adversary p11).
-    const keptRc = safe && r ? receiptUnits(pots.spend, safe, heldRows(safe, r), r, HELD_KEEP) : null;
+    const keptRc = safe && r ? receiptUnits(pots.spend, safe, heldRowsUnits(safe, p.subs, r), r, HELD_KEEP) : null;
     const forWhat = safe
       ? [safe.billsKobo > ZERO ? "bills" : "", safe.subsKobo > ZERO ? "subscriptions" : "", safe.taxGapKobo > ZERO ? "tax" : "", safe.goalGapKobo > ZERO ? "savings" : ""]
           .filter(Boolean)
@@ -570,7 +570,7 @@ export default function HomePage() {
         {head}
         {body}
         <Sheet open={how} onClose={() => setHow(false)} labelledBy="sheet-title">
-          {safe && r && <HowItAddsUp safe={safe} spendUnits={pots.spend} rate={r} rateDay={rate!.day} taxAsOf={taxSeen?.asOf ?? null} onClose={() => setHow(false)} />}
+          {safe && r && <HowItAddsUp safe={safe} subs={p.subs} spendUnits={pots.spend} rate={r} rateDay={rate!.day} taxAsOf={taxSeen?.asOf ?? null} onClose={() => setHow(false)} />}
         </Sheet>
         {snack}
       </main>
@@ -587,16 +587,13 @@ export default function HomePage() {
 }
 
 /** The held-back rows of "How it adds up", in the order shown (Bills, Subscriptions, Your goals, Tax), in exact USDC; goals are kept in USDC already. */
-/** Your goals keeps its own cents: its line says "N USDC still to save this month". */
-const HELD_KEEP = [false, false, true, false];
-const heldRows = (s: NonNullable<ReturnType<typeof safeToSpend>>, rate: string) => [koboToUnits(s.billsKobo, rate), koboToUnits(s.subsKobo, rate), s.goalGapUnits, koboToUnits(s.taxGapKobo, rate)];
 
 /** The "How it adds up" sheet (design/site/home.html #sheet: the answer first with its ring, then one calm breakdown). */
-function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { safe: NonNullable<ReturnType<typeof safeToSpend>>; spendUnits: bigint; rate: string; rateDay: string; taxAsOf: string | null; onClose: () => void }) {
+function HowItAddsUp({ safe, subs, spendUnits, rate, rateDay, taxAsOf, onClose }: { safe: NonNullable<ReturnType<typeof safeToSpend>>; subs: Sub[]; spendUnits: bigint; rate: string; rateDay: string; taxAsOf: string | null; onClose: () => void }) {
   // In USDC every figure of the receipt is to the cent and they add up: Spend pot less the held-back rows is Safe to spend,
   // and the set-aside figure on Home is the same rows' total (adversary p10, p11).
   const held = [safe.billsKobo, safe.subsKobo, safe.goalGapKobo, safe.taxGapKobo];
-  const rc = receiptUnits(spendUnits, safe, heldRows(safe, rate), rate, HELD_KEEP);
+  const rc = receiptUnits(spendUnits, safe, heldRowsUnits(safe, subs, rate), rate, HELD_KEEP);
   const both = (k: bigint, u: bigint | undefined) => (u === undefined ? <N kobo={k} /> : <Amt ngn={<N kobo={k} />} usdc={<>{unitsText(u)} USDC</>} />);
   const share = safe.spendKobo > ZERO ? Math.max(0, Math.min(100, Number((safe.safeKobo * BigInt(100)) / safe.spendKobo))) : 0;
   const C = 2 * Math.PI * 24;

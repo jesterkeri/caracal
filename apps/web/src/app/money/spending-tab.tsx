@@ -10,7 +10,7 @@ import { Icon } from "@/components/icons";
 import { Ic } from "@/components/design/parts";
 import { Amt } from "@/components/ui";
 import { koboText, noRateText, shortDay, unitsText } from "@/lib/money/format";
-import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, receiptUnits, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
+import { EVERY_MONTHS, HELD_KEEP, billMonthly, daysBetween, heldRowsUnits, monthlyOf, receiptUnits, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
 import { Big, FoldBody, FoldHead, Msg, N, R, StackCard } from "./parts";
@@ -70,7 +70,7 @@ export function SpendingTab(x: SpendingProps) {
   const s = x.safe;
   // In USDC every figure of the receipt is to the cent and they add up: Spend pot less the held-back rows is Safe to spend (adversary p11).
   // Subscriptions and goals keep their own cents, as their lines show them in USDC; the cent that makes it add up goes to bills or tax.
-  const rc = r && s && x.spendUnits !== null ? receiptUnits(x.spendUnits, s, [koboUnits(s.billsKobo, r.rate), subsUnits(subs, r.rate), s.goalGapUnits, koboUnits(s.taxGapKobo, r.rate)], r.rate, [false, true, true, false]) : null;
+  const rc = r && s && x.spendUnits !== null ? receiptUnits(x.spendUnits, s, heldRowsUnits(s, subs, r.rate), r.rate, HELD_KEEP) : null;
   const hero =
     x.spendUnits === null || !r || !s ? (
       <section className="iv-hero-wrap" aria-label="Summary">
