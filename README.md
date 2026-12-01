@@ -42,13 +42,22 @@ So she guesses. She over-spends in a good month, and the tax bill or the yearly 
 1. **Sign up with Google and a fingerprint.** Caracal creates a passkey smart wallet on Stellar. There is no seed phrase and no XLM to buy, because Caracal sponsors network fees.
 2. **Send an invoice.** The client gets a pay link and pays the invoice straight into Ada's split contract in USDC from their own Caracal passkey wallet, with one passkey approval and the network fee covered. Paying from other Stellar wallets, and paying with XLM converted on the Stellar DEX, are planned.
 3. **The split happens on chain, in the same transaction as the payment.** A Soroban contract that only Ada controls sorts the payment into a tax pot, a savings goal and spendable money, and records the invoice it paid.
-4. **Prepare for tax, in naira, with the law shown.** Every payment is valued in naira on the day it arrived. The estimate names the rule and source behind each line, and it refuses to show a number when data is missing or stale. Caracal prepares records for Ada and her accountant. It does not file returns or pay tax.
+4. **Prepare for tax, in naira, with the law shown.** Every invoice payment recorded by the split is valued in naira on the day it arrived (USDC sent straight to the wallet is not counted yet; see Money arrived under Not done yet). The estimate names the rule and source behind each line, and it refuses to show a number when data is missing or stale. Caracal prepares records for Ada and her accountant. It does not file returns or pay tax.
 5. **Safe to spend.** One naira number: the spendable pot minus the rent and bills building up that it does not already cover. The tax and goal pots are already set aside, so they are not subtracted twice. Tap it to see the formula.
 6. **Cash out** through a Stellar anchor (SEP-24). On testnet this uses the SDF test anchor, which is a simulated withdrawal, not naira reaching a bank. A live naira payout needs a licensed anchor partner. Caracal shows a sourced note on stamp duty and deducts nothing for it.
 
 Caracal never holds user funds or keys. It is an estimate tool, not a tax adviser.
 
 ## Stellar depth
+
+```mermaid
+flowchart LR
+  W["Passkey smart wallet<br/>(Soroban smart account)"] -->|opens| I["Invoice on chain"]
+  C["Client's Caracal wallet"] -->|"pays the pay link<br/>(USDC deposit)"| S["Split contract<br/>Tax / Goal / Spend"]
+  I --> S
+  S -->|"split events<br/>(Soroban RPC)"| T["Naira tax estimate<br/>(CBN rate per day)"]
+  W -->|"SEP-45 auth + SEP-24"| A["SDF test anchor<br/>(simulated cash-out)"]
+```
 
 | Step | Stellar feature | Status |
 |---|---|---|
