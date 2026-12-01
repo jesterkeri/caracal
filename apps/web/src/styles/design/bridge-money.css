@@ -38,3 +38,13 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
 .ms-head .lt > span { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
 /* The split's sliders are visually hidden behind the drawn bar, so a keyboard focus on one rings its drawn handle (adversary p16) */
 .acc-in:has(.sl-tax:focus-visible) .hd-tax, .acc-in:has(.sl-goal:focus-visible) .hd-goal { outline: 2px solid var(--color-on-surface); outline-offset: 3px; }
+
+/* Earnings: each month's amount in a list that opens on a tap or a key, since the chart's tips show only on mouse hover (Codex design R2) */
+.mo-months { margin: 6px 0 0; }
+.mo-months > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; list-style: none; cursor: pointer; font-size: 0.875rem; font-weight: 500; border-radius: 12px; }
+.mo-months > summary::-webkit-details-marker { display: none; }
+.mo-months > summary:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: 2px; }
+.mo-months > summary .mo-chev { margin: 0; transition: transform 0.2s ease; }
+.mo-months[open] > summary .mo-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .mo-months > summary .mo-chev { transition: none; } }
+.mo-months .lt { display: flex; flex-direction: column; min-width: 0; }

@@ -235,6 +235,28 @@ export function EarningsTab(x: EarningsProps & { okd: (from: string) => string |
           <i className="lg-prize" aria-hidden="true" />A month with a prize or bounty
         </p>
       )}
+      {/* The bars' tips show only on hover with a mouse, so every month's amount is also here, opened by a tap or a key (Codex design R2) */}
+      <details className="mo-months">
+        <summary>
+          <span>Each month</span>
+          <span className="mo-chev" aria-hidden="true">
+            <Ic id="i-chev" />
+          </span>
+        </summary>
+        <div className="mo-rcpt num" role="table" aria-label={`USDC received per month in ${year}`}>
+          {months.map((m) => (
+            <div key={m.key} className="rr" role="row">
+              <span className="lt" role="cell">
+                <b>{monthName(Number(m.key.slice(5)) - 1)}</b>
+                {prizeMonth(m.key) && <span>With a prize or bounty</span>}
+              </span>
+              <span className="v" role="cell">
+                {barWords(m, " USDC")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </details>
     </section>
   );
 
