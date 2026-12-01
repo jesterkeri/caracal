@@ -18,7 +18,7 @@ import { bpsText } from "@/lib/split/amounts";
 import { explorerLink } from "@/lib/stellar/config";
 import { Big, N, R, kobo } from "../money/parts";
 import { GreetName } from "@/components/app-nav";
-import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, Wavy, dayPartOf, longDay } from "@/components/design/parts";
+import { GreetIcon, HeroBg, Ic, PeekingCat, Shape, Wavy, WideToggle, dayPartOf, longDay } from "@/components/design/parts";
 
 const ZERO = BigInt(0);
 
@@ -402,7 +402,7 @@ export default function HomePage() {
     const change = monthWhole && prevWhole && prevM.units > ZERO ? monthChangeText(nowM.units, prevM.units) : null;
     const chart = (
       <section className="chart-card glass a-chart is-fixed" data-open={chartOpen} aria-labelledby="chart-h">
-        <button className="chart-toggle sl" type="button" aria-expanded={chartOpen} aria-controls="chart-more" onClick={() => setChartOpen(!chartOpen)}>
+        <WideToggle className="chart-toggle sl" controls="chart-more" open={chartOpen} onToggle={() => setChartOpen(!chartOpen)}>
           <Shape shape="s-cookie6" icon="i-chart" cls="ct-icon" />
           <span className="ct-text">
             <b id="chart-h">Money in</b>
@@ -426,7 +426,7 @@ export default function HomePage() {
           <span className="ct-chev" aria-hidden="true">
             <Ic id="i-chev" />
           </span>
-        </button>
+        </WideToggle>
         <div className="chart-more" id="chart-more">
           <div>
             <div className="chart-meta">
@@ -534,7 +534,7 @@ export default function HomePage() {
                           {shortDay(x.date)}
                         </span>
                       </span>
-                      <span className="pay-col">{x.invoiceRef ?? "No invoice"}</span>
+                      <span className="pay-col">{x.invoiceRef || "No invoice"}</span>
                       <span className="pay-col">{shortDay(x.date)}</span>
                       <span className="pay-amt num">
                         <b>+{x.kobo !== null ? <Amt ngn={<N kobo={x.kobo} />} usdc={<>{unitsText(x.units)} USDC</>} /> : `${unitsText(x.units)} USDC`}</b>

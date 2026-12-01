@@ -45,3 +45,6 @@ dialog.sheet::backdrop { background: var(--color-scrim); -webkit-backdrop-filter
   .net-strip { display: flex; justify-content: center; margin: 0; padding: 10px var(--gutter) 0; }
 }
 .mo-card .bar.zero, .chart-card .bar.zero { padding-bottom: 5px; }
+/* Phones: the pages the port did not restyle (<main class="page">: /wallet, /split) keep room under their last line for the
+   floating tab bar and the + button, as 651a990's body padding did (adversary p8); the design's .main carries its own. */
+@media (max-width: 1023px) { main.page { padding-bottom: 96px; } }

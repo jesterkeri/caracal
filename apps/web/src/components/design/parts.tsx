@@ -4,7 +4,7 @@
 // greeting icons and the peeking caracal), as React components. Decoration only: no words a page relies on live here,
 // so a page's text stays in the page (its tests read the page function's own output).
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CARACAL_ART } from "./caracal-art";
 
 /** An icon from the design sprite. */
@@ -144,4 +144,23 @@ export function longDay(day: string): string {
   const wd = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getUTCDay()];
   const mo = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.getUTCMonth()];
   return `${wd}, ${d.getUTCDate()} ${mo}`;
+}
+
+/** The design's wide layout (1024px and up). Server and first paint count as narrow. */
+const WIDE = "(min-width: 1024px)";
+const onWide = (f: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener("change", f);
+  return () => m.removeEventListener("change", f);
+};
+export const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+
+/** A toggle whose content the wide layout always draws open (and which then takes no pointer): there it says expanded and leaves the tab order. */
+export function WideToggle({ className, controls, open, onToggle, children }: { className: string; controls: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  const wide = useWide();
+  return (
+    <button className={className} type="button" aria-expanded={open || wide} aria-controls={controls} tabIndex={wide ? -1 : undefined} onClick={onToggle}>
+      {children}
+    </button>
+  );
 }
