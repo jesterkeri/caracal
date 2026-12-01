@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseEnvOrNull } from "@/lib/supabase/env";
@@ -107,30 +107,47 @@ const FAB_ITEMS: { href: string; label: string; cls: string; disc: string; icon:
 
 function Fab() {
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const plus = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // Escape closes the menu and hands focus back to the + button, rather than to the page's start
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      plus.current?.focus();
+    };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
+  // Opened, the menu takes focus at its first action; Tab and Shift+Tab move between the + button and the actions, and focus
+  // leaving both closes it, so a keyboard user never tabs onto the page behind the scrim (adversary p28's note, measured at 390 px).
+  useEffect(() => {
+    if (open) menu.current?.querySelector<HTMLElement>(".fab-item")?.focus();
+  }, [open]);
+  const leave = (e: React.FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+  };
   return (
     <>
       <div className={open ? "fab-scrim open" : "fab-scrim"} onClick={() => setOpen(false)} />
-      <div className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="menu" aria-label="Quick actions" aria-hidden={!open} inert={!open}>
-        {FAB_ITEMS.map((f) => (
-          <a key={f.href} className={`fab-item ${f.cls} sl`} role="menuitem" href={f.href} tabIndex={open ? 0 : -1}>
-            {f.label}
-            <span className={`disc ${f.disc}`}>
-              <I id={f.icon} cls="i-sm" />
-            </span>
-          </a>
-        ))}
+      <div className="fab-wrap" onBlur={leave}>
+        <button ref={plus} className="fab sl" type="button" aria-expanded={open} aria-controls="fabmenu" aria-label="Quick actions" onClick={() => setOpen((o) => !o)}>
+          <svg aria-hidden="true">
+            <use href="#i-plus" />
+          </svg>
+        </button>
+        <div ref={menu} className={open ? "fab-menu open" : "fab-menu"} id="fabmenu" role="menu" aria-label="Quick actions" aria-hidden={!open} inert={!open}>
+          {FAB_ITEMS.map((f) => (
+            <a key={f.href} className={`fab-item ${f.cls} sl`} role="menuitem" href={f.href} tabIndex={open ? 0 : -1}>
+              {f.label}
+              <span className={`disc ${f.disc}`}>
+                <I id={f.icon} cls="i-sm" />
+              </span>
+            </a>
+          ))}
+        </div>
       </div>
-      <button className="fab sl" type="button" aria-expanded={open} aria-controls="fabmenu" aria-label="Quick actions" onClick={() => setOpen((o) => !o)}>
-        <svg aria-hidden="true">
-          <use href="#i-plus" />
-        </svg>
-      </button>
     </>
   );
 }

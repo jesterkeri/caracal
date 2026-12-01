@@ -118,3 +118,13 @@ main.page .link.link-current { color: currentColor; }
    stop underneath them, out of sight (adversary p27, measured in Chromium at 390 px: Sign out 18%, See Safe to spend 9%, the
    last Money rows 0% visible). The page keeps that band clear when it scrolls a focused control into view. */
 @media (max-width: 1023px) { html { scroll-padding-bottom: 128px; } }
+
+/* An invoice reference may be one long word (up to 64 printable characters, such as a SHA-256 digest; MAX_REF_LEN in the split
+   contract). In a list row's name and in the payment sheet's head and facts it now breaks inside the word, so the row keeps its
+   amount on screen and the sheet does not scroll sideways (adversary p28: the row was 894 px wide in a 288 to 512 px card, the
+   sheet 624 px wide on a 320 or 390 px phone). */
+.li .lt b, .mo-li .lt b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.dt-head .lt { flex: 1 1 auto; min-width: 0; }
+.dt-head .lt b, .dt-head .lt span, .dt-facts dd { overflow-wrap: anywhere; min-width: 0; }
+/* The + button and its menu share one focus group (app-nav Fab); the wrapper draws nothing */
+.fab-wrap { display: contents; }

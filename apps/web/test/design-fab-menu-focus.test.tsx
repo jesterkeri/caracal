@@ -1,0 +1,37 @@
+// The phone's + button opens a menu of actions over a scrim. Its actions came before the button in the page, so Tab from the
+// open + went to the page behind the scrim and the actions were reachable only by Shift+Tab (adversary p28's note, measured in
+// Chromium at 390 px). Now the button comes first and the menu right after it, in one focus group: opening focuses the first
+// action, focus leaving the group closes the menu, and Escape hands focus back to +. This pins the order and the wiring; the
+// behaviour was walked in Chromium (Tab, Shift+Tab, Escape, a scrim click, an action click).
+// Real: AppNav rendered to static markup and its source. Faked: the pathname.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/home" }));
+
+import AppNav from "../src/components/app-nav";
+
+const html = renderToStaticMarkup(<AppNav />);
+const src = readFileSync(resolve(__dirname, "../src/components/app-nav.tsx"), "utf8");
+
+describe("the + menu keeps keyboard focus with it", () => {
+  it("the + button comes first and its menu right after it, inside one focus group", () => {
+    const group = /<div class="fab-wrap">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "";
+    expect(group.indexOf('class="fab sl"')).toBeGreaterThan(-1);
+    expect(group.indexOf('id="fabmenu"')).toBeGreaterThan(group.indexOf('class="fab sl"'));
+    expect(group).toContain("Edit split");
+  });
+
+  it("closed, the menu is out of reach", () => {
+    expect(html).toMatch(/id="fabmenu" role="menu" aria-label="Quick actions" aria-hidden="true" inert=""/);
+  });
+
+  it("opening focuses the first action, leaving the group closes it, Escape returns focus to +", () => {
+    expect(src).toMatch(/if \(open\) menu\.current\?\.querySelector<HTMLElement>\("\.fab-item"\)\?\.focus\(\)/);
+    expect(src).toMatch(/onBlur=\{leave\}/);
+    expect(src).toMatch(/if \(!e\.currentTarget\.contains\(e\.relatedTarget as Node \| null\)\) setOpen\(false\)/);
+    expect(src).toMatch(/setOpen\(false\);\s*plus\.current\?\.focus\(\);/);
+  });
+});
