@@ -24,3 +24,8 @@ main:has(> .mo, > .co) dialog.sheet .sheet-x:active { border-radius: 12px; }
 .co-rcpt .rt .v { font-size: 1.0625rem; }
 /* The bill's date chip sits on one line beside its icon: app.css's two-line clamp for .ms-head .lt span is meant for the subtitle text, not the chip */
 .ms-head .lt span.ms-due { display: inline-flex; -webkit-line-clamp: unset; overflow: visible; white-space: nowrap !important; }
+/* The runway card has one chip per regular client, however many: the group wraps inside the card when one row no longer fits, instead of the design's one max-content row (adversary p7) */
+.ms-outs .qchips { flex-wrap: wrap; width: fit-content; max-width: 100%; }
+/* Each chip is as wide as its name (the design's :is(.tf .due, .qchips) .dchip gives every chip a zero basis, which squeezes a wrapped name), and the Yes/No row beside its question stays one row */
+.ms-outs .qchips .dchip { flex: 1 0 auto; }
+.ms-outs .ms-q .qchips { flex-wrap: nowrap; }

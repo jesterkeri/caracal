@@ -336,7 +336,7 @@ export function SpendingTab(x: SpendingProps) {
               <span className="ms-due">
                 <Ic id="i-cal" />
                 {shortDay(billDue(nextBill))}
-              </span>
+              </span>{" "}
               {nextBill.name}
             </>
           ) : (

@@ -369,6 +369,7 @@ function SplitEditor({ taxBps, goalBps }: { taxBps: number; goalBps: number }) {
           <p className="sp-sub">Drag the first handle to set Tax (up to 30%) and the second for your goal (up to 50%). Spend gets the rest. Money already in your pots stays where it is.</p>
           <div
             className={`sp-bar ready ${drag ? "dragging" : ""}`}
+            aria-hidden="true"
             onPointerDown={(e) => {
               const { x, us } = bpsAt(e);
               const k = Math.abs(x - (us * T + 7)) <= Math.abs(x - (us * (T + G) + 21)) ? "tax" : "goal";
