@@ -146,7 +146,8 @@ export type Estimate = {
   taxYear: number;
   currency: "NGN";
   grossIncomeNgn: string;
-  reliefs: { ruleId: string; label: string; amountNgn: string }[];
+  /** `fromNgn`: the figure the person declared that the relief was worked out from (the annual rent), so a result can show it. */
+  reliefs: { ruleId: string; label: string; amountNgn: string; fromNgn?: string }[];
   taxableIncomeNgn: string;
   bands: BandResult[];
   totalTaxNgn: string;

@@ -359,7 +359,11 @@ function DetailsCard({ e }: { e: Estimate }) {
               </span>
               <span className="lt">
                 <b>{r.label}</b>
-                <span>Rule {r.ruleId}</span>
+                {/* The rent the person declared, as well as the relief it earned (adversary ze2). */}
+                <span>
+                  {r.fromNgn !== undefined && <>From the {naira(r.fromNgn)} you declared. </>}
+                  Rule {r.ruleId}
+                </span>
               </span>
               <span className="mo-end">
                 <b className="num tx-n">{naira(r.amountNgn)}</b>

@@ -40,6 +40,14 @@ export function Amt({ ngn, usdc, swap = false }: { ngn: ReactNode; usdc: ReactNo
 /** A bottom sheet on phones, a centred dialog on laptops: a native modal <dialog>, so Escape and the focus trap are the browser's. */
 export function Sheet({ open, onClose, title, children, labelledBy }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; labelledBy?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const downOutside = useRef(false);
+  /** The event landed on the dialog itself, outside its box: on the backdrop. */
+  const outside = (e: { target: EventTarget; clientX: number; clientY: number }) => {
+    const d = ref.current;
+    if (!d || e.target !== d) return false;
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -52,13 +60,19 @@ export function Sheet({ open, onClose, title, children, labelledBy }: { open: bo
       className={open ? "sheet open" : "sheet"}
       aria-labelledby={labelledBy ?? (title ? "sheet-h" : undefined)}
       onClose={onClose}
+      onPointerDown={(e) => {
+        downOutside.current = outside(e);
+      }}
+      onPointerCancel={() => {
+        downOutside.current = false;
+      }}
       onClick={(e) => {
-        // A click on the backdrop closes it. The dialog element is the white sheet itself, padding included, so a
-        // click on it counts only when it lands outside its box (adversary zd3); a keyboard click has no position.
-        const d = ref.current;
-        if (e.target !== d || !d || (e.clientX === 0 && e.clientY === 0)) return;
-        const r = d.getBoundingClientRect();
-        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose();
+        // A click on the backdrop closes it. The dialog element is the white sheet itself, padding included, so a click
+        // counts only when it lands outside its box (zd3) and the press also began outside it: a drag that starts in the
+        // sheet and ends on the page is not a backdrop click (ze1), and a keyboard click has no press at all.
+        const began = downOutside.current;
+        downOutside.current = false;
+        if (began && outside(e)) onClose();
       }}
     >
       {open && (

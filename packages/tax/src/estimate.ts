@@ -13,6 +13,7 @@ import type {
   EstimateInput,
   EstimateResult,
   DeclaredIncomeLine,
+  Estimate,
   Informational,
   IncomeLine,
   LedgerEntry,
@@ -578,7 +579,7 @@ function estimateChecked(input: EstimateInput, rulesOverride?: Rules): EstimateR
   }
 
   // Reliefs.
-  const reliefs: { ruleId: string; label: string; amountNgn: string }[] = [];
+  const reliefs: Estimate["reliefs"] = [];
   let reliefTotal = 0n;
   const usedSources: SourceRef[] = [toSource(rules.virtualAssetIncome), toSource(rules.valuation), toSource(rules.pit)];
   if (rentKobo !== null) {
@@ -586,7 +587,7 @@ function estimateChecked(input: EstimateInput, rulesOverride?: Rules): EstimateR
     const cap = toKobo(parseDec(rules.rentRelief.capNgn));
     const amount = raw < cap ? raw : cap;
     reliefTotal += amount;
-    reliefs.push({ ruleId: rules.rentRelief.id, label: "Rent relief", amountNgn: formatKobo(amount) });
+    reliefs.push({ ruleId: rules.rentRelief.id, label: "Rent relief", amountNgn: formatKobo(amount), fromNgn: formatKobo(rentKobo) });
     usedSources.push(toSource(rules.rentRelief));
   }
 
