@@ -15,7 +15,7 @@ Live app (Stellar testnet): https://caracal-wallet.vercel.app
 | Sign in and setup | Google sign-in, then a passkey smart wallet and the person's own split contract, created in two steps with fees sponsored |
 | Home | Safe to spend in naira, the three pots, Receive money (send an invoice or copy the wallet address) and Cash out |
 | Invoices | New invoice with a due date (7, 14 or 30 days, or a day on the calendar) and drafts; the passkey opens it on chain and gives a pay link to copy or share; a list of what is waiting, paid, cancelled or needs a look |
-| Pay link | The client pays from their own Caracal passkey wallet: the exact USDC amount goes into the freelancer's split contract, which splits it in the same transaction. Paying from other Stellar wallets is planned |
+| Pay link | The client pays from their own Caracal passkey wallet: the exact USDC amount goes into the freelancer's split contract, which splits it in the same transaction. The contract already accepts a payment authorised by any Stellar account; paying from other Stellar wallets (Freighter, Lobstr, xBull) on the pay page is next |
 | Money | The pots, payments as they arrived, and the split slider |
 | Tax | A naira estimate for 2026 from the payments on chain, with every rule and source shown; answers are kept per wallet so the estimate runs on its own next time |
 | Cash out | A SEP-24 withdrawal through the SDF test anchor |
