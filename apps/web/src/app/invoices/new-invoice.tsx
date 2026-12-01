@@ -100,11 +100,21 @@ export function DueRow({ disabled = false }: { disabled?: boolean } = {}) {
   const [d, setD] = useState<Due>(due);
   useEffect(() => {
     dueListeners.add(setD);
-    // Drawn again each minute, so the date beside a 7, 14 or 30 day chip follows the Lagos day (adversary x2).
-    const t = setInterval(() => setD((x) => ({ ...x })), 60_000);
+    // Drawn again the moment the Lagos day turns (Lagos is UTC+1, no summer time), so the date beside a 7, 14 or 30 day
+    // chip is the one a press would save (adversary x2, zc2).
+    let t: ReturnType<typeof setTimeout>;
+    const atMidnight = () => {
+      const now = Date.now();
+      const next = (Math.floor((now + 3_600_000) / 86_400_000) + 1) * 86_400_000 - 3_600_000;
+      t = setTimeout(() => {
+        setD((x) => ({ ...x }));
+        atMidnight();
+      }, next - now + 20);
+    };
+    atMidnight();
     return () => {
       dueListeners.delete(setD);
-      clearInterval(t);
+      clearTimeout(t);
     };
   }, []);
   return (

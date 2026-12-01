@@ -975,8 +975,8 @@ export default function InvoicesPage() {
     return (e: unknown) => setNotice(`${said} The invoice list could not be refreshed, so it may be out of date. Reload the page. ${e instanceof Error ? e.message : String(e)}`, "unsure");
   }
 
-  async function copy(link: string, split: string, ref: string) {
-    // Read again at the press: another tab may have recorded or confirmed a cancellation since this row was drawn
+  async function copy(link: string, split: string, ref: string, how: "copy" | "share" = "copy") {
+    // Copy and Share both hand the link over, so both are checked here (adversary zc1). Read again at the press: another tab may have recorded or confirmed a cancellation since this row was drawn
     // (adversary i23), or this browser may have seen the invoice paid or cancelled (the shared final record, adversary i30).
     const seen = finalSeen(split, ref);
     if (seen !== null) {
@@ -988,6 +988,7 @@ export default function InvoicesPage() {
       setRecorded((n) => n + 1);
       return setNotice(CANCELLING_TEXT(cancelBy), "unsure");
     }
+    if (how === "share") return void navigator.share({ title: "Caracal invoice", url: link }).catch(() => {});
     try {
       await navigator.clipboard.writeText(link);
       setCopied(ref);
@@ -1276,7 +1277,7 @@ export default function InvoicesPage() {
                                     <Ic id="i-copy" />
                                     {copied === r.invoice_ref ? "Link copied" : "Copy pay link"}
                                   </button>
-                                  <button className="btn btn-green btn-sm sl" type="button" onClick={() => void (typeof navigator.share === "function" ? navigator.share({ title: "Caracal invoice", url: x.link }).catch(() => {}) : copy(x.link, load.split, r.invoice_ref))}>
+                                  <button className="btn btn-green btn-sm sl" type="button" onClick={() => void copy(x.link, load.split, r.invoice_ref, typeof navigator.share === "function" ? "share" : "copy")}>
                                     <Ic id="i-share" />
                                     Share
                                   </button>
