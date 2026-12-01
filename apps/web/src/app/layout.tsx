@@ -65,7 +65,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </div>
         {/* A second passkey prompt may follow when an extension failed the first request (passkey-guard.ts). */}
         <PasskeyRetryNote />
-        <CatLife />
+        {/* CatLife reads usePathname too: the /pay prerender failed without Suspense (Vercel build, 1 Dec 23:34). */}
+        <Suspense fallback={null}>
+          <CatLife />
+        </Suspense>
       </body>
     </html>
   );
