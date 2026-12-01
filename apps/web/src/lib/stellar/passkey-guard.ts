@@ -5,6 +5,9 @@
 // may wrap with the DOMException as its cause), so anything else is put down to what answered in its place, and the
 // person is told what to do instead of being shown that answer alone.
 
+/** Sent on window just before the one retry, so the page can say a second prompt may come (components/passkey-retry-note.tsx). */
+export const PASSKEY_RETRY_EVENT = "caracal:passkey-retry";
+
 export class PasskeyBlockedError extends Error {
   constructor(said: string, options?: { cause?: unknown }) {
     super(passkeyBlockedText(said), options);
@@ -228,6 +231,11 @@ export function guardWebAuthn<T extends WebAuthnFns>(fns: T): T {
           // wrong."): one that answered and then broke, or names itself otherwise, keeps the message, as before.
           const retry = close !== null && mine === started && !first.answered && nameOf(e) === "Error" && browserCredentials() !== null;
           if (!retry) throw new PasskeyBlockedError(said, { cause: e });
+          try {
+            window.dispatchEvent(new Event(PASSKEY_RETRY_EVENT));
+          } catch {
+            // Only the note is lost.
+          }
           try {
             return await begin(f, a, { native: true, answered: false });
           } catch (again) {
