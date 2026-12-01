@@ -11,7 +11,7 @@ import { Amt, Loader, Sheet, useToast } from "@/components/ui";
 import { koboText, monthName, noRateText, shortDay, unitsText } from "@/lib/money/format";
 import { goalThisMonth, inYearSoFar, lagosDayOf, lagosToday, lastMonths, monthRead, payerInitials, paysOf, readsWholeFrom } from "@/lib/money/derive";
 import { useGreeting, useLagosToday } from "@/lib/money/use-today";
-import { footedUnits, safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
+import { koboToUnits, receiptUnits, safeToSpend, safeUnitsOf, shareOf } from "@/lib/money/math";
 import { EMPTY_PLANS, taxBasis, taxWaitText, type TaxBasis } from "@/lib/money/plans";
 import { useMoney } from "@/lib/money/use-money";
 import { bpsText } from "@/lib/split/amounts";
@@ -199,6 +199,8 @@ export default function HomePage() {
     const never = empty && pays.length === 0 && outcome.complete;
     // What is held back that the Spend pot actually has: never more than the pot (as "How it adds up" works it out).
     const kept = safe ? safe.spendKobo - safe.safeKobo : null;
+    // In USDC, the same figure as the sheet's receipt: Spend pot less Safe to spend, each to the cent (adversary p11).
+    const keptRc = safe && r ? receiptUnits(pots.spend, safe, heldRows(safe, r), r, HELD_KEEP) : null;
     const forWhat = safe
       ? [safe.billsKobo > ZERO ? "bills" : "", safe.subsKobo > ZERO ? "subscriptions" : "", safe.taxGapKobo > ZERO ? "tax" : "", safe.goalGapKobo > ZERO ? "savings" : ""]
           .filter(Boolean)
@@ -247,7 +249,7 @@ export default function HomePage() {
                       <span className="dot dot-bills" />
                       Set aside in Spend for {forWhat}{" "}
                       <b>
-                        <Amt ngn={<N kobo={kept ?? ZERO} />} usdc={<>{unitsText(pots.spend - (safeUnitsOf(pots.spend, safe, r) ?? pots.spend))} USDC</>} />
+                        <Amt ngn={<N kobo={kept ?? ZERO} />} usdc={<>{unitsText(keptRc ? keptRc.pot - keptRc.safe : ZERO)} USDC</>} />
                       </b>
                     </li>
                   </ul>
@@ -580,15 +582,18 @@ export default function HomePage() {
   );
 }
 
+/** The held-back rows of "How it adds up", in the order shown (Bills, Subscriptions, Your goals, Tax), in exact USDC; goals are kept in USDC already. */
+/** Your goals keeps its own cents: its line says "N USDC still to save this month". */
+const HELD_KEEP = [false, false, true, false];
+const heldRows = (s: NonNullable<ReturnType<typeof safeToSpend>>, rate: string) => [koboToUnits(s.billsKobo, rate), koboToUnits(s.subsKobo, rate), s.goalGapUnits, koboToUnits(s.taxGapKobo, rate)];
+
 /** The "How it adds up" sheet (design/site/home.html #sheet: the answer first with its ring, then one calm breakdown). */
 function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { safe: NonNullable<ReturnType<typeof safeToSpend>>; spendUnits: bigint; rate: string; rateDay: string; taxAsOf: string | null; onClose: () => void }) {
-  // The held-back rows in the order shown; in USDC they are rounded so that they add up to what the hero says is set aside.
+  // In USDC every figure of the receipt is to the cent and they add up: Spend pot less the held-back rows is Safe to spend,
+  // and the set-aside figure on Home is the same rows' total (adversary p10, p11).
   const held = [safe.billsKobo, safe.subsKobo, safe.goalGapKobo, safe.taxGapKobo];
-  const heldUnits = footedUnits(held, rate);
-  const both = (k: bigint, i: number) => {
-    const u = heldUnits?.[i];
-    return u === undefined ? <N kobo={k} /> : <Amt ngn={<N kobo={k} />} usdc={<>{unitsText(u)} USDC</>} />;
-  };
+  const rc = receiptUnits(spendUnits, safe, heldRows(safe, rate), rate, HELD_KEEP);
+  const both = (k: bigint, u: bigint | undefined) => (u === undefined ? <N kobo={k} /> : <Amt ngn={<N kobo={k} />} usdc={<>{unitsText(u)} USDC</>} />);
   const share = safe.spendKobo > ZERO ? Math.max(0, Math.min(100, Number((safe.safeKobo * BigInt(100)) / safe.spendKobo))) : 0;
   const C = 2 * Math.PI * 24;
   const row = (href: string, icon: string, tint: string, name: string, sub: string, i: number) => (
@@ -600,7 +605,7 @@ function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { sa
         <b>{name}</b>
         <small>{sub}</small>
       </span>
-      <span className="sts-v">−{both(held[i]!, i)}</span>
+      <span className="sts-v">−{both(held[i]!, rc?.rows[i])}</span>
       <Ic id="i-chev" cls="i-sm sts-chev" />
     </a>
   );
@@ -643,9 +648,7 @@ function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { sa
             <b>Spend pot</b>
             <small>{unitsText(spendUnits)} USDC</small>
           </span>
-          <span className="sts-v">
-            <N kobo={safe.spendKobo} />
-          </span>
+          <span className="sts-v">{both(safe.spendKobo, rc?.pot)}</span>
         </div>
         <div className="sts-label">Held back</div>
         {row("/money#spending", "i-home", "t-brown", "Bills", "This month's share", 0)}
@@ -656,9 +659,7 @@ function HowItAddsUp({ safe, spendUnits, rate, rateDay, taxAsOf, onClose }: { sa
           <span className="sts-lt">
             <b>Safe to spend</b>
           </span>
-          <span className="sts-v">
-            <N kobo={safe.safeKobo} />
-          </span>
+          <span className="sts-v">{both(safe.safeKobo, rc?.safe)}</span>
         </div>
       </div>
       <p className="note sts-note">

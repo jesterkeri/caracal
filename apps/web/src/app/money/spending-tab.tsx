@@ -10,7 +10,7 @@ import { Icon } from "@/components/icons";
 import { Ic } from "@/components/design/parts";
 import { Amt } from "@/components/ui";
 import { koboText, noRateText, shortDay, unitsText } from "@/lib/money/format";
-import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
+import { EVERY_MONTHS, billMonthly, daysBetween, monthlyOf, receiptUnits, safeUnitsOf, koboToUnits, nextDue, subMonthlyKobo, type SafeResult } from "@/lib/money/math";
 import type { DayRate } from "@/lib/money/earnings";
 import type { Plans, TaxSeen } from "@/lib/money/plans";
 import { Big, FoldBody, FoldHead, Msg, N, R, StackCard } from "./parts";
@@ -145,6 +145,9 @@ export function SpendingTab(x: SpendingProps) {
       </section>
     );
 
+  // In USDC every figure of the receipt is to the cent and they add up: Spend pot less the held-back rows is Safe to spend (adversary p11).
+  // Subscriptions and goals keep their own cents, as their lines show them in USDC; the cent that makes it add up goes to bills or tax.
+  const rc = r && s && x.spendUnits !== null ? receiptUnits(x.spendUnits, s, [koboUnits(s.billsKobo, r.rate), subsUnits(subs, r.rate), s.goalGapUnits, koboUnits(s.taxGapKobo, r.rate)], r.rate, [false, true, true, false]) : null;
   const calc =
     r && s && x.spendUnits !== null ? (
       <section className="mo-sec mo-fold" data-open={fold} aria-labelledby="ca-h">
@@ -170,7 +173,7 @@ export function SpendingTab(x: SpendingProps) {
                 </span>
               </span>
               <span className="v" role="cell">
-                <Both k={s.spendKobo} rate={r.rate} units={x.spendUnits} />
+                <Both k={s.spendKobo} rate={r.rate} units={rc?.pot ?? x.spendUnits} />
               </span>
             </div>
             <div className="rh" role="row">
@@ -182,7 +185,7 @@ export function SpendingTab(x: SpendingProps) {
                 <span>This month&apos;s share of {bills.length}</span>
               </span>
               <span className="v" role="cell">
-                −<Both k={s.billsKobo} rate={r.rate} />
+                −<Both k={s.billsKobo} rate={r.rate} units={rc?.rows[0]} />
               </span>
             </div>
             {subs.length > 0 && (
@@ -192,7 +195,7 @@ export function SpendingTab(x: SpendingProps) {
                   <span>{subsLine(subs)}</span>
                 </span>
                 <span className="v" role="cell">
-                  −<Both k={s.subsKobo} rate={r.rate} units={subsUnits(subs, r.rate)} />
+                  −<Both k={s.subsKobo} rate={r.rate} units={rc?.rows[1] ?? subsUnits(subs, r.rate)} />
                 </span>
               </div>
             )}
@@ -203,7 +206,7 @@ export function SpendingTab(x: SpendingProps) {
                   <span>{unitsText(s.goalGapUnits)} USDC still to save this month</span>
                 </span>
                 <span className="v" role="cell">
-                  −<Both k={s.goalGapKobo} rate={r.rate} units={s.goalGapUnits} />
+                  −<Both k={s.goalGapKobo} rate={r.rate} units={rc?.rows[2] ?? s.goalGapUnits} />
                 </span>
               </div>
             )}
@@ -216,7 +219,7 @@ export function SpendingTab(x: SpendingProps) {
                   </span>
                 </span>
                 <span className="v" role="cell">
-                  −<Both k={s.taxGapKobo} rate={r.rate} />
+                  −<Both k={s.taxGapKobo} rate={r.rate} units={rc?.rows[3]} />
                 </span>
               </div>
             )}
@@ -225,7 +228,7 @@ export function SpendingTab(x: SpendingProps) {
                 <b>Safe to spend</b>
               </span>
               <span className="v" role="cell">
-                <Both k={s.safeKobo} rate={r.rate} units={safeUnitsOf(x.spendUnits, s, r.rate)} />
+                <Both k={s.safeKobo} rate={r.rate} units={rc?.safe ?? safeUnitsOf(x.spendUnits, s, r.rate)} />
               </span>
             </div>
           </div>

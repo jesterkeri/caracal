@@ -48,3 +48,8 @@ dialog.sheet::backdrop { background: var(--color-scrim); -webkit-backdrop-filter
 /* Phones: the pages the port did not restyle (<main class="page">: /wallet, /split) keep room under their last line for the
    floating tab bar and the + button, as 651a990's body padding did (adversary p8); the design's .main carries its own. */
 @media (max-width: 1023px) { main.page { padding-bottom: 96px; } }
+/* The shared loader is green on the page (as 651a990 drew it; app.css makes it white for the design's green hero), and white only inside Home's green hero (adversary p11) */
+.m3-loader { color: var(--color-green); }
+.hero .m3-loader { color: var(--color-on-green); }
+/* A full-width button on the pages the port kept (/wallet, /split) wraps a long label on a narrow phone, as 651a990's did; the design's .btn is one line */
+.btn-block { white-space: normal; text-align: center; }

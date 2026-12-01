@@ -35,24 +35,41 @@ export function koboToUnits(kobo: bigint, rate: string): bigint | null {
 }
 
 /**
- * Naira rows of one receipt in USDC, each shown to the cent, so that the rows add up to their total shown to the cent:
- * each row is the step between running totals rounded to the cent (rounded alone, three N5,000 rows read 3.33 each and
- * add to 9.99 under a 10.00 total; adversary p10). Null when the rate cannot convert.
+ * A Safe to spend receipt in USDC, every figure to the cent, adding up: Spend pot less the held-back rows is Safe to spend
+ * (adversary p10, p11). `rows` are each row's exact USDC (smallest units), in the order shown, zero for a row not shown.
+ * Each row starts at its own value rounded half up (as unitsText shows it); when those do not add up, the cent goes to
+ * the row nearest to rounding the other way. A row in `keep` (one whose own line already shows its USDC, such as the
+ * goals' "3.33 USDC still to save") is never changed, so it agrees with that line (adversary d17); when only kept rows
+ * are left, the receipt is shown as rounded. When more is held back
+ * than the pot holds (Safe to spend is zero), the rows are their own values, as the naira rows are. Null when the rate
+ * cannot convert or a row has no USDC value.
  */
-export function footedUnits(rows: bigint[], rate: string): bigint[] | null {
+export function receiptUnits(spendUnits: bigint, safe: { spendKobo: bigint; safeKobo: bigint; heldKobo: bigint }, rows: (bigint | null)[], rate: string, keep: boolean[] = []): { pot: bigint; rows: bigint[]; safe: bigint; held: bigint } | null {
   const CENT = UNITS_PER_USDC / BigInt(100);
-  const out: bigint[] = [];
-  let sum = ZERO;
-  let before = ZERO;
-  for (const k of rows) {
-    sum += k;
-    const u = koboToUnits(sum, rate);
-    if (u === null) return null;
-    const cents = divRound(u, CENT);
-    out.push((cents - before) * CENT);
-    before = cents;
+  const safeUnits = safeUnitsOf(spendUnits, safe, rate);
+  if (safeUnits === null || rows.some((u) => u === null)) return null;
+  const exact = rows as bigint[];
+  const cents = exact.map((u) => divRound(u, CENT));
+  const potC = divRound(spendUnits, CENT);
+  const safeC = divRound(safeUnits, CENT);
+  if (safe.heldKobo <= safe.spendKobo) {
+    let gap = potC - safeC - cents.reduce((a, c) => a + c, ZERO);
+    while (gap !== ZERO) {
+      const up = gap > ZERO;
+      // How far each shown row is below its exact value (positive: rounded down); a row not shown is never changed.
+      let pick = -1;
+      for (let i = 0; i < exact.length; i++) {
+        if (exact[i] === ZERO || keep[i] || (!up && cents[i] === ZERO)) continue;
+        const under = exact[i]! - cents[i]! * CENT;
+        if (pick < 0 || (up ? under > exact[pick]! - cents[pick]! * CENT : under < exact[pick]! - cents[pick]! * CENT)) pick = i;
+      }
+      if (pick < 0) break;
+      cents[pick] = cents[pick]! + (up ? BigInt(1) : BigInt(-1));
+      gap += up ? BigInt(-1) : BigInt(1);
+    }
   }
-  return out;
+  const held = cents.reduce((a, c) => a + c, ZERO);
+  return { pot: potC * CENT, rows: cents.map((c) => c * CENT), safe: safeC * CENT, held: held * CENT };
 }
 
 export type Every = "month" | "quarter" | "year";
