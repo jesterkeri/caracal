@@ -197,6 +197,8 @@ export default function HomePage() {
   if (!body && today && pots && config && who.kind === "ready" && outcome?.status === "ok") {
     const r = rate?.rate ?? null;
     const empty = pots.tax + pots.goal + pots.spend === ZERO;
+    // Joshua, 1 Dec: without a current tax estimate the card shows the Spend pot balance, never a tax prompt.
+    const potOnly = !safe && !!r && plans.ok && basis.kind !== "current";
     // "Nothing has arrived" only when the whole history was read and holds no payment; pots emptied by withdrawals are just empty.
     const never = empty && pays.length === 0 && outcome.complete;
     // What is held back that the Spend pot actually has: never more than the pot (as "How it adds up" works it out).
@@ -218,12 +220,11 @@ export default function HomePage() {
           <HeroBg notch={!!(safe && r)} />
           <div className="hero-top">
             <span className="hero-label" id="sts">
-              Safe to spend
+              {potOnly ? "Spend pot balance" : "Safe to spend"}
             </span>
             <span className="hero-chip">{monthName(Number(today.slice(5, 7)) - 1)}</span>
           </div>
-          {!safe && r && plans.ok && basis.kind !== "current" ? (
-            // Joshua, 1 Dec: without a current tax estimate the card shows the Spend pot, not a tax prompt.
+          {potOnly ? (
             <>
               <span className="money-hero num" id="hero-num" aria-live="polite">
                 <Amt ngn={<Big naira text={koboText(kobo(pots.spend, r))} />} usdc={<><Big text={unitsText(pots.spend)} /><span className="cur-u">USDC</span></>} />
@@ -234,6 +235,8 @@ export default function HomePage() {
                 </b>{" "}
                 at <R rate={r} />, CBN {shortDay(rate!.day)}
               </p>
+              {/* Not Safe to spend: nothing is taken off without a current tax estimate (Codex release R6 #1). */}
+              <p className="hero-empty num">Bills, subscriptions, goals and tax are not taken off this balance yet.</p>
             </>
           ) : safe && r ? (
             <>

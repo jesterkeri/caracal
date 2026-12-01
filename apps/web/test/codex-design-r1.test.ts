@@ -131,6 +131,9 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     const tree = home();
     expect(text(tree)).not.toContain("Needs a tax estimate");
     expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(true);
+    // Codex release R6 #1: the whole pot is never called Safe to spend.
+    expect(text(tree)).toContain("Spend pot balance");
+    expect(text(tree)).toContain("are not taken off this balance yet");
   });
 
   it("new income after the estimate: Home's card shows the Spend pot, not Safe to spend from the older estimate", () => {
@@ -138,6 +141,9 @@ describe("Codex design R1 P1: Home and Money show Safe to spend only on a curren
     const tree = home();
     expect(text(tree)).not.toContain("Needs a tax estimate");
     expect(all(tree).some((e) => e.props.className === "money-hero num")).toBe(true);
+    // Codex release R6 #1: the whole pot is never called Safe to spend.
+    expect(text(tree)).toContain("Spend pot balance");
+    expect(text(tree)).toContain("are not taken off this balance yet");
   });
 
   it("no estimate: the Spending tab shows the wait, not a figure", () => {
